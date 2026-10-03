@@ -7,3 +7,9 @@ export const citext = customType<{ data: string }>({ dataType: () => 'citext' })
 export const xid8 = customType<{ data: string; driverData: string }>({ dataType: () => 'xid8' });
 
 export const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+/** Generated full-text vector (read-only from the app). */
+export const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/** Postgres text-search configuration name ('english', 'simple', …). */
+export const regconfig = customType<{ data: string }>({ dataType: () => 'regconfig' });

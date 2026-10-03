@@ -21,17 +21,27 @@ describe('migrations (database-design §8)', () => {
 
   it('up → down (all) → up on an empty database, as the non-superuser owner role', async () => {
     const first = await migrateUp(owner);
-    expect(first.applied).toEqual(['0000_foundation_tables.sql', '0001_foundation_security.sql']);
+    expect(first.applied).toEqual([
+      '0000_foundation_tables.sql',
+      '0001_foundation_security.sql',
+      '0002_documents_tables.sql',
+      '0003_documents_security.sql',
+    ]);
     expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
 
-    const down = await migrateDown(owner, 2);
-    expect(down.reverted).toEqual(['0001_foundation_security.sql', '0000_foundation_tables.sql']);
+    const down = await migrateDown(owner, 4);
+    expect(down.reverted).toEqual([
+      '0003_documents_security.sql',
+      '0002_documents_tables.sql',
+      '0001_foundation_security.sql',
+      '0000_foundation_tables.sql',
+    ]);
     const { rows } = await owner.query(
       "select count(*)::int as n from information_schema.tables where table_schema = 'public' and table_name <> 'schema_migrations'",
     );
     expect(rows[0].n).toBe(0);
 
-    expect((await migrateUp(owner)).applied).toHaveLength(2);
+    expect((await migrateUp(owner)).applied).toHaveLength(4);
     expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
   });
 

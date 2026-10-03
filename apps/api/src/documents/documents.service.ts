@@ -195,7 +195,8 @@ export class DocumentsService {
     const found = await this.db.withUserTx(userId, async (tx) => {
       const [row] = await tx
         .update(documents)
-        .set({ status: 'deleting' })
+        // A failed document carries failure_stage; 'deleting' must not (documents_failed_has_stage).
+        .set({ status: 'deleting', failureStage: null, failureCode: null })
         .where(and(eq(documents.id, id), eq(documents.userId, userId)))
         .returning({ id: documents.id, pipelineVersion: documents.pipelineVersion });
       if (!row) return null;

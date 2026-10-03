@@ -14,7 +14,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
-import { S3 } from '../infra/infra.module.js';
+import { createS3Client, S3 } from '../infra/infra.module.js';
 
 export const PART_SIZE = 5 * 1024 * 1024; // S3 minimum for non-final parts; matches HO-3 "5 MB parts"
 const UPLOAD_URL_TTL_S = 15 * 60;
@@ -26,10 +26,17 @@ const VIEW_URL_TTL_S = 5 * 60;
  */
 @Injectable()
 export class StorageService {
+  /** Signs client-facing URLs against S3_PUBLIC_ENDPOINT when set; never used to send requests. */
+  private readonly signer: S3Client;
+
   constructor(
     @Inject(S3) private readonly s3: S3Client,
     @Inject(ENV) private readonly env: Env,
-  ) {}
+  ) {
+    this.signer = env.S3_PUBLIC_ENDPOINT
+      ? createS3Client({ ...env, S3_ENDPOINT: env.S3_PUBLIC_ENDPOINT })
+      : s3;
+  }
 
   private get bucket() {
     return this.env.S3_BUCKET;
@@ -45,7 +52,7 @@ export class StorageService {
 
   presignPart(key: string, uploadId: string, partNumber: number): Promise<string> {
     return getSignedUrl(
-      this.s3,
+      this.signer,
       new UploadPartCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber }),
       {
         expiresIn: UPLOAD_URL_TTL_S,
@@ -91,7 +98,7 @@ export class StorageService {
   /** Short-lived GET; `download` forces an attachment with a safe filename. */
   presignGet(key: string, opts: { download?: string } = {}): Promise<string> {
     return getSignedUrl(
-      this.s3,
+      this.signer,
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,

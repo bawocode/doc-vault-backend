@@ -255,6 +255,16 @@ describe('documents, sync, events, purge, reaper (Stage 2 slice)', () => {
     });
   });
 
+  it('a failed document can be deleted (regression: check constraint on failure_stage)', async () => {
+    const { document } = await uploadFile(app, alice.auth, randomPdfLike(6000));
+    await pg.query(
+      "update documents set status = 'failed', failure_stage = 'read', failure_code = 'PDF_ENCRYPTED' where id = $1",
+      [document.id],
+    );
+    await http().delete(`/v1/documents/${document.id}`).set(alice.auth).expect(202);
+    await http().get(`/v1/documents/${document.id}`).set(alice.auth).expect(404);
+  });
+
   it('reaper: re-queues a lost read, times out a stuck one, expires abandoned uploads, re-queues purges', async () => {
     const reaper = worker.get(ReaperService);
     const q = new Queue('ingest-read', { connection: redis, prefix: QUEUE_PREFIX });

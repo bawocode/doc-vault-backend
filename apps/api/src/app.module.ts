@@ -14,6 +14,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
+import { SearchModule } from './search/search.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
 @Module({
@@ -30,6 +31,7 @@ import { SyncModule } from './sync/sync.module.js';
     UploadsModule,
     DocumentsModule,
     SyncModule,
+    SearchModule,
   ],
   controllers: [HealthController],
 })

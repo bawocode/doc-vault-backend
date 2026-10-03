@@ -16,6 +16,7 @@ import {
   ApiAcceptedResponse,
   ApiBearerAuth,
   ApiFoundResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -24,6 +25,7 @@ import { type AuthUser, CurrentUser } from '../auth/auth.guard.js';
 import { DocumentDto } from './document.dto.js';
 import {
   DocumentDetailDto,
+  DocumentFileDto,
   SetCategoriesDto,
   ThumbnailQueryDto,
   UpdateDocumentDto,
@@ -94,6 +96,19 @@ export class DocumentsController {
   ): Promise<Record<string, never>> {
     await this.docs.delete(u.id, id);
     return {};
+  }
+
+  @Get(':id/file')
+  @ApiOkResponse({ type: DocumentFileDto })
+  file(@CurrentUser() u: AuthUser, @Param('id', new ParseUUIDPipe()) id: string): Promise<DocumentFileDto> {
+    return this.docs.fileUrls(u.id, id);
+  }
+
+  @Post(':id/opened')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async opened(@CurrentUser() u: AuthUser, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
+    await this.docs.markOpened(u.id, id);
   }
 
   @Get(':id/thumbnail')

@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { AppError } from '../common/error-envelope.filter.js';
 import { newId } from '../common/ids.js';
 import { DbService } from '../db/db.service.js';
@@ -10,6 +10,7 @@ import { QueueService, readJobId } from '../jobs/queue.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { PIPELINE_VERSION } from '../uploads/uploads.service.js';
 import { loadDocumentDto } from './document.mapper.js';
+import type { DocumentFileDto } from './documents.dto.js';
 import type { DocumentDto } from './document.dto.js';
 import type { DocumentDetailDto } from './documents.dto.js';
 
@@ -212,6 +213,52 @@ export class DocumentsService {
     }
     await this.queues.enqueuePurge({ v: 1, userId, documentId: id });
     await this.events.publish(userId, { type: 'sync' });
+  }
+
+  /** Signed URLs for the viewer: the PDF to render, the original, and the layout artefact. */
+  async fileUrls(userId: string, id: string): Promise<DocumentFileDto> {
+    const [row] = await this.db.withUserTx(userId, (tx) =>
+      tx
+        .select({
+          status: documents.status,
+          fileType: documents.fileType,
+          blobKey: documents.blobKey,
+          renditionKey: documents.renditionKey,
+          layoutKey: documents.layoutKey,
+          sizeBytes: documents.sizeBytes,
+          originalFilename: documents.originalFilename,
+        })
+        .from(documents)
+        .where(and(eq(documents.id, id), eq(documents.userId, userId))),
+    );
+    if (!row || row.status === 'deleting' || row.status === 'uploading') throw notFound();
+    const viewKey = row.renditionKey ?? (row.fileType === 'pdf' ? row.blobKey : null);
+    const [viewUrl, originalUrl, layoutUrl, viewSizeBytes] = await Promise.all([
+      viewKey ? this.storage.presignGet(viewKey) : null,
+      this.storage.presignGet(row.blobKey, { download: row.originalFilename }),
+      row.layoutKey ? this.storage.presignGet(row.layoutKey) : null,
+      row.renditionKey ? this.storage.size(row.renditionKey) : row.fileType === 'pdf' ? row.sizeBytes : null,
+    ]);
+    return {
+      viewUrl,
+      originalUrl,
+      layoutUrl,
+      expiresAt: this.storage.viewUrlExpiry().toISOString(),
+      viewSizeBytes,
+      layoutVersion: row.layoutKey ? 1 : null,
+    };
+  }
+
+  /** Recency signal for search tie-breaks and the cache (api-contract §4). */
+  async markOpened(userId: string, id: string): Promise<void> {
+    const updated = await this.db.withUserTx(userId, (tx) =>
+      tx
+        .update(documents)
+        .set({ lastOpenedAt: new Date() })
+        .where(and(eq(documents.id, id), eq(documents.userId, userId), ne(documents.status, 'deleting')))
+        .returning({ id: documents.id }),
+    );
+    if (updated.length === 0) throw notFound();
   }
 
   /** Signed URL for a generated thumbnail (cached on the device). */

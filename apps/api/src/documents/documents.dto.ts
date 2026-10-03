@@ -40,3 +40,28 @@ export class ThumbnailQueryDto {
   @IsIn(['s', 'm', 'l'])
   size?: 's' | 'm' | 'l';
 }
+
+/** `GET /v1/documents/{id}/file`: short-lived signed URLs for the viewer (ADR-0003, api-contract §4). */
+export class DocumentFileDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'PDF to render: the rendition for DOCX, the original for PDF; null for unsupported types',
+  })
+  viewUrl!: string | null;
+  @ApiProperty({ description: 'The file as uploaded ("Open in another app")' }) originalUrl!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'layout.v1.json.gz (served with Content-Encoding: gzip)',
+  })
+  layoutUrl!: string | null;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ nullable: true, type: Number }) viewSizeBytes!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Layout artefact version; null when there is none',
+  })
+  layoutVersion!: number | null;
+}

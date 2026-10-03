@@ -4,6 +4,7 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   ListPartsCommand,
   type Part,
@@ -111,6 +112,16 @@ export class StorageService {
       }),
       { expiresIn: VIEW_URL_TTL_S },
     );
+  }
+
+  /** Object size in bytes, or null if it doesn't exist. */
+  async size(key: string): Promise<number | null> {
+    try {
+      const r = await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return r.ContentLength ?? null;
+    } catch {
+      return null;
+    }
   }
 
   viewUrlExpiry(): Date {

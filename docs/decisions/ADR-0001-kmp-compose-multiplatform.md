@@ -88,4 +88,4 @@ The team is small and the plan is 12 weeks.
 - **Versions:** Kotlin 2.4.20, Compose Multiplatform 1.12.1, Material3 1.12.0-alpha03 (no stable 1.12 yet), AGP 9.4.1, Gradle 9.8.0. compileSdk 37 is required by current Compose/Material3 AARs; targetSdk stays 36.
 - **iOS x86_64:** Compose Multiplatform ≥ 1.11 publishes no x86_64 simulator artifacts (the last was 1.10.3), and Kotlin marks Intel macOS hosts as deprecated. iOS targets are `iosArm64` and `iosSimulatorArm64`.
   - On this Intel Mac the app compiles, links and builds with Xcode, but can't run in a simulator.
-  - Launch verification runs on Apple-silicon CI (`ios.yml`) or a device. Decision pending with the user.
+  - **Decided 2026-10-03:** iOS launch and UI verification run on GitHub Apple-silicon runners (`ios.yml`, `macos-15`). Current Compose versions are kept; the Intel Mac is used for building and linking only.

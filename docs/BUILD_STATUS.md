@@ -77,7 +77,7 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 
 ### Open items carried forward
 
-- **iOS launch verification:** needs your decision (see the report).
+- **iOS launch verification:** decided 2026-10-03 — GitHub Apple-silicon runners (`ios.yml`). Runs once a remote exists.
 - **Push to a git remote** so the CI workflows actually run (iOS on `macos-15` will produce the launch screenshot). Needs your instruction and remote.
 - Worker image build: verified only once CI runs, or Docker IPv6 is enabled.
 - FTS5 on API 28: not run (no system image). The SQLDelight driver choice and APK size delta are due in Stage 1.

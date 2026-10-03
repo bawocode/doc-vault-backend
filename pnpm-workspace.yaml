@@ -1,3 +1,13 @@
 packages:
   - apps/api
   - packages/contracts
+# Dependency install scripts are denied by default (supply-chain hygiene). Everything here ships
+# prebuilt binaries or JS fallbacks; tests pass without their scripts. Approve only with a reason.
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
+  cpu-features: false
+  msgpackr-extract: false
+  protobufjs: false
+  ssh2: false
+  unrs-resolver: false

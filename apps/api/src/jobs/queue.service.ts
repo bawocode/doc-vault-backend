@@ -1,0 +1,72 @@
+import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
+import type { DocumentPurge, IngestRead } from '@docvault/contracts';
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { QUEUE_PREFIX, QUEUES, type QueueName } from './queues.js';
+
+/** Default job options per queue (background-processing §1). */
+const DEFAULTS: Partial<
+  Record<QueueName, { attempts: number; backoff: { type: 'exponential'; delay: number } }>
+> = {
+  [QUEUES.ingestRead]: { attempts: 3, backoff: { type: 'exponential', delay: 10_000 } },
+  [QUEUES.documentPurge]: { attempts: 10, backoff: { type: 'exponential', delay: 30_000 } },
+};
+
+/**
+ * Producer side of the queues. Deterministic job ids make enqueueing idempotent: re-adding
+ * `read:{documentId}:{pv}` while it exists is a no-op (background-processing §2, ADR-0005).
+ */
+@Injectable()
+export class QueueService implements OnApplicationShutdown {
+  private readonly connection: Redis;
+  private readonly queues = new Map<QueueName, Queue>();
+
+  constructor(@Inject(ENV) env: Env) {
+    // BullMQ needs its own blocking-friendly connection (no offline-queue fail-fast).
+    this.connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+    this.connection.on('error', () => undefined); // reported by readiness; avoid unhandled events
+  }
+
+  queue(name: QueueName): Queue {
+    let q = this.queues.get(name);
+    if (!q) {
+      q = new Queue(name, {
+        connection: this.connection,
+        prefix: QUEUE_PREFIX,
+        defaultJobOptions: {
+          removeOnComplete: { age: 86_400, count: 10_000 },
+          removeOnFail: { age: 7 * 86_400 },
+          ...DEFAULTS[name],
+        },
+      });
+      this.queues.set(name, q);
+    }
+    return q;
+  }
+
+  async enqueueRead(payload: IngestRead): Promise<string> {
+    const jobId = `read:${payload.documentId}:${payload.pipelineVersion}`;
+    await this.queue(QUEUES.ingestRead).add('read', payload, { jobId });
+    return jobId;
+  }
+
+  async enqueuePurge(payload: DocumentPurge): Promise<string> {
+    const jobId = `purge:${payload.documentId}`;
+    await this.queue(QUEUES.documentPurge).add('purge', payload, { jobId });
+    return jobId;
+  }
+
+  /** Best effort: drop waiting/delayed jobs for a document that is being deleted. */
+  async removeWaiting(name: QueueName, jobId: string): Promise<void> {
+    const job = await this.queue(name).getJob(jobId);
+    if (job && ((await job.isWaiting()) || (await job.isDelayed())))
+      await job.remove().catch(() => undefined);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await Promise.allSettled([...this.queues.values()].map((q) => q.close()));
+    this.connection.disconnect();
+  }
+}

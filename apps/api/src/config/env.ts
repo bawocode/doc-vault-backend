@@ -43,6 +43,23 @@ export const envSchema = z
     ACCESS_TOKEN_TTL_S: z.coerce.number().int().min(60).max(3600).default(900),
     REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),
 
+    // --- documents (OQ-11): server safety ceilings, never shown as product limits
+    MAX_UPLOAD_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(200 * 1024 * 1024),
+
+    // --- pipeline feature flags (Stage 4/5 turn these on; until then readiness doesn't wait for them)
+    SUMMARIES_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    EMBEDDINGS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+
     // --- mail
     SMTP_URL: url.default('smtp://localhost:51025'),
     MAIL_FROM: z.string().default('DocVault <no-reply@docvault.local>'),

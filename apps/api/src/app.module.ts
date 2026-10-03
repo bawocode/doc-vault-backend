@@ -10,6 +10,9 @@ import { HealthController } from './health/health.controller.js';
 import { InfraModule } from './infra/infra.module.js';
 import { loggerParams } from './logging.js';
 import { UsersModule } from './users/users.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
+import { StorageModule } from './storage/storage.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 
 @Module({
   imports: [
@@ -17,9 +20,12 @@ import { UsersModule } from './users/users.module.js';
     InfraModule,
     DbModule,
     LoggerModule.forRootAsync({ useFactory: () => loggerParams(loadEnv()) }),
+    StorageModule,
+    JobsModule,
     AuthModule,
     UsersModule,
     CategoriesModule,
+    UploadsModule,
   ],
   controllers: [HealthController],
 })

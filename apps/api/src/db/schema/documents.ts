@@ -55,7 +55,9 @@ export const documents = pgTable(
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     pageCount: integer('page_count'),
     language: text('language'),
-    ftsConfig: regconfig('fts_config').notNull().default(sql`'simple'::regconfig`),
+    ftsConfig: regconfig('fts_config')
+      .notNull()
+      .default(sql`'simple'::regconfig`),
     status: text('status').$type<DocumentStatus>().notNull(),
     stage: text('stage').$type<DocumentStage>().notNull(),
     failureStage: text('failure_stage').$type<'upload' | 'read'>(),
@@ -68,7 +70,10 @@ export const documents = pgTable(
     exampleQuestions: jsonb('example_questions').$type<string[]>().notNull().default([]),
     summaryStatus: text('summary_status').$type<SummaryStatus>().notNull().default('pending'),
     indexStatus: text('index_status').$type<IndexStatus>().notNull().default('pending'),
-    userEdited: jsonb('user_edited').$type<{ title?: boolean; summary?: boolean; keyPoints?: boolean }>().notNull().default({}),
+    userEdited: jsonb('user_edited')
+      .$type<{ title?: boolean; summary?: boolean; keyPoints?: boolean }>()
+      .notNull()
+      .default({}),
     suggestionState: text('suggestion_state').$type<SuggestionState>().notNull().default('none'),
     suggestedCategoryId: uuid('suggested_category_id'),
     suggestedCategoryName: text('suggested_category_name'),
@@ -84,7 +89,9 @@ export const documents = pgTable(
     readyAt: ts('ready_at'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
-    changeXid: xid8('change_xid').notNull().default(sql`pg_current_xact_id()`),
+    changeXid: xid8('change_xid')
+      .notNull()
+      .default(sql`pg_current_xact_id()`),
   },
   (t) => [
     unique('documents_id_user').on(t.id, t.userId),
@@ -94,11 +101,15 @@ export const documents = pgTable(
       foreignColumns: [categories.id, categories.userId],
     }).onDelete('set null'), // column-list SET NULL is applied in the security migration
     // SHA-256 dedupe is per user (OQ-10); a document being deleted doesn't block re-upload.
-    uniqueIndex('documents_user_sha256').on(t.userId, t.sha256).where(sql`status <> 'deleting'`),
+    uniqueIndex('documents_user_sha256')
+      .on(t.userId, t.sha256)
+      .where(sql`status <> 'deleting'`),
     index('documents_feed').on(t.userId, t.createdAt.desc()),
     index('documents_sync').on(t.userId, t.changeXid),
     index('documents_title_tsv').using('gin', t.titleTsv),
-    index('documents_inflight').on(t.updatedAt).where(sql`status IN ('uploading','processing','deleting')`),
+    index('documents_inflight')
+      .on(t.updatedAt)
+      .where(sql`status IN ('uploading','processing','deleting')`),
     check('documents_sha256_len', sql`octet_length(${t.sha256}) = 32`),
     check('documents_filename_len', sql`char_length(${t.originalFilename}) <= 255`),
     check('documents_title_len', sql`char_length(${t.title}) BETWEEN 1 AND 200`),
@@ -113,8 +124,14 @@ export const documents = pgTable(
     check('documents_summary_len', sql`char_length(${t.summary}) <= 400`),
     check('documents_key_points_array', sql`jsonb_typeof(${t.keyPoints}) = 'array'`),
     check('documents_example_questions_array', sql`jsonb_typeof(${t.exampleQuestions}) = 'array'`),
-    check('documents_summary_status', sql`${t.summaryStatus} IN ('pending','done','failed_retrying','not_applicable')`),
-    check('documents_index_status', sql`${t.indexStatus} IN ('pending','lexical','done','lexical_degraded','not_applicable')`),
+    check(
+      'documents_summary_status',
+      sql`${t.summaryStatus} IN ('pending','done','failed_retrying','not_applicable')`,
+    ),
+    check(
+      'documents_index_status',
+      sql`${t.indexStatus} IN ('pending','lexical','done','lexical_degraded','not_applicable')`,
+    ),
     check('documents_suggestion_state', sql`${t.suggestionState} IN ('none','pending','accepted','skipped')`),
   ],
 );
@@ -129,8 +146,16 @@ export const documentCategories = pgTable(
   },
   (t) => [
     primaryKey({ name: 'document_categories_pk', columns: [t.documentId, t.categoryId] }),
-    foreignKey({ name: 'document_categories_document_fk', columns: [t.documentId, t.userId], foreignColumns: [documents.id, documents.userId] }).onDelete('cascade'),
-    foreignKey({ name: 'document_categories_category_fk', columns: [t.categoryId, t.userId], foreignColumns: [categories.id, categories.userId] }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_categories_document_fk',
+      columns: [t.documentId, t.userId],
+      foreignColumns: [documents.id, documents.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_categories_category_fk',
+      columns: [t.categoryId, t.userId],
+      foreignColumns: [categories.id, categories.userId],
+    }).onDelete('cascade'),
     index('document_categories_category_idx').on(t.categoryId),
   ],
 );
@@ -164,8 +189,16 @@ export const documentTags = pgTable(
   },
   (t) => [
     primaryKey({ name: 'document_tags_pk', columns: [t.documentId, t.tagId] }),
-    foreignKey({ name: 'document_tags_document_fk', columns: [t.documentId, t.userId], foreignColumns: [documents.id, documents.userId] }).onDelete('cascade'),
-    foreignKey({ name: 'document_tags_tag_fk', columns: [t.tagId, t.userId], foreignColumns: [tags.id, tags.userId] }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_tags_document_fk',
+      columns: [t.documentId, t.userId],
+      foreignColumns: [documents.id, documents.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_tags_tag_fk',
+      columns: [t.tagId, t.userId],
+      foreignColumns: [tags.id, tags.userId],
+    }).onDelete('cascade'),
     index('document_tags_tag_idx').on(t.tagId),
     check('document_tags_source', sql`${t.source} IN ('ai','user')`),
     check('document_tags_user_confirmed', sql`${t.source} = 'ai' OR ${t.confirmed}`),
@@ -188,9 +221,17 @@ export const uploadSessions = pgTable(
     completedAt: ts('completed_at'),
   },
   (t) => [
-    foreignKey({ name: 'upload_sessions_document_fk', columns: [t.documentId, t.userId], foreignColumns: [documents.id, documents.userId] }).onDelete('cascade'),
-    uniqueIndex('upload_sessions_one_active').on(t.documentId).where(sql`status = 'active'`),
-    index('upload_sessions_expiry').on(t.expiresAt).where(sql`status = 'active'`),
+    foreignKey({
+      name: 'upload_sessions_document_fk',
+      columns: [t.documentId, t.userId],
+      foreignColumns: [documents.id, documents.userId],
+    }).onDelete('cascade'),
+    uniqueIndex('upload_sessions_one_active')
+      .on(t.documentId)
+      .where(sql`status = 'active'`),
+    index('upload_sessions_expiry')
+      .on(t.expiresAt)
+      .where(sql`status = 'active'`),
     check('upload_sessions_part_size', sql`${t.partSize} >= 5242880`),
     check('upload_sessions_part_count', sql`${t.partCount} BETWEEN 1 AND 10000`),
     check('upload_sessions_status', sql`${t.status} IN ('active','completed','aborted','expired')`),
@@ -212,7 +253,11 @@ export const documentPages = pgTable(
   },
   (t) => [
     primaryKey({ name: 'document_pages_pk', columns: [t.documentId, t.pageNo] }),
-    foreignKey({ name: 'document_pages_document_fk', columns: [t.documentId, t.userId], foreignColumns: [documents.id, documents.userId] }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_pages_document_fk',
+      columns: [t.documentId, t.userId],
+      foreignColumns: [documents.id, documents.userId],
+    }).onDelete('cascade'),
     check('document_pages_page_no', sql`${t.pageNo} >= 1`),
     check('document_pages_rotation', sql`${t.rotation} IN (0,90,180,270)`),
   ],
@@ -229,7 +274,10 @@ export const chunks = pgTable(
     startOffset: integer('start_offset').notNull(),
     pageTo: integer('page_to').notNull(),
     endOffset: integer('end_offset').notNull(),
-    headingPath: text('heading_path').array().notNull().default(sql`'{}'::text[]`),
+    headingPath: text('heading_path')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     headingText: text('heading_text').notNull().default(''),
     text: text('text').notNull(),
     tokenCount: integer('token_count').notNull(),
@@ -243,7 +291,11 @@ export const chunks = pgTable(
   },
   (t) => [
     unique('chunks_document_ordinal').on(t.documentId, t.ordinal),
-    foreignKey({ name: 'chunks_document_fk', columns: [t.documentId, t.userId], foreignColumns: [documents.id, documents.userId] }).onDelete('cascade'),
+    foreignKey({
+      name: 'chunks_document_fk',
+      columns: [t.documentId, t.userId],
+      foreignColumns: [documents.id, documents.userId],
+    }).onDelete('cascade'),
     index('chunks_user').on(t.userId),
     index('chunks_document').on(t.documentId),
     index('chunks_tsv').using('gin', t.tsv),
@@ -275,7 +327,11 @@ export const jobs = pgTable(
     durationMs: integer('duration_ms'),
   },
   (t) => [
-    foreignKey({ name: 'jobs_document_fk', columns: [t.documentId, t.userId], foreignColumns: [documents.id, documents.userId] }).onDelete('cascade'),
+    foreignKey({
+      name: 'jobs_document_fk',
+      columns: [t.documentId, t.userId],
+      foreignColumns: [documents.id, documents.userId],
+    }).onDelete('cascade'),
     index('jobs_document_idx').on(t.documentId, t.queuedAt),
     check('jobs_status', sql`${t.status} IN ('queued','running','succeeded','failed','cancelled')`),
   ],

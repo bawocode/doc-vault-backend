@@ -1,0 +1,137 @@
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  ListPartsCommand,
+  type Part,
+  S3Client,
+  UploadPartCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { Inject, Injectable } from '@nestjs/common';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { S3 } from '../infra/infra.module.js';
+
+export const PART_SIZE = 5 * 1024 * 1024; // S3 minimum for non-final parts; matches HO-3 "5 MB parts"
+const UPLOAD_URL_TTL_S = 15 * 60;
+const VIEW_URL_TTL_S = 5 * 60;
+
+/**
+ * The only component that talks to object storage. Clients never get credentials or choose keys:
+ * they receive short-lived presigned URLs for keys the server derived from (userId, documentId).
+ */
+@Injectable()
+export class StorageService {
+  constructor(
+    @Inject(S3) private readonly s3: S3Client,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  private get bucket() {
+    return this.env.S3_BUCKET;
+  }
+
+  async createMultipart(key: string, contentType: string): Promise<string> {
+    const r = await this.s3.send(
+      new CreateMultipartUploadCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }),
+    );
+    if (!r.UploadId) throw new Error('S3 returned no UploadId');
+    return r.UploadId;
+  }
+
+  presignPart(key: string, uploadId: string, partNumber: number): Promise<string> {
+    return getSignedUrl(
+      this.s3,
+      new UploadPartCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber }),
+      {
+        expiresIn: UPLOAD_URL_TTL_S,
+      },
+    );
+  }
+
+  uploadUrlExpiry(): Date {
+    return new Date(Date.now() + UPLOAD_URL_TTL_S * 1000);
+  }
+
+  /** All uploaded parts (paginated). The client never reports ETags; the server asks S3. */
+  async listParts(key: string, uploadId: string): Promise<Part[]> {
+    const parts: Part[] = [];
+    let marker: string | undefined;
+    do {
+      const r = await this.s3.send(
+        new ListPartsCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, PartNumberMarker: marker }),
+      );
+      parts.push(...(r.Parts ?? []));
+      marker = r.IsTruncated ? r.NextPartNumberMarker : undefined;
+    } while (marker);
+    return parts;
+  }
+
+  async completeMultipart(key: string, uploadId: string, parts: Part[]): Promise<void> {
+    await this.s3.send(
+      new CompleteMultipartUploadCommand({
+        Bucket: this.bucket,
+        Key: key,
+        UploadId: uploadId,
+        MultipartUpload: { Parts: parts.map((p) => ({ PartNumber: p.PartNumber, ETag: p.ETag })) },
+      }),
+    );
+  }
+
+  async abortMultipart(key: string, uploadId: string): Promise<void> {
+    await this.s3
+      .send(new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }))
+      .catch(() => undefined);
+  }
+
+  /** Short-lived GET; `download` forces an attachment with a safe filename. */
+  presignGet(key: string, opts: { download?: string } = {}): Promise<string> {
+    return getSignedUrl(
+      this.s3,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ResponseCacheControl: 'private, no-store',
+        ...(opts.download
+          ? {
+              ResponseContentDisposition: `attachment; filename="${opts.download.replace(/["\\\r\n]/g, '_')}"`,
+            }
+          : {}),
+      }),
+      { expiresIn: VIEW_URL_TTL_S },
+    );
+  }
+
+  viewUrlExpiry(): Date {
+    return new Date(Date.now() + VIEW_URL_TTL_S * 1000);
+  }
+
+  /** Deletes every object under a prefix (paginated, 1000 per batch). Missing objects are fine. */
+  async deletePrefix(prefix: string): Promise<number> {
+    let deleted = 0;
+    let token: string | undefined;
+    do {
+      const list = await this.s3.send(
+        new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }),
+      );
+      const keys = (list.Contents ?? []).map((o) => ({ Key: o.Key! }));
+      if (keys.length) {
+        await this.s3.send(
+          new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: keys, Quiet: true } }),
+        );
+        deleted += keys.length;
+      }
+      token = list.IsTruncated ? list.NextContinuationToken : undefined;
+    } while (token);
+    return deleted;
+  }
+
+  async countPrefix(prefix: string): Promise<number> {
+    const r = await this.s3.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix }));
+    return r.KeyCount ?? 0;
+  }
+}

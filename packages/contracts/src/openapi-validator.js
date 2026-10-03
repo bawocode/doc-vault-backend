@@ -1,6 +1,7 @@
 // Validates payloads against packages/contracts/openapi.json (OpenAPI 3.0) with Ajv.
 // Used by the fixtures check here and by the API integration tests on real responses.
 import Ajv from 'ajv';
+import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { readFileSync } from 'node:fs';
 
@@ -16,8 +17,12 @@ function toJsonSchema(node) {
     out[k] = toJsonSchema(v);
   }
   if (node.nullable === true) {
+    // A nullable reference (Swagger emits `type`+`allOf:[$ref]`+`nullable`): either the object or null.
+    if (out.$ref || out.allOf) {
+      const { type: _t, ...rest } = out;
+      return { anyOf: [rest, { type: 'null' }] };
+    }
     if (out.type) out.type = [out.type, 'null'];
-    else if (out.$ref || out.allOf) return { anyOf: [{ ...out }, { type: 'null' }] };
   }
   return out;
 }
@@ -79,4 +84,16 @@ function assertNoExtraProps(name, data, path = 'payload') {
 
 function resolve(schema) {
   return schema?.$ref ? spec.components.schemas[schema.$ref.split('/').pop()] : schema;
+}
+
+// --- queue payloads (schemas/queue-payloads.schema.json)
+const queueSchema = JSON.parse(readFileSync(new URL('../schemas/queue-payloads.schema.json', import.meta.url), 'utf8'));
+const queueAjv = new Ajv2020({ strict: false, allErrors: true }); // the queue schema is JSON Schema 2020-12
+addFormats(queueAjv);
+queueAjv.addSchema(queueSchema, 'queue');
+
+/** Throws if a BullMQ job's data doesn't satisfy `$defs[def]` (e.g. 'IngestRead'). */
+export function assertQueuePayload(def, data) {
+  const validate = queueAjv.compile({ $ref: `queue#/$defs/${def}` });
+  if (!validate(data)) throw new Error(`${def}: ${queueAjv.errorsText(validate.errors, { dataVar: 'job.data' })}`);
 }

@@ -56,7 +56,7 @@ cd apps/worker && uv sync && set -a && source ../../.env && set +a && .venv/bin/
 ```
 Run the venv interpreter directly, not `uv run`. uv forks Python as a child process, so signals would go to uv (ADR-0005).
 
-**Android** (emulator; the debug build talks to `http://10.0.2.2:3000`):
+**Android** (emulator; the debug build talks to `http://10.0.2.2:3000`). Gradle needs the SDK location: Android Studio writes `apps/mobile/local.properties`, or export `ANDROID_HOME=~/Library/Android/sdk`.
 ```bash
 cd apps/mobile && ./gradlew :androidApp:installDebug
 ```

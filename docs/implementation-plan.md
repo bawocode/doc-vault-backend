@@ -51,8 +51,8 @@ ARCH's 12-week estimate assumed 3–4 engineers. With one engineer plus me, expe
   - bullmq consumer for a `spike` queue;
   - ruff, mypy, pytest;
   - Dockerfile with LibreOffice and Tesseract.
-- `apps/mobile`: KMP project (latest JetBrains template).
-  - `shared` + `composeApp` + `iosApp`.
+- `apps/mobile`: KMP project (official Kotlin/KMP-App-Template layout).
+  - `shared` (logic + UI) + `androidApp` + `iosApp` (ADR-0001 notes).
   - `DocVaultTheme` from the HO-3 tokens (light and dark): colour, type, spacing, radius, sizes, motion.
   - Adaptive 4-tab navigation with placeholder screens; Koin; Ktor client to `/health/ready`.
   - Gradle on JBR 21.

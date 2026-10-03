@@ -76,3 +76,16 @@ The team is small and the plan is 12 weeks.
 
 - **Compose (Android) + SwiftUI (iOS) over shared KMP logic.** Best native feel, about 1.7× the UI work, two UIs to keep in step with one design.
 - **React Native / Flutter.** Contradicts the stack table, the handoff and the brief.
+
+## Stage 0 implementation notes (2026-10-03)
+
+- **Module layout follows the official AGP 9 template:**
+  - `shared` (KMP library: logic **and** Compose UI, organised by package);
+  - `androidApp` (AGP 9 doesn't allow the application plugin in a KMP module);
+  - `iosApp`.
+
+  The planned `shared` / `composeApp` split was dropped: on an Intel build machine the extra framework module costs build time and buys nothing that packages don't already give.
+- **Versions:** Kotlin 2.4.20, Compose Multiplatform 1.12.1, Material3 1.12.0-alpha03 (no stable 1.12 yet), AGP 9.4.1, Gradle 9.8.0. compileSdk 37 is required by current Compose/Material3 AARs; targetSdk stays 36.
+- **iOS x86_64:** Compose Multiplatform ≥ 1.11 publishes no x86_64 simulator artifacts (the last was 1.10.3), and Kotlin marks Intel macOS hosts as deprecated. iOS targets are `iosArm64` and `iosSimulatorArm64`.
+  - On this Intel Mac the app compiles, links and builds with Xcode, but can't run in a simulator.
+  - Launch verification runs on Apple-silicon CI (`ios.yml`) or a device. Decision pending with the user.

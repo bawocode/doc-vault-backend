@@ -94,11 +94,11 @@ File processing runs in a **child process per document** with `RLIMIT_AS`, a CPU
 
 ```mermaid
 flowchart TB
-  subgraph composeApp["composeApp (UI)"]
+  subgraph ui["shared · ui packages (Compose)"]
     ds[Design system: tokens, components, adaptive nav/sheets]
     scr[Screens + navigation graph]
   end
-  subgraph shared["shared (no Compose)"]
+  subgraph core["shared · core packages"]
     vm[ViewModels: UiState + intents + effects]
     uc[Use cases: SearchMerge, Citation→Viewer, UploadQueue, SuggestionFlow]
     repo[Repositories]

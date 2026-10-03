@@ -34,7 +34,7 @@ services:
 
   # S3-compatible object storage (ADR-0012: MinIO no longer publishes community images).
   seaweedfs:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.48
     command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=0", "-master.volumeSizeLimitMB=1024"]
     ports: ["58333:8333"]
     volumes:
@@ -47,7 +47,7 @@ services:
       retries: 40
 
   storage-init:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.48
     profiles: ["init"]          # one-shot; run via `make up` (docker compose run --rm storage-init)
     depends_on:
       seaweedfs: { condition: service_healthy }

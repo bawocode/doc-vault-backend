@@ -4,7 +4,7 @@ Status: **Phase 2, for approval**
 
 **Machine-readable parts**
 - `packages/contracts/schemas/` (JSON Schema): queue payloads, the `/v1/events` stream and the Ask stream.
-- The REST OpenAPI spec is generated **code-first** from NestJS DTOs starting in Stage 1, committed as `packages/contracts/openapi.yaml`.
+- The REST OpenAPI spec is generated **code-first** from NestJS DTOs starting in Stage 1, committed as `packages/contracts/openapi.json` (JSON: no YAML dependency; `pnpm --filter @docvault/api openapi`).
 - CI fails if the generated spec differs from the committed one, or if the Kotlin DTO contract tests break.
 
 **This document** defines the surface, the rules and the error cases that the generated spec must match. No endpoint exists for out-of-scope features (B-1).
@@ -204,7 +204,8 @@ Progress is delivered via `/v1/events` `research.progress`.
 
 ## 3. Contract testing
 
-- `packages/contracts/fixtures/*.json` holds example payloads for each response type and each stream event.
+- `packages/contracts/fixtures/api/*.json` holds example REST payloads (validated against `openapi.json`, no undeclared fields); `fixtures/examples.json` holds queue and stream examples.
+- API integration tests validate **real** responses against `openapi.json` (`test/contract.int-spec.ts`).
 - NestJS e2e tests validate real responses against the OpenAPI schema.
 - Kotlin `commonTest` decodes every fixture with the hand-written DTOs (strict mode, unknown keys allowed). A failure means the client and server disagree.
 - Python worker models are generated from `queue-payloads.schema.json`; the `datamodel-codegen` output is committed and checked for drift in CI.

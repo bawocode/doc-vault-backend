@@ -89,7 +89,7 @@ ARCH's 12-week estimate assumed 3–4 engineers. With one engineer plus me, expe
 *API*
 - Modules: `db/` (migration `0001_foundation` from the validated draft), `auth/`, `users/`, `categories/`, `common/cls-tx`, `common/idempotency`, `common/rate-limit`.
 - `withUserTx`; definer-function lookups.
-- OpenAPI generation committed to `packages/contracts/openapi.yaml`.
+- OpenAPI generation committed to `packages/contracts/openapi.json`.
 
 *Mobile*
 - Onboarding, SignIn and SignIn-Error screens (SCR-p6–8; copy per ADR-0006).

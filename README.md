@@ -6,7 +6,7 @@ A private, searchable document library for Android and iOS:
 - Find documents by keyword or meaning.
 - Ask questions and get answers with citations that open the exact page and passage.
 
-**Status:** Stage 0 (foundation and spikes). See [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md) for what is built and verified.
+**Status:** Stage 1 (accounts, passwordless sign-in, row-level security) done locally. See [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md) for what is built and verified.
 
 ## Repository
 
@@ -42,6 +42,10 @@ Local-only placeholder values.
 ```bash
 pnpm install
 ```
+Apply database migrations (schema-owner role from `.env`):
+```bash
+cd apps/api && pnpm build && set -a && source ../../.env && set +a && ROLE=migrate node dist/main.js
+```
 ```bash
 cd apps/api && pnpm build && set -a && source ../../.env && set +a && node dist/main.js
 ```
@@ -49,6 +53,8 @@ cd apps/api && pnpm build && set -a && source ../../.env && set +a && node dist/
 curl localhost:3000/health/ready
 ```
 The last command should return `{"status":"ready",...}`.
+
+Sign-in codes arrive in Mailpit at <http://localhost:58025>. Locally the API signs tokens with an ephemeral key (sessions end on restart). To keep sessions across restarts, generate a key once with `node apps/api/dist/auth/keys.cli.js` and put its two lines in `.env`.
 
 **Python worker:**
 ```bash
@@ -71,6 +77,9 @@ cd apps/mobile && ./gradlew :androidApp:installDebug
 | API integration (Testcontainers; includes the Python BullMQ interop spike) | `cd apps/api && pnpm test:int` |
 | Worker | `cd apps/worker && uv run ruff check . && uv run mypy && uv run pytest` |
 | Contracts: generated-code drift and fixtures | `pnpm contracts:check` (regenerate with `pnpm contracts:gen`) |
+| OpenAPI spec is current | `cd apps/api && pnpm openapi:check` (regenerate with `pnpm openapi`) |
+| Migrations | `cd apps/api && pnpm migrate:status` · new table changes: `pnpm db:generate` |
+| Mobile screenshots | `cd apps/mobile && ./gradlew :shared:verifyRoborazziAndroidHostTest` (re-record: `recordRoborazziAndroidHostTest`) |
 | Draft database schema assertions | `make validate-schema` |
 | Mobile shared tests (JVM) | `cd apps/mobile && ./gradlew :shared:testAndroidHostTest` |
 | Mobile instrumented (emulator running) | `cd apps/mobile && ./gradlew :androidApp:connectedDebugAndroidTest` |

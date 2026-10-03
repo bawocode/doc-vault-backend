@@ -15,7 +15,7 @@ Status: **Phase 2, for approval**. Criteria tags (`[unit]`, `[int]`, …) refer 
 |---|---|---|---|
 | **API** | Unit | Vitest (NestJS 12 is ESM-only; the official ESM template uses Vitest) | State machine, ready rule, CitationMarkerParser (fuzz: split markers, invalid indices, `NOT_FOUND:` lines), search merge helpers, RRF, sync cursor encoding, error mapping, config validation |
 | | Integration | Vitest + Testcontainers + supertest | Every endpoint through HTTP with a real DB and Redis. **Two-user authorisation suite (X-1)** generated from the route table. RLS-only suite (X-2) with app predicates disabled. Upload multipart against SeaweedFS (S3). Sync correctness under concurrent transactions. Idempotency keys. Rate limits. |
-| | Contract | OpenAPI response validation; fixture round-trip | Responses match `openapi.yaml`; stream events match the JSON Schemas |
+| | Contract | OpenAPI response validation; fixture round-trip | Responses match `openapi.json`; stream events match the JSON Schemas |
 | **Node workers** | Integration | Testcontainers + real BullMQ | Retries and backoff, `UnrecoverableError`, duplicate job IDs, delete-during-processing, reaper recovery of lost transitions, purge residue test (PRIV-3), export resume |
 | **Python worker** | Unit | pytest | Chunker (sizes, overlap, heading paths, page offsets), word grouping, heading heuristics, language mapping, zip-bomb checks |
 | | Integration | pytest + testcontainers-python | `ingest-read` end to end on fixtures: text PDF, two-column, rotated, scanned (OCR), mixed, password-protected, corrupt, DOCX (headings → bookmarks), DOCX bomb, `.pages`; page-offset ↔ layout consistency; idempotent re-run; SIGTERM mid-job |

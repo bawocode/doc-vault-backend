@@ -35,20 +35,37 @@ describe('responses match the OpenAPI contract', () => {
     assertMatchesSchema('SessionDto', verify.body);
     const auth = { Authorization: `Bearer ${verify.body.accessToken}` };
 
-    assertMatchesSchema('SessionDto', (await http().post('/v1/auth/refresh').send({ refreshToken: verify.body.refreshToken }).expect(200)).body);
+    assertMatchesSchema(
+      'SessionDto',
+      (await http().post('/v1/auth/refresh').send({ refreshToken: verify.body.refreshToken }).expect(200))
+        .body,
+    );
     assertMatchesSchema('MeDto', (await http().get('/v1/me').set(auth).expect(200)).body);
-    assertMatchesSchema('MeDto', (await http().patch('/v1/me').set(auth).send({ displayName: 'Bawo' }).expect(200)).body);
+    assertMatchesSchema(
+      'MeDto',
+      (await http().patch('/v1/me').set(auth).send({ displayName: 'Bawo' }).expect(200)).body,
+    );
     assertMatchesSchema('CategoryListDto', (await http().get('/v1/categories').set(auth).expect(200)).body);
-    const created = await http().post('/v1/categories').set(auth).send({ name: 'Receipts', colorKey: 'teal', iconKey: 'receipt' }).expect(201);
+    const created = await http()
+      .post('/v1/categories')
+      .set(auth)
+      .send({ name: 'Receipts', colorKey: 'teal', iconKey: 'receipt' })
+      .expect(201);
     assertMatchesSchema('CategoryDto', created.body);
-    assertMatchesSchema('CategoryDto', (await http().patch(`/v1/categories/${created.body.id}`).set(auth).send({ name: 'Bills' }).expect(200)).body);
+    assertMatchesSchema(
+      'CategoryDto',
+      (await http().patch(`/v1/categories/${created.body.id}`).set(auth).send({ name: 'Bills' }).expect(200))
+        .body,
+    );
   });
 
   it('every error uses the envelope', async () => {
     const responses = await Promise.all([
       http().get('/v1/me'),
       http().post('/v1/auth/email/verify').send({ email: 'x' }),
-      http().post('/v1/auth/refresh').send({ refreshToken: 'x'.repeat(43) }),
+      http()
+        .post('/v1/auth/refresh')
+        .send({ refreshToken: 'x'.repeat(43) }),
       http().get('/nope'),
     ]);
     expect(responses.map((r) => r.status)).toEqual([401, 400, 401, 404]);

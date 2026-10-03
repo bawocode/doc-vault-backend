@@ -52,3 +52,17 @@ ARCH specifies email + passkeys + Apple/Google. The design's error screen shows 
 
 - **Email + password.** Literal reading of SCR-p8.
 - **Managed IdP** (Auth0, Clerk, Cognito, Supabase). Faster social sign-in and passkeys, but recurring cost, lock-in and an additional data processor.
+
+## Stage 1 implementation notes (2026-10-03)
+
+- **Code-entry screen (design proposal).** The design has no code screen, because it assumed passwords. The app adds "Check your email", derived from the SignIn-Error frame (SCR-p8):
+  - code field with one-time-code autofill;
+  - auto-submit at 6 digits;
+  - error banner;
+  - "Send a new code" with a 30 s cooldown;
+  - "Use a different email".
+
+  Needs design review.
+- **Copy change:** SCR-p8's "email or password doesn't match" becomes "That code didn't work. Check the latest email or send a new code."
+- **Hidden until Stage 9:** Apple, Google and passkey buttons (SCR-p6/p7). Terms and Privacy are plain text until the legal pages exist.
+- **Logout and access tokens:** access JWTs are stateless for their 15 minutes; logout revokes the refresh family, so a leaked access token works until it expires.

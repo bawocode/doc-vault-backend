@@ -7,7 +7,7 @@ Shared, machine-readable contracts between the mobile app, the API / Node worker
 | `schemas/queue-payloads.schema.json` | BullMQ job data, one `$defs` entry per queue | API (TypeScript types generated), Python worker (pydantic generated) |
 | `schemas/events.schema.json` | `GET /v1/events` SSE events | API, mobile (Kotlin DTOs) |
 | `schemas/ask-stream.schema.json` | Ask answer SSE events | API, mobile |
-| `openapi.yaml` *(Stage 1, generated)* | REST API | Mobile DTO contract tests |
+| `openapi.json` *(Stage 1, generated)* | REST API | Mobile DTO contract tests |
 | `fixtures/examples.json` | Golden valid and invalid examples | All contract tests |
 
 **Rules**

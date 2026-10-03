@@ -130,7 +130,8 @@ export async function startInfra(opts: StartOptions = {}): Promise<TestInfra> {
 /** Points process.env at the containers so modules that call loadEnv() see them. */
 export function applyEnv(env: Env): void {
   for (const [k, v] of Object.entries(env)) {
-    if (v === undefined) delete process.env[k]; // never write the string "undefined"
+    if (v === undefined)
+      delete process.env[k]; // never write the string "undefined"
     else process.env[k] = String(v);
   }
 }

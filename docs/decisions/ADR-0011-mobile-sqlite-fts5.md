@@ -36,7 +36,8 @@
 
 Even the newest Android platform SQLite lacks FTS5, which confirms the risk. **Decision:** the Android driver uses the bundled SQLite. iOS uses the system SQLite, which includes FTS5.
 
-**Still open (Stage 1):**
-- The SQLDelight ↔ androidx-driver integration (`androidx.sqlite` driver adapter vs `com.eygraber:sqldelight-androidx-driver`).
+**Stage 1 decision:** SQLDelight (async generation) on `androidx.sqlite:sqlite-bundled` on **both** platforms, through `com.eygraber:sqldelight-androidx-driver:0.2.2`. One SQLite version and one code path everywhere. It is a 0.x community library; the fallback is a small in-house `SqlDriver` over `androidx.sqlite` if it stalls.
+
+**Still open:**
 - Measuring the APK size delta.
 - An API 28 run. No API 28 system image is installed locally; the bundled library ships its own native SQLite, so it should not depend on the API level, but this hasn't been verified.

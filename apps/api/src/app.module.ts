@@ -1,17 +1,25 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { AuthModule } from './auth/auth.module.js';
+import { CategoriesModule } from './categories/categories.module.js';
+import { RequestIdMiddleware } from './common/request-id.middleware.js';
 import { ConfigModule } from './config/config.module.js';
 import { loadEnv } from './config/env.js';
-import { RequestIdMiddleware } from './common/request-id.middleware.js';
+import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 import { InfraModule } from './infra/infra.module.js';
 import { loggerParams } from './logging.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
     ConfigModule,
     InfraModule,
+    DbModule,
     LoggerModule.forRootAsync({ useFactory: () => loggerParams(loadEnv()) }),
+    AuthModule,
+    UsersModule,
+    CategoriesModule,
   ],
   controllers: [HealthController],
 })

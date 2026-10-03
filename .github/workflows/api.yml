@@ -24,6 +24,12 @@ jobs:
         run: pnpm --filter @docvault/api typecheck
       - name: Unit tests
         run: pnpm --filter @docvault/api test
+      - name: OpenAPI spec is up to date
+        run: pnpm --filter @docvault/api openapi:check
+      - name: Drizzle schema and migrations agree
+        run: |
+          cd apps/api && pnpm exec drizzle-kit generate --name ci_drift_probe
+          if ls migrations | grep -q ci_drift_probe; then echo "schema changed without a migration"; exit 1; fi
       # The queue-interop spike runs the real Python worker as a subprocess.
       - uses: astral-sh/setup-uv@v10
       - run: uv sync --project apps/worker --frozen

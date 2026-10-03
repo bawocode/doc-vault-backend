@@ -1,4 +1,4 @@
-import { Global, Inject, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
+import { Global, Inject, Logger, Module, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { S3Client } from '@aws-sdk/client-s3';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Redis } from 'ioredis';
@@ -80,12 +80,33 @@ export function createRedis(env: Env): Redis {
   ],
   exports: [PG_POOL, DB, REDIS, S3],
 })
-export class InfraModule implements OnApplicationShutdown {
+export class InfraModule implements OnModuleInit, OnApplicationShutdown {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
     @Inject(REDIS) private readonly redis: Redis,
     @Inject(S3) private readonly s3: S3Client,
   ) {}
+
+  /**
+   * Don't start serving before Redis is connected: the general connection fails fast instead of
+   * queueing, so early requests would error. Bounded wait — if Redis stays down, boot continues and
+   * /health/ready keeps reporting it, so the orchestrator holds traffic back.
+   */
+  async onModuleInit(): Promise<void> {
+    if (this.redis.status === 'ready') return;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.redis.off('ready', done);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        redisLogger.warn('Redis not ready after 10 s; starting anyway (readiness will report it)');
+        done();
+      }, 10_000);
+      this.redis.once('ready', done);
+    });
+  }
 
   async onApplicationShutdown(): Promise<void> {
     this.s3.destroy();

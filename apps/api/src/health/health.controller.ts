@@ -5,9 +5,11 @@ import { Redis } from 'ioredis';
 import { Pool } from 'pg';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
+import { Public } from '../auth/auth.guard.js';
 import { PG_POOL, REDIS, S3 } from '../infra/infra.module.js';
 import { runProbes } from './readiness.js';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(

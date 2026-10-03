@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { AuditService } from '../audit/audit.service.js';
+import { RateLimiter } from '../common/rate-limiter.js';
+import { MAILER, SmtpMailer } from '../mail/mail.service.js';
+import { AuthController } from './auth.controller.js';
+import { AuthGuard } from './auth.guard.js';
+import { AuthService } from './auth.service.js';
+import { OtpService } from './otp.service.js';
+import { TokenService } from './token.service.js';
+
+@Module({
+  controllers: [AuthController],
+  providers: [
+    AuthService,
+    OtpService,
+    TokenService,
+    RateLimiter,
+    AuditService,
+    { provide: MAILER, useClass: SmtpMailer },
+    { provide: APP_GUARD, useClass: AuthGuard }, // deny by default; @Public() opts out
+  ],
+  exports: [TokenService, RateLimiter, AuditService],
+})
+export class AuthModule {}

@@ -583,8 +583,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$ SELECT id, user_id, family_id, expires_at, revoked_at, replaced_by FROM refresh_tokens WHERE token_hash = p_hash $$;
 
 GRANT SELECT ON auth_identities, refresh_tokens TO docvault_auth;
+-- New owner needs CREATE on the schema during ALTER OWNER (superusers skip the check; found in Stage 1).
+GRANT CREATE ON SCHEMA public TO docvault_auth;
 ALTER FUNCTION auth_find_identity(text, text) OWNER TO docvault_auth;
 ALTER FUNCTION auth_find_refresh_token(bytea) OWNER TO docvault_auth;
+REVOKE CREATE ON SCHEMA public FROM docvault_auth;
 REVOKE ALL ON FUNCTION auth_find_identity(text, text), auth_find_refresh_token(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION auth_find_identity(text, text), auth_find_refresh_token(bytea) TO docvault_app;
 

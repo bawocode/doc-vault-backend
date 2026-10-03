@@ -2,7 +2,10 @@ import { CreateBucketCommand } from '@aws-sdk/client-s3';
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, StartedRedisContainer } from '@testcontainers/redis';
 import { GenericContainer, StartedTestContainer, Wait } from 'testcontainers';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { Client, Pool } from 'pg';
+import { migrateUp } from '../../src/db/migrate.js';
 import { createS3Client } from '../../src/infra/infra.module.js';
 import { loadEnv, type Env } from '../../src/config/env.js';
 
@@ -14,6 +17,7 @@ export const IMAGES = {
 } as const;
 
 const S3_CONFIG = fileURLToPath(new URL('../../../../infra/seaweedfs/s3.json', import.meta.url));
+const PG_INIT_DIR = fileURLToPath(new URL('../../../../infra/postgres/init', import.meta.url));
 export const TEST_BUCKET = 'docvault-test';
 
 export interface TestInfra {
@@ -24,7 +28,58 @@ export interface TestInfra {
   stop(): Promise<void>;
 }
 
-export async function startInfra(): Promise<TestInfra> {
+export interface StartOptions {
+  /** Create roles/extensions like infra/postgres/init and apply all migrations. */
+  migrate?: boolean;
+}
+
+/**
+ * Runs the same bootstrap SQL docker-compose uses (roles, extensions) as superuser. psql
+ * meta-commands like `\connect` are dropped: the container database is already `docvault`.
+ */
+export async function bootstrapRoles(superuserUri: string): Promise<void> {
+  const client = new Client({ connectionString: superuserUri });
+  await client.connect();
+  try {
+    for (const file of readdirSync(PG_INIT_DIR)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()) {
+      const sql = readFileSync(`${PG_INIT_DIR}/${file}`, 'utf8')
+        .split('\n')
+        .filter((line) => !line.startsWith('\\'))
+        .join('\n');
+      await client.query(sql);
+    }
+  } finally {
+    await client.end();
+  }
+}
+
+/** Connection URI for one of the local login roles defined in 02-roles.sql. */
+export function roleUri(
+  pg: StartedPostgreSqlContainer,
+  role: 'docvault_owner' | 'docvault_api' | 'docvault_worker_login' | 'docvault_maint_login',
+): string {
+  const password = {
+    docvault_owner: 'docvault_owner',
+    docvault_api: 'docvault_api',
+    docvault_worker_login: 'docvault_worker',
+    docvault_maint_login: 'docvault_maint',
+  }[role];
+  return `postgres://${role}:${password}@${pg.getHost()}:${pg.getPort()}/docvault`;
+}
+
+export async function migrateDatabase(pg: StartedPostgreSqlContainer): Promise<void> {
+  await bootstrapRoles(pg.getConnectionUri());
+  const owner = new Pool({ connectionString: roleUri(pg, 'docvault_owner'), max: 1 });
+  try {
+    await migrateUp(owner);
+  } finally {
+    await owner.end();
+  }
+}
+
+export async function startInfra(opts: StartOptions = {}): Promise<TestInfra> {
   const [postgres, redis, s3] = await Promise.all([
     new PostgreSqlContainer(IMAGES.postgres).withDatabase('docvault').start(),
     new RedisContainer(IMAGES.redis)
@@ -39,10 +94,15 @@ export async function startInfra(): Promise<TestInfra> {
       .start(),
   ]);
 
+  if (opts.migrate) await migrateDatabase(postgres);
+
   const env = loadEnv({
     NODE_ENV: 'test',
     LOG_LEVEL: 'warn',
-    DATABASE_URL_APP: postgres.getConnectionUri(),
+    // With migrations the app connects as the restricted RLS role, exactly as in production.
+    DATABASE_URL_APP: opts.migrate ? roleUri(postgres, 'docvault_api') : postgres.getConnectionUri(),
+    DATABASE_URL_OWNER: opts.migrate ? roleUri(postgres, 'docvault_owner') : undefined,
+    OTP_PEPPER: 'test-pepper-0123456789abcdef0123456789',
     REDIS_URL: redis.getConnectionUrl(),
     S3_ENDPOINT: `http://${s3.getHost()}:${s3.getMappedPort(8333)}`,
     S3_REGION: 'us-east-1',
@@ -69,5 +129,8 @@ export async function startInfra(): Promise<TestInfra> {
 
 /** Points process.env at the containers so modules that call loadEnv() see them. */
 export function applyEnv(env: Env): void {
-  for (const [k, v] of Object.entries(env)) process.env[k] = String(v);
+  for (const [k, v] of Object.entries(env)) {
+    if (v === undefined) delete process.env[k]; // never write the string "undefined"
+    else process.env[k] = String(v);
+  }
 }

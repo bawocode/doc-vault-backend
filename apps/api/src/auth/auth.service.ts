@@ -1,0 +1,309 @@
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { AuditService, type RequestMeta } from '../audit/audit.service.js';
+import { SAMPLE_CATEGORIES } from '../categories/seed.js';
+import { AppError } from '../common/error-envelope.filter.js';
+import { newId } from '../common/ids.js';
+import { RateLimiter } from '../common/rate-limiter.js';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { PG, pgCode } from '../db/pg-errors.js';
+import { authIdentities, categories, devices, refreshTokens, users } from '../db/schema/index.js';
+import { MAILER, type Mailer, signInCodeMail } from '../mail/mail.service.js';
+import { normaliseEmail, opaqueToken, sha256 } from './crypto.js';
+import { OtpService } from './otp.service.js';
+import { TokenService } from './token.service.js';
+
+export interface DeviceInfo {
+  id: string;
+  platform: 'android' | 'ios';
+  appVersion?: string;
+}
+
+export interface Session {
+  accessToken: string;
+  accessTokenExpiresAt: Date;
+  refreshToken: string;
+  userId: string;
+  email: string;
+  isNewUser: boolean;
+}
+
+const unauthenticated = (code = 'UNAUTHENTICATED', message = 'Please sign in again.') =>
+  new AppError(HttpStatus.UNAUTHORIZED, code, message);
+
+@Injectable()
+export class AuthService {
+  private readonly log = new Logger(AuthService.name);
+
+  constructor(
+    private readonly db: DbService,
+    private readonly otp: OtpService,
+    private readonly tokens: TokenService,
+    private readonly limiter: RateLimiter,
+    private readonly audit: AuditService,
+    @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  /**
+   * Always succeeds from the caller's point of view (202), whether or not an account exists, so the
+   * endpoint can't be used to discover registered emails (ADR-0006, AUTH-2).
+   */
+  async startEmail(rawEmail: string, meta: RequestMeta): Promise<void> {
+    const email = normaliseEmail(rawEmail);
+    const emailKey = sha256(email).toString('hex');
+    await this.limiter.enforce(
+      { key: `otp-start:email:${emailKey}`, max: 3, windowSeconds: 15 * 60 },
+      {
+        key: `otp-start:ip:${sha256(meta.ip ?? 'unknown').toString('hex')}`,
+        max: 20,
+        windowSeconds: 60 * 60,
+      },
+    );
+    const code = await this.otp.issue(email);
+    try {
+      await this.mailer.send(signInCodeMail(email, code));
+    } catch (e) {
+      // The user sees "check your email"; delivery failures are an operational alert, not a leak.
+      this.log.error(`sign-in code delivery failed: ${(e as Error).message}`);
+      throw new AppError(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'EMAIL_UNAVAILABLE',
+        "We couldn't send the email right now. Try again in a moment.",
+      );
+    }
+  }
+
+  async verifyEmail(rawEmail: string, code: string, device: DeviceInfo, meta: RequestMeta): Promise<Session> {
+    const email = normaliseEmail(rawEmail);
+    await this.limiter.enforce({
+      key: `otp-verify:ip:${sha256(meta.ip ?? 'unknown').toString('hex')}`,
+      max: 30,
+      windowSeconds: 15 * 60,
+    });
+    try {
+      await this.otp.verify(email, code);
+    } catch (e) {
+      await this.db
+        .withAnonymousTx((tx) => this.audit.record(tx, null, 'auth.code_failed', meta))
+        .catch(() => undefined);
+      throw e;
+    }
+
+    const { userId, isNewUser } = await this.findOrCreateUser(email, meta);
+    const session = await this.issueSession(userId, device, Math.floor(Date.now() / 1000), ['otp']);
+    return { ...session, email, isNewUser };
+  }
+
+  private async findOrCreateUser(
+    email: string,
+    meta: RequestMeta,
+  ): Promise<{ userId: string; isNewUser: boolean }> {
+    const existing = await this.lookupIdentity(email);
+    if (existing) {
+      await this.db.withUserTx(existing, async (tx) => {
+        await tx
+          .update(authIdentities)
+          .set({ lastUsedAt: new Date() })
+          .where(and(eq(authIdentities.provider, 'email'), eq(authIdentities.subject, email)));
+        await this.audit.record(tx, existing, 'auth.sign_in', meta, { method: 'email_code' });
+      });
+      return { userId: existing, isNewUser: false };
+    }
+
+    const userId = newId();
+    try {
+      // The new user's id is the RLS context, so the user can only ever create rows for itself.
+      await this.db.withUserTx(userId, async (tx) => {
+        await tx.insert(users).values({ id: userId, email });
+        await tx
+          .insert(authIdentities)
+          .values({ id: newId(), userId, provider: 'email', subject: email, email });
+        await tx
+          .insert(categories)
+          .values(SAMPLE_CATEGORIES.map((c, i) => ({ id: newId(), userId, ...c, sortOrder: i })));
+        await this.audit.record(tx, userId, 'auth.sign_up', meta, { method: 'email_code' });
+      });
+      return { userId, isNewUser: true };
+    } catch (e) {
+      // Two verifications for the same new email raced; the other one created the account.
+      if (pgCode(e) === PG.uniqueViolation) {
+        const winner = await this.lookupIdentity(email);
+        if (winner) return { userId: winner, isNewUser: false };
+      }
+      throw e;
+    }
+  }
+
+  private lookupIdentity(email: string): Promise<string | null> {
+    return this.db.withAnonymousTx(async (tx) => {
+      const r = await tx.execute<{ user_id: string | null }>(
+        sql`select auth_find_identity('email', ${email}) as user_id`,
+      );
+      return r.rows[0]?.user_id ?? null;
+    });
+  }
+
+  private async issueSession(
+    userId: string,
+    device: DeviceInfo,
+    authTime: number,
+    amr: string[],
+    familyId = newId(),
+    tx?: Tx,
+  ): Promise<Omit<Session, 'isNewUser' | 'email'>> {
+    const refreshToken = opaqueToken();
+    const write = async (t: Tx) => {
+      await t
+        .insert(devices)
+        .values({
+          id: newId(),
+          installId: device.id,
+          userId,
+          platform: device.platform,
+          appVersion: device.appVersion ?? null,
+        })
+        .onConflictDoUpdate({
+          target: [devices.userId, devices.installId],
+          set: { lastSeenAt: new Date(), appVersion: device.appVersion ?? null },
+        });
+      await t.insert(refreshTokens).values({
+        id: newId(),
+        userId,
+        familyId,
+        tokenHash: sha256(refreshToken),
+        deviceId: device.id,
+        authTime: new Date(authTime * 1000),
+        amr,
+        expiresAt: this.refreshExpiry(),
+      });
+    };
+    if (tx) await write(tx);
+    else await this.db.withUserTx(userId, write);
+    const access = await this.tokens.signAccess({ sub: userId, sid: familyId, authTime, amr });
+    return { accessToken: access.token, accessTokenExpiresAt: access.expiresAt, refreshToken, userId };
+  }
+
+  private refreshExpiry(): Date {
+    return new Date(Date.now() + this.env.REFRESH_TTL_DAYS * 86_400_000);
+  }
+
+  /**
+   * Rotation with reuse detection (ADR-0006): every refresh token works once. Presenting one that was
+   * already rotated (or revoked) means it leaked or a client misbehaved — the whole family is revoked.
+   */
+  async refresh(token: string, meta: RequestMeta): Promise<Session> {
+    const hash = sha256(token);
+    const found = await this.db.withAnonymousTx(async (tx) => {
+      const r = await tx.execute<{
+        id: string;
+        user_id: string;
+        family_id: string;
+        expires_at: Date;
+        revoked_at: Date | null;
+        replaced_by: string | null;
+      }>(sql`select * from auth_find_refresh_token(${hash})`);
+      return r.rows[0];
+    });
+    if (!found) throw unauthenticated();
+    if (found.revoked_at || found.replaced_by) {
+      await this.revokeFamily(found.user_id, found.family_id, 'auth.refresh_reuse', meta);
+      throw unauthenticated('REFRESH_REUSED', 'For your security, please sign in again.');
+    }
+    if (new Date(found.expires_at) <= new Date())
+      throw unauthenticated('TOKEN_EXPIRED', 'Your session expired. Please sign in again.');
+
+    const rotated = await this.db.withUserTx(found.user_id, async (tx) => {
+      const newTokenId = newId();
+      // Atomic claim: only one concurrent request can rotate a given token.
+      const claimed = await tx
+        .update(refreshTokens)
+        .set({ replacedBy: newTokenId, lastUsedAt: new Date() })
+        .where(
+          and(
+            eq(refreshTokens.id, found.id),
+            isNull(refreshTokens.replacedBy),
+            isNull(refreshTokens.revokedAt),
+          ),
+        )
+        .returning({
+          deviceId: refreshTokens.deviceId,
+          authTime: refreshTokens.authTime,
+          amr: refreshTokens.amr,
+        });
+      const row = claimed[0];
+      if (!row) return null;
+      const refreshToken = opaqueToken();
+      await tx.insert(refreshTokens).values({
+        id: newTokenId,
+        userId: found.user_id,
+        familyId: found.family_id,
+        tokenHash: sha256(refreshToken),
+        deviceId: row.deviceId,
+        authTime: row.authTime,
+        amr: row.amr,
+        expiresAt: this.refreshExpiry(),
+      });
+      const [u] = await tx.select({ email: users.email }).from(users).where(eq(users.id, found.user_id));
+      return {
+        refreshToken,
+        authTime: Math.floor(row.authTime.getTime() / 1000),
+        amr: row.amr,
+        email: u?.email ?? '',
+      };
+    });
+    if (!rotated) {
+      // Lost the race to a parallel refresh with the same token: that is reuse too.
+      await this.revokeFamily(found.user_id, found.family_id, 'auth.refresh_reuse', meta);
+      throw unauthenticated('REFRESH_REUSED', 'For your security, please sign in again.');
+    }
+    const access = await this.tokens.signAccess({
+      sub: found.user_id,
+      sid: found.family_id,
+      authTime: rotated.authTime,
+      amr: rotated.amr,
+    });
+    return {
+      accessToken: access.token,
+      accessTokenExpiresAt: access.expiresAt,
+      refreshToken: rotated.refreshToken,
+      userId: found.user_id,
+      email: rotated.email,
+      isNewUser: false,
+    };
+  }
+
+  /** Revokes the session family the refresh token belongs to (must be the caller's own). */
+  async logout(userId: string, token: string, meta: RequestMeta): Promise<void> {
+    await this.db.withUserTx(userId, async (tx) => {
+      const rows = await tx
+        .select({ familyId: refreshTokens.familyId })
+        .from(refreshTokens)
+        .where(and(eq(refreshTokens.userId, userId), eq(refreshTokens.tokenHash, sha256(token))));
+      const familyId = rows[0]?.familyId;
+      if (!familyId) return; // unknown or someone else's token: nothing to do, reveal nothing
+      await tx
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
+      await this.audit.record(tx, userId, 'auth.logout', meta);
+    });
+  }
+
+  private async revokeFamily(
+    userId: string,
+    familyId: string,
+    action: 'auth.refresh_reuse',
+    meta: RequestMeta,
+  ) {
+    await this.db.withUserTx(userId, async (tx) => {
+      await tx
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
+      await this.audit.record(tx, userId, action, meta, { familyId });
+    });
+  }
+}

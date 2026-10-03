@@ -44,3 +44,10 @@
 - **TypeORM.** Nest convention, weaker vector and tsvector support.
 - **Prisma.** `Unsupported` columns; awkward per-transaction settings.
 - **Kysely.** Good, but less schema tooling.
+
+## Stage 1 implementation notes (2026-10-03)
+
+- **Explicit transactions instead of interceptor + CLS.** Services call `DbService.withUserTx(userId, tx => …)` and repositories take `tx`. Every user-data query is visibly inside a user transaction, and long operations can't hold one open by accident. `nestjs-cls` is not used.
+- **Migration runner.** A small runner (`src/db/migrate.ts`): advisory lock, one transaction per file, SHA-256 checksums of applied files, `*.down.sql` for local/CI only. drizzle-kit only generates SQL. CI fails if `drizzle-kit generate` would produce a new migration (schema drift).
+- **Found by migrating as the real owner role (not superuser):** `ALTER FUNCTION … OWNER TO docvault_auth` requires the new owner to hold `CREATE` on the schema at that moment. The migration grants it for the two `ALTER`s and revokes it right after. The Phase 2 draft is fixed too.
+- **Scripts that build the Nest graph** (OpenAPI) run from the `tsc` build: tsx/esbuild doesn't emit decorator metadata.

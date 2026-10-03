@@ -5,6 +5,7 @@ const valid = {
   REDIS_URL: 'redis://localhost:6379',
   S3_REGION: 'us-east-1',
   S3_BUCKET: 'bucket',
+  OTP_PEPPER: 'x'.repeat(32),
 };
 
 describe('loadEnv', () => {
@@ -34,6 +35,15 @@ describe('loadEnv', () => {
       expect((e as Error).message).toContain('DATABASE_URL_APP');
       expect((e as Error).message).not.toContain('hunter2');
     }
+  });
+
+  it('requires JWT signing keys in production only', () => {
+    expect(() => loadEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/JWT_PRIVATE_KEYS/);
+    expect(loadEnv({ ...valid, NODE_ENV: 'development' }).JWT_PRIVATE_KEYS).toBeUndefined();
+  });
+
+  it('rejects a short OTP pepper', () => {
+    expect(() => loadEnv({ ...valid, OTP_PEPPER: 'short' })).toThrow(/OTP_PEPPER/);
   });
 
   it('rejects an unknown ROLE', () => {

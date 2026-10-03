@@ -6,31 +6,56 @@ import { z } from 'zod';
  */
 const url = z.string().url();
 
-export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  ROLE: z.enum(['api', 'worker', 'migrate']).default('api'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    ROLE: z.enum(['api', 'worker', 'migrate']).default('api'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
-  DATABASE_URL_APP: url,
-  DATABASE_URL_WORKER: url.optional(),
-  DATABASE_URL_MAINT: url.optional(),
-  DATABASE_URL_OWNER: url.optional(),
+    DATABASE_URL_APP: url,
+    DATABASE_URL_WORKER: url.optional(),
+    DATABASE_URL_MAINT: url.optional(),
+    DATABASE_URL_OWNER: url.optional(),
 
-  REDIS_URL: url,
+    REDIS_URL: url,
 
-  S3_ENDPOINT: url.optional(), // unset = AWS default endpoint
-  S3_REGION: z.string().min(1),
-  S3_BUCKET: z.string().min(3),
-  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
-  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-  S3_FORCE_PATH_STYLE: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true'),
+    S3_ENDPOINT: url.optional(), // unset = AWS default endpoint
+    S3_REGION: z.string().min(1),
+    S3_BUCKET: z.string().min(3),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
 
-  READINESS_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
-});
+    READINESS_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
+    // Express "trust proxy" hops, so req.ip is the client behind the load balancer (rate limits, audit).
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+
+    // --- auth (ADR-0006)
+    /** HMAC key for one-time codes and IP hashes. Secret; rotate by redeploying (codes live 10 min). */
+    OTP_PEPPER: z.string().min(32, 'must be at least 32 characters'),
+    /** JSON array of private Ed25519 JWKs, each with a `kid`. Optional outside production (ephemeral key). */
+    JWT_PRIVATE_KEYS: z.string().optional(),
+    JWT_ACTIVE_KID: z.string().optional(),
+    ACCESS_TOKEN_TTL_S: z.coerce.number().int().min(60).max(3600).default(900),
+    REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+
+    // --- mail
+    SMTP_URL: url.default('smtp://localhost:51025'),
+    MAIL_FROM: z.string().default('DocVault <no-reply@docvault.local>'),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && (!env.JWT_PRIVATE_KEYS || !env.JWT_ACTIVE_KID)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_PRIVATE_KEYS'],
+        message: 'required in production (with JWT_ACTIVE_KID)',
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

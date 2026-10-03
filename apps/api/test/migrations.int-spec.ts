@@ -1,0 +1,48 @@
+import { cpSync, mkdtempSync, appendFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Pool } from 'pg';
+import { MIGRATIONS_DIR, migrateDown, migrateUp, migrationStatus } from '../src/db/migrate.js';
+import { bootstrapRoles, roleUri, startInfra, type TestInfra } from './support/containers.js';
+
+describe('migrations (database-design §8)', () => {
+  let infra: TestInfra;
+  let owner: Pool;
+
+  beforeAll(async () => {
+    infra = await startInfra();
+    await bootstrapRoles(infra.postgres.getConnectionUri());
+    owner = new Pool({ connectionString: roleUri(infra.postgres, 'docvault_owner'), max: 1 });
+  });
+  afterAll(async () => {
+    await owner?.end();
+    await infra?.stop();
+  });
+
+  it('up → down (all) → up on an empty database, as the non-superuser owner role', async () => {
+    const first = await migrateUp(owner);
+    expect(first.applied).toEqual(['0000_foundation_tables.sql', '0001_foundation_security.sql']);
+    expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
+
+    const down = await migrateDown(owner, 2);
+    expect(down.reverted).toEqual(['0001_foundation_security.sql', '0000_foundation_tables.sql']);
+    const { rows } = await owner.query(
+      "select count(*)::int as n from information_schema.tables where table_schema = 'public' and table_name <> 'schema_migrations'",
+    );
+    expect(rows[0].n).toBe(0);
+
+    expect((await migrateUp(owner)).applied).toHaveLength(2);
+    expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
+  });
+
+  it('refuses to run when an applied migration was edited', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dv-migrations-'));
+    try {
+      cpSync(MIGRATIONS_DIR, dir, { recursive: true });
+      appendFileSync(join(dir, '0000_foundation_tables.sql'), '\n-- sneaky edit\n');
+      await expect(migrateUp(owner, dir)).rejects.toThrow(/0000_foundation_tables\.sql was modified/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

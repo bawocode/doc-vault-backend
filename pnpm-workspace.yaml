@@ -5,8 +5,10 @@ packages:
 # prebuilt binaries or JS fallbacks; tests pass without their scripts. Approve only with a reason.
 allowBuilds:
   '@parcel/watcher': false
+  '@scarf/scarf': false
   '@swc/core': false
   cpu-features: false
+  esbuild: false
   msgpackr-extract: false
   protobufjs: false
   ssh2: false

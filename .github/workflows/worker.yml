@@ -11,22 +11,31 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     defaults: { run: { working-directory: apps/worker } }
+    # OCR and DOCX-rendition tests use real Tesseract and Gotenberg (same version as compose).
+    services:
+      gotenberg:
+        image: gotenberg/gotenberg:8.37.0-libreoffice
+        ports: ['53000:3000']
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
       - run: uv sync --frozen
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
+      - name: Wait for Gotenberg
+        run: timeout 120 sh -c 'until curl -fsS http://localhost:53000/health; do sleep 2; done'
       - run: uv run pytest -q
+        env: { TESSERACT_CMD: tesseract, GOTENBERG_URL: 'http://localhost:53000' }
   image:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      - name: Build worker image (LibreOffice + Tesseract)
+      - name: Build worker image (PDFium + Tesseract)
         uses: docker/build-push-action@v7
         with: { context: apps/worker, push: false, tags: 'docvault-worker:ci', load: true }
       - name: Smoke-test bundled tools
         run: |
-          docker run --rm --entrypoint sh docvault-worker:ci -c 'soffice --version && tesseract --version | head -1 && python -c "import docvault_worker.main"'
+          docker run --rm --entrypoint sh docvault-worker:ci -c 'tesseract --version | head -1 && python -c "import docvault_worker.main"'

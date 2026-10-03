@@ -26,7 +26,7 @@ The design requires Word citations to "open at the cited page" with the same hig
 - PDF bookmarks generated from Word heading styles provide `heading_path`.
 
 **Pre-conversion checks (zip-bomb protection)**
-- Total uncompressed size ≤ 10× the file size and ≤ 500 MB.
+- Total uncompressed size ≤ 100× the file size (was 10×; see ADR-0013) and ≤ 500 MB.
 - At most 10,000 zip entries.
 - A file failing these checks fails at Reading with `DOCX_INVALID`.
 

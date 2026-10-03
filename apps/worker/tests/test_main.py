@@ -1,9 +1,10 @@
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from bullmq import UnrecoverableError
 
-from docvault_worker.main import process_ingest_read
+from docvault_worker.read import pipeline
 
 VALID = {
     "v": 1,
@@ -17,14 +18,8 @@ VALID = {
 }
 
 
-async def test_malformed_payload_fails_permanently() -> None:
+async def test_malformed_payload_fails_permanently_before_touching_anything() -> None:
+    deps: Any = SimpleNamespace()  # any attribute access would raise: nothing may be called
+    job = SimpleNamespace(id="1", data={**VALID, "text": "content must not travel"}, attemptsMade=0, opts={})
     with pytest.raises(UnrecoverableError, match="PAYLOAD_INVALID"):
-        await process_ingest_read(
-            SimpleNamespace(id="1", data={**VALID, "text": "content must not travel"}), "t"
-        )
-
-
-async def test_valid_payload_is_rejected_as_not_implemented_until_stage_2() -> None:
-    # Honest stub: never reports success for work it didn't do.
-    with pytest.raises(UnrecoverableError, match="NOT_IMPLEMENTED"):
-        await process_ingest_read(SimpleNamespace(id="1", data=VALID), "t")
+        await pipeline.process(deps, job)

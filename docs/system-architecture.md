@@ -79,7 +79,7 @@ apps/worker/src/docvault_worker/
   contracts/         generated pydantic models from packages/contracts
   pipeline/read.py   orchestrates the read stage (idempotent, checks doc status under lock)
   pdf/               PdfBackend (pypdfium2 default — ADR-0010), headings, words
-  docx/convert.py    zip checks + LibreOffice subprocess (sandboxed)
+  read/docx.py       zip checks + Gotenberg sidecar call (ADR-0013)
   ocr/               tesseract via pytesseract, page rasterisation
   chunking/          structure-aware splitter (tokens via embedding tokenizer)
   layout/            artefact writer

@@ -9,7 +9,7 @@ Status: **Phase 2, for approval**
 
 | Queue | Consumer | Concurrency (per process) | Job ID (dedupe) | Attempts / backoff | Timeout | Notes |
 |---|---|---|---|---|---|---|
-| `ingest-read` | Python | `max(1, cores/2)` (CPU-bound: OCR, LibreOffice) | `read.{docId}.{pv}.{attempt}` | 3, exponential 10 s | 10 min/job; OCR 30 s/page; LibreOffice 120 s | Permanent errors → `UnrecoverableError`, no retry |
+| `ingest-read` | Python | `max(1, cores/2)` (CPU-bound: PDFium, OCR; DOCX conversion runs in the Gotenberg sidecar, ADR-0013) | `read.{docId}.{pv}.{attempt}` | 3, exponential 10 s | 10 min/job (extraction child 9 min); OCR 30 s/page; Gotenberg 120 s | Permanent errors → `UnrecoverableError`, no retry |
 | `ingest-summarise` | Node | 8 | `summarise.{docId}.{pv}` | 5, exponential 15 s; respect `retry-after` on 429 | 60 s/call | After the last attempt: `summary_status=failed_retrying` and a delayed re-try job (30 min, up to 6×). The document becomes Ready anyway (ready rule). |
 | `ingest-embed` | Node | 4 | `embed.{docId}.{ev}` | 5, exponential 15 s | 120 s per batch set | After the last attempt: `index_status=lexical_degraded`, Ready (lexical) plus a background re-embed in 30 min |
 | `notify` | Node | 4 | `notify.{userId}.{kind}` | 3 | 15 s | Delayed 60 s; collapses a batch into one push (OQ-15) |

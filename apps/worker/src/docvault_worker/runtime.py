@@ -10,14 +10,14 @@ from typing import Any
 import structlog
 from bullmq import Worker
 
-from .config import Settings
+from .config import RuntimeSettings
 
 log = structlog.get_logger()
 
 Processor = Callable[[Any, str], Awaitable[Any]]
 
 
-def worker_options(settings: Settings, **overrides: Any) -> dict[str, Any]:
+def worker_options(settings: RuntimeSettings, **overrides: Any) -> dict[str, Any]:
     opts: dict[str, Any] = {
         "connection": str(settings.REDIS_URL),
         "prefix": settings.QUEUE_PREFIX,
@@ -39,7 +39,7 @@ async def _heartbeat(path: Path, interval: float, stop: asyncio.Event) -> None:
             pass
 
 
-async def run_until_signalled(settings: Settings, queue: str, processor: Processor) -> None:
+async def run_until_signalled(settings: RuntimeSettings, queue: str, processor: Processor) -> None:
     """Runs one queue's Worker until SIGTERM/SIGINT, then closes gracefully.
 
     ``Worker.close()`` (non-forced) stops taking new jobs and waits for active ones to finish, so a

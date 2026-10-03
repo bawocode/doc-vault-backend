@@ -30,7 +30,9 @@ jobs:
         run: |
           cd apps/api && pnpm exec drizzle-kit generate --name ci_drift_probe
           if ls migrations | grep -q ci_drift_probe; then echo "schema changed without a migration"; exit 1; fi
-      # The queue-interop spike runs the real Python worker as a subprocess.
+      # queue-interop and ingest-read run the real Python worker as a subprocess (native Tesseract;
+      # Gotenberg is started by the test via Testcontainers).
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
       - uses: astral-sh/setup-uv@v10
       - run: uv sync --project apps/worker --frozen
       - name: Integration tests (Testcontainers)

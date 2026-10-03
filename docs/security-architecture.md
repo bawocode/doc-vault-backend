@@ -91,9 +91,9 @@ Three independent layers, all required:
 |---|---|
 | Wrong or forged type | Magic-byte sniffing in the worker (`%PDF-`, ZIP + `[Content_Types].xml` with a WordprocessingML main part). The declared MIME type is advisory. Mismatch → `UNSUPPORTED_TYPE`. |
 | Oversized | Server ceiling at initiate (413) and re-checked at read: 200 MB, 2,000 pages, configurable (OQ-11). Per-user storage quota. |
-| Decompression bomb (DOCX) | Before conversion: entries ≤ 10k; total uncompressed ≤ min(10× file size, 500 MB); nested archives rejected |
+| Decompression bomb (DOCX) | Before conversion: entries ≤ 10k; total uncompressed ≤ min(100× file size, 500 MB) (ADR-0013); nested archives rejected |
 | PDF bombs / parser exploits | Parsing in a **child process** with `RLIMIT_AS` (2 GB), a CPU limit and a wall timeout. Worker container non-root, read-only root FS, `/tmp` tmpfs, seccomp default, no capabilities. Native parser libraries kept patched (Dependabot). |
-| SSRF via DOCX external resources | LibreOffice runs with a fresh profile and **no network egress** from the worker except allow-listed S3, Postgres, Redis and AI endpoints (network policy / security group) |
+| SSRF via DOCX external resources | LibreOffice runs in the Gotenberg sidecar (ADR-0013) with **no network egress** and no credentials; the worker itself only reaches allow-listed S3, Postgres, Redis, Gotenberg and AI endpoints (network policy / security group) |
 | Malware redistribution via share links | Files are never executed. Share-link downloads are forced to `attachment`. Optional ClamAV scan before a share link is first created (Stage 11 decision). |
 | Hash spoofing (claiming someone else's hash) | Dedupe is per user, so a spoofed hash can only match the attacker's own documents. The worker verifies the real SHA-256 (`HASH_MISMATCH`). |
 

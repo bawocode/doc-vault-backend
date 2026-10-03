@@ -71,6 +71,17 @@ services:
       timeout: 3s
       retries: 20
 
+  # DOCX → PDF renditions (ADR-0013). Called only by the Python worker; no host exposure needed in prod.
+  gotenberg:
+    image: gotenberg/gotenberg:8.37.0-libreoffice
+    command: ["gotenberg", "--api-timeout=150s", "--libreoffice-restart-after=50", "--webhook-disable"]
+    ports: ["53000:3000"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
 volumes:
   pgdata:
   redisdata:

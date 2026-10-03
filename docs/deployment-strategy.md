@@ -8,7 +8,7 @@ Status: **Phase 2, for approval.** This is a recommendation, not a verified setu
 |---|---|---|---|
 | `api` | `apps/api` (Node 24, distroless) with `ROLE=api` | CPU and request rate; SSE connections are long-lived, so connection count is also a signal | Stateless; SSE fan-out via Redis pub/sub, so any instance can serve any user |
 | `node-worker` | same image, `ROLE=worker` | Queue depth (summarise, embed, purge, export, research) | AI-rate-limited, not CPU-bound |
-| `py-worker` | `apps/worker` (Python 3.12, Debian slim + LibreOffice + Tesseract) | `ingest-read` depth; CPU | Largest image; 2 vCPU / 4 GB per replica to start; no internet egress |
+| `py-worker` | `apps/worker` (Python 3.12, Debian slim + PDFium + Tesseract) | `ingest-read` depth; CPU | Largest image; 2 vCPU / 4 GB per replica to start; no internet egress |
 | `migrate` | API image, `ROLE=migrate` | One-off before each deploy | Owner database role |
 | Mobile apps | Play Store, App Store | — | Released through TestFlight and Play internal testing first |
 
@@ -88,7 +88,7 @@ The recommendation is AWS, chosen to fit ARCH's privacy and encryption requireme
 | **LLM: Ask** | Questions | Sonnet-class (`claude-sonnet-5-5`: $2 / $10 per M). About 6k in and 0.5k out ≈ **$0.017 per question**, before prompt-cache savings. |
 | **LLM: Research** | Research runs | About 40k in and 4k out ≈ **$0.12 per run** (rough; measured in Stage 10) |
 | **Embeddings** | Chunk tokens | About 50k tokens per 100-page document. The per-token price must be confirmed from the provider's current price list; it is a small fraction of summary cost at published small-model rates. |
-| Compute | Python worker CPU (OCR, LibreOffice) | Scale to zero is not practical on Fargate; minimum 1 replica |
+| Compute | Python worker CPU (OCR) + Gotenberg sidecar (DOCX → PDF, ADR-0013) | Scale to zero is not practical on Fargate; minimum 1 replica |
 | Database | Chunks × vectors | halfvec(1024) ≈ 2 KB per chunk plus text and index. 5k documents ≈ 600k chunks ≈ 1.5–2.5 GB per heavy user including HNSW. |
 | Storage and egress | Originals plus renditions plus thumbnails; downloads to devices | 30-day device cache reduces repeat egress |
 | Fixed | NAT gateways, ALB, Multi-AZ RDS, ElastiCache | Dominates at small scale. Staging single-AZ to save. |

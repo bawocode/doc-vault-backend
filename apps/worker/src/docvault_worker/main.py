@@ -3,35 +3,38 @@
 import asyncio
 from typing import Any
 
-import structlog
-from bullmq import UnrecoverableError
-from pydantic import ValidationError
-
 from .config import Settings
-from .contracts.generated import IngestRead
+from .infra.db import Database
+from .infra.queues import Producers
+from .infra.storage import Storage
 from .logging import configure_logging
+from .read import pipeline
 from .runtime import run_until_signalled
 
 INGEST_READ = "ingest-read"
-log = structlog.get_logger()
 
 
-async def process_ingest_read(job: Any, _token: str) -> None:
-    """Validates the payload contract. The read stage itself is implemented in Stage 2."""
+async def run(settings: Settings) -> None:
+    db = Database(settings.DATABASE_URL_WORKER, max_size=settings.WORKER_CONCURRENCY + 1)
+    await db.open()
+    deps = pipeline.Deps(
+        settings, db, Storage(settings), Producers(str(settings.REDIS_URL), settings.QUEUE_PREFIX)
+    )
+
+    async def process_ingest_read(job: Any, _token: str) -> Any:
+        return await pipeline.process(deps, job)
+
     try:
-        payload = IngestRead.model_validate(job.data)
-    except ValidationError as e:
-        # A malformed payload is a producer bug: fail permanently, never retry (background-processing §2).
-        log.error("job.payload_invalid", job_id=job.id, errors=e.error_count())
-        raise UnrecoverableError("PAYLOAD_INVALID") from e
-    log.warning("job.not_implemented", job_id=job.id, document_id=str(payload.documentId.root))
-    raise UnrecoverableError("NOT_IMPLEMENTED")
+        await run_until_signalled(settings, INGEST_READ, process_ingest_read)
+    finally:
+        await deps.producers.close()
+        await db.close()
 
 
 def main() -> None:
     settings = Settings()  # type: ignore[call-arg]  # values come from the environment
     configure_logging(settings.LOG_LEVEL, settings.LOG_FORMAT)
-    asyncio.run(run_until_signalled(settings, INGEST_READ, process_ingest_read))
+    asyncio.run(run(settings))
 
 
 if __name__ == "__main__":

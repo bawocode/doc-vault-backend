@@ -100,19 +100,17 @@ export class ReaperService {
         const embedLive = await this.isLive(QUEUES.ingestEmbed, `embed.${d.id}.1`);
         if (!summariseLive && !embedLive) {
           // Re-adding with the deterministic ids is a no-op if they still exist; otherwise they run again.
-          await this.queues
-            .queue(QUEUES.ingestSummarise)
-            .add(
-              'summarise',
-              {
-                v: 1,
-                userId: d.userId,
-                documentId: d.id,
-                pipelineVersion: d.pipelineVersion,
-                reason: 'retry',
-              },
-              { jobId: `summarise.${d.id}.${d.pipelineVersion}.r${now.getTime()}` },
-            );
+          await this.queues.queue(QUEUES.ingestSummarise).add(
+            'summarise',
+            {
+              v: 1,
+              userId: d.userId,
+              documentId: d.id,
+              pipelineVersion: d.pipelineVersion,
+              reason: 'retry',
+            },
+            { jobId: `summarise.${d.id}.${d.pipelineVersion}.r${now.getTime()}` },
+          );
           report.requeuedSummarise++;
         }
       }

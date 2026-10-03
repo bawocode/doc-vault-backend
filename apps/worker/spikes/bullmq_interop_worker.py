@@ -17,12 +17,12 @@ from typing import Any
 
 from bullmq import Queue, UnrecoverableError
 
-from docvault_worker.config import Settings
+from docvault_worker.config import RuntimeSettings
 from docvault_worker.contracts.generated import Notify
 from docvault_worker.logging import configure_logging
 from docvault_worker.runtime import run_until_signalled
 
-settings = Settings()  # type: ignore[call-arg]
+settings = RuntimeSettings()  # type: ignore[call-arg]
 reply_queue: Queue | None = None
 
 

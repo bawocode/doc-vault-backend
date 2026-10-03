@@ -50,7 +50,7 @@ sequenceDiagram
   R->>PW: ingest-read {documentId, userId, pv}
   PW->>PG: tx(app.user_id): SELECT doc FOR UPDATE; abort if status≠processing; job row running
   PW->>S3: stream original → temp file (verify size, SHA-256)
-  PW->>PW: child process: sniff type → (DOCX zip checks → LibreOffice → rendition.pdf)
+  PW->>PW: child process: sniff type → (DOCX zip checks → Gotenberg/LibreOffice sidecar → rendition.pdf, ADR-0013)
   PW->>PW: per page: text + char boxes; if <50 chars → rasterise + OCR; words; headings (outline → font heuristics)
   PW->>PW: detect language → regconfig; build layout v1; chunk (heading → paragraph, 300–500 tokens, 15% overlap)
   PW->>S3: put rendition.pdf, layout.v1.json.gz, thumb-{s,m,l}.webp

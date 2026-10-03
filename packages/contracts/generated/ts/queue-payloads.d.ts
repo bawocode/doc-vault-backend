@@ -28,7 +28,7 @@ export interface DocVaultQueueJobPayloads {
   [k: string]: unknown;
 }
 /**
- * Queue ingest-read (Python). jobId = read:{documentId}:{pipelineVersion}
+ * Queue ingest-read (Python). jobId = read.{documentId}.{pipelineVersion}.{attempt}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "IngestRead".
@@ -45,7 +45,7 @@ export interface IngestRead {
   sizeBytes: number;
 }
 /**
- * Queue ingest-summarise (Node). jobId = summarise:{documentId}:{pipelineVersion}
+ * Queue ingest-summarise (Node). jobId = summarise.{documentId}.{pipelineVersion}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "IngestSummarise".
@@ -59,7 +59,7 @@ export interface IngestSummarise {
   reason?: 'ingest' | 'retry' | 'reprocess';
 }
 /**
- * Queue ingest-embed (Node). jobId = embed:{documentId}:{embeddingVersion}
+ * Queue ingest-embed (Node). jobId = embed.{documentId}.{embeddingVersion}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "IngestEmbed".
@@ -73,7 +73,7 @@ export interface IngestEmbed {
   reason?: 'ingest' | 'retry' | 'reindex';
 }
 /**
- * Queue document-purge (Node). jobId = purge:{documentId}
+ * Queue document-purge (Node). jobId = purge.{documentId}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "DocumentPurge".
@@ -85,7 +85,7 @@ export interface DocumentPurge {
   documentId: Uuid;
 }
 /**
- * Queue account-purge (Node). jobId = account-purge:{userId}
+ * Queue account-purge (Node). jobId = account-purge.{userId}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "AccountPurge".
@@ -98,7 +98,7 @@ export interface AccountPurge {
   emailHash: string;
 }
 /**
- * Queue notify (Node). jobId = notify:{userId}:{kind}, delayed 60 s to batch (OQ-15)
+ * Queue notify (Node). jobId = notify.{userId}.{kind}, delayed 60 s to batch (OQ-15)
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "Notify".
@@ -111,7 +111,7 @@ export interface Notify {
   refId?: Uuid;
 }
 /**
- * Queue export (Node). jobId = export:{exportId}
+ * Queue export (Node). jobId = export.{exportId}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "Export".
@@ -123,7 +123,7 @@ export interface Export {
   exportId: Uuid;
 }
 /**
- * Queue research (Node). jobId = research:{researchId}:{attempt}
+ * Queue research (Node). jobId = research.{researchId}.{attempt}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "Research".

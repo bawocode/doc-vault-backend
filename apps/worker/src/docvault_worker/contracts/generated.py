@@ -42,7 +42,7 @@ class DeclaredFileType(Enum):
 
 class IngestRead(BaseModel):
     """
-    Queue ingest-read (Python). jobId = read:{documentId}:{pipelineVersion}
+    Queue ingest-read (Python). jobId = read.{documentId}.{pipelineVersion}.{attempt}
     """
 
     model_config = ConfigDict(
@@ -67,7 +67,7 @@ class Reason(Enum):
 
 class IngestSummarise(BaseModel):
     """
-    Queue ingest-summarise (Node). jobId = summarise:{documentId}:{pipelineVersion}
+    Queue ingest-summarise (Node). jobId = summarise.{documentId}.{pipelineVersion}
     """
 
     model_config = ConfigDict(
@@ -89,7 +89,7 @@ class Reason1(Enum):
 
 class IngestEmbed(BaseModel):
     """
-    Queue ingest-embed (Node). jobId = embed:{documentId}:{embeddingVersion}
+    Queue ingest-embed (Node). jobId = embed.{documentId}.{embeddingVersion}
     """
 
     model_config = ConfigDict(
@@ -105,7 +105,7 @@ class IngestEmbed(BaseModel):
 
 class DocumentPurge(BaseModel):
     """
-    Queue document-purge (Node). jobId = purge:{documentId}
+    Queue document-purge (Node). jobId = purge.{documentId}
     """
 
     model_config = ConfigDict(
@@ -119,7 +119,7 @@ class DocumentPurge(BaseModel):
 
 class AccountPurge(BaseModel):
     """
-    Queue account-purge (Node). jobId = account-purge:{userId}
+    Queue account-purge (Node). jobId = account-purge.{userId}
     """
 
     model_config = ConfigDict(
@@ -140,7 +140,7 @@ class Kind(Enum):
 
 class Notify(BaseModel):
     """
-    Queue notify (Node). jobId = notify:{userId}:{kind}, delayed 60 s to batch (OQ-15)
+    Queue notify (Node). jobId = notify.{userId}.{kind}, delayed 60 s to batch (OQ-15)
     """
 
     model_config = ConfigDict(
@@ -155,7 +155,7 @@ class Notify(BaseModel):
 
 class Export(BaseModel):
     """
-    Queue export (Node). jobId = export:{exportId}
+    Queue export (Node). jobId = export.{exportId}
     """
 
     model_config = ConfigDict(
@@ -176,7 +176,7 @@ class ResumeFrom(Enum):
 
 class Research(BaseModel):
     """
-    Queue research (Node). jobId = research:{researchId}:{attempt}
+    Queue research (Node). jobId = research.{researchId}.{attempt}
     """
 
     model_config = ConfigDict(

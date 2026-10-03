@@ -18,7 +18,7 @@
       "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
     },
     "IngestRead": {
-      "description": "Queue ingest-read (Python). jobId = read:{documentId}:{pipelineVersion}",
+      "description": "Queue ingest-read (Python). jobId = read.{documentId}.{pipelineVersion}.{attempt}",
       "type": "object",
       "required": [
         "v",
@@ -69,7 +69,7 @@
       "additionalProperties": false
     },
     "IngestSummarise": {
-      "description": "Queue ingest-summarise (Node). jobId = summarise:{documentId}:{pipelineVersion}",
+      "description": "Queue ingest-summarise (Node). jobId = summarise.{documentId}.{pipelineVersion}",
       "type": "object",
       "required": [
         "v",
@@ -105,7 +105,7 @@
       "additionalProperties": false
     },
     "IngestEmbed": {
-      "description": "Queue ingest-embed (Node). jobId = embed:{documentId}:{embeddingVersion}",
+      "description": "Queue ingest-embed (Node). jobId = embed.{documentId}.{embeddingVersion}",
       "type": "object",
       "required": [
         "v",
@@ -141,7 +141,7 @@
       "additionalProperties": false
     },
     "DocumentPurge": {
-      "description": "Queue document-purge (Node). jobId = purge:{documentId}",
+      "description": "Queue document-purge (Node). jobId = purge.{documentId}",
       "type": "object",
       "required": [
         "v",
@@ -165,7 +165,7 @@
       "additionalProperties": false
     },
     "AccountPurge": {
-      "description": "Queue account-purge (Node). jobId = account-purge:{userId}",
+      "description": "Queue account-purge (Node). jobId = account-purge.{userId}",
       "type": "object",
       "required": [
         "v",
@@ -195,7 +195,7 @@
       "additionalProperties": false
     },
     "Notify": {
-      "description": "Queue notify (Node). jobId = notify:{userId}:{kind}, delayed 60 s to batch (OQ-15)",
+      "description": "Queue notify (Node). jobId = notify.{userId}.{kind}, delayed 60 s to batch (OQ-15)",
       "type": "object",
       "required": [
         "v",
@@ -226,7 +226,7 @@
       "additionalProperties": false
     },
     "Export": {
-      "description": "Queue export (Node). jobId = export:{exportId}",
+      "description": "Queue export (Node). jobId = export.{exportId}",
       "type": "object",
       "required": [
         "v",
@@ -250,7 +250,7 @@
       "additionalProperties": false
     },
     "Research": {
-      "description": "Queue research (Node). jobId = research:{researchId}:{attempt}",
+      "description": "Queue research (Node). jobId = research.{researchId}.{attempt}",
       "type": "object",
       "required": [
         "v",

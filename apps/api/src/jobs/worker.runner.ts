@@ -1,0 +1,70 @@
+import { Inject, Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
+import { UnrecoverableError, Worker, type Job } from 'bullmq';
+import { Redis } from 'ioredis';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { PurgeProcessor } from './processors/purge.processor.js';
+import { ReaperService } from './processors/reaper.service.js';
+import { EmbedProcessor, SummariseProcessor } from './processors/stage-placeholders.processor.js';
+import { QUEUE_PREFIX, QUEUES, type QueueName } from './queues.js';
+import { QueueService } from './queue.service.js';
+import { assertQueuePayload } from '@docvault/contracts/openapi-validator';
+
+/** Node queue consumers for ROLE=worker (ADR-0005) plus the repeatable maintenance sweep. */
+@Injectable()
+export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
+  private readonly log = new Logger(WorkerRunner.name);
+  private readonly workers: Worker[] = [];
+  private readonly connections: Redis[] = [];
+
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    private readonly queues: QueueService,
+    private readonly purge: PurgeProcessor,
+    private readonly summarise: SummariseProcessor,
+    private readonly embed: EmbedProcessor,
+    private readonly reaper: ReaperService,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    this.consume(QUEUES.documentPurge, 4, 'DocumentPurge', (d) => this.purge.process(d as never));
+    this.consume(QUEUES.ingestSummarise, 8, 'IngestSummarise', (d) => this.summarise.process(d as never));
+    this.consume(QUEUES.ingestEmbed, 4, 'IngestEmbed', (d) => this.embed.process(d as never));
+    this.consume(QUEUES.maintenance, 1, null, () => this.reaper.sweep());
+    await this.queues
+      .queue(QUEUES.maintenance)
+      .upsertJobScheduler('reaper', { every: 60_000 }, { name: 'reaper', data: {} });
+  }
+
+  private consume(
+    name: QueueName,
+    concurrency: number,
+    schema: string | null,
+    handler: (data: unknown) => Promise<unknown>,
+  ) {
+    const connection = new Redis(this.env.REDIS_URL, { maxRetriesPerRequest: null });
+    connection.on('error', () => undefined);
+    this.connections.push(connection);
+    const worker = new Worker(
+      name,
+      async (job: Job) => {
+        if (schema) {
+          try {
+            assertQueuePayload(schema, job.data); // a malformed payload is a producer bug: never retry
+          } catch (e) {
+            throw new UnrecoverableError(`PAYLOAD_INVALID: ${(e as Error).message}`);
+          }
+        }
+        return handler(job.data);
+      },
+      { connection, prefix: QUEUE_PREFIX, concurrency, lockDuration: 60_000 },
+    );
+    worker.on('failed', (job, err) => this.log.warn(`${name} job ${job?.id} failed: ${err.message}`));
+    this.workers.push(worker);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await Promise.allSettled(this.workers.map((w) => w.close()));
+    for (const c of this.connections) c.disconnect();
+  }
+}

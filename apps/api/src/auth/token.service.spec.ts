@@ -21,7 +21,7 @@ describe('TokenService', () => {
     const s = await service();
     const { token, expiresAt } = await s.signAccess(claims);
     expect(expiresAt.getTime()).toBeGreaterThan(Date.now() + 890_000);
-    await expect(s.verifyAccess(token)).resolves.toEqual(claims);
+    await expect(s.verifyAccess(token)).resolves.toMatchObject(claims);
   });
 
   it('rejects tokens signed by a different key', async () => {

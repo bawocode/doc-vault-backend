@@ -6,6 +6,9 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { QUEUE_PREFIX, QUEUES, type QueueName } from './queues.js';
 
+export const readJobId = (documentId: string, pipelineVersion: number, attempt: number) =>
+  `read.${documentId}.${pipelineVersion}.${attempt}`;
+
 /** Default job options per queue (background-processing §1). */
 const DEFAULTS: Partial<
   Record<QueueName, { attempts: number; backoff: { type: 'exponential'; delay: number } }>
@@ -16,7 +19,7 @@ const DEFAULTS: Partial<
 
 /**
  * Producer side of the queues. Deterministic job ids make enqueueing idempotent: re-adding
- * `read:{documentId}:{pv}` while it exists is a no-op (background-processing §2, ADR-0005).
+ * `read.{documentId}.{pv}.{attempt}` while it exists is a no-op (BullMQ rejects `:` in custom ids) (background-processing §2, ADR-0005).
  */
 @Injectable()
 export class QueueService implements OnApplicationShutdown {
@@ -46,14 +49,15 @@ export class QueueService implements OnApplicationShutdown {
     return q;
   }
 
-  async enqueueRead(payload: IngestRead): Promise<string> {
-    const jobId = `read:${payload.documentId}:${payload.pipelineVersion}`;
+  /** `attempt` makes a user-triggered retry a new job (re-adding a failed job's id would be a no-op). */
+  async enqueueRead(payload: IngestRead, attempt = 1): Promise<string> {
+    const jobId = readJobId(payload.documentId, payload.pipelineVersion, attempt);
     await this.queue(QUEUES.ingestRead).add('read', payload, { jobId });
     return jobId;
   }
 
   async enqueuePurge(payload: DocumentPurge): Promise<string> {
-    const jobId = `purge:${payload.documentId}`;
+    const jobId = `purge.${payload.documentId}`;
     await this.queue(QUEUES.documentPurge).add('purge', payload, { jobId });
     return jobId;
   }

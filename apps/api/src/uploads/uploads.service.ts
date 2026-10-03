@@ -18,7 +18,7 @@ import { loadDocumentDto } from '../documents/document.mapper.js';
 import type { DocumentDto } from '../documents/document.dto.js';
 import { EventsPublisher } from '../events/events.publisher.js';
 import { QUEUES } from '../jobs/queues.js';
-import { QueueService } from '../jobs/queue.service.js';
+import { QueueService, readJobId } from '../jobs/queue.service.js';
 import { storageKeys } from '../storage/keys.js';
 import { PART_SIZE, StorageService } from '../storage/storage.service.js';
 import { declaredFileType, titleFromFilename } from './file-type.js';
@@ -31,7 +31,7 @@ import type {
 
 const FIRST_BATCH = 20;
 const SESSION_TTL_MS = 24 * 3_600_000;
-const PIPELINE_VERSION = 1;
+export const PIPELINE_VERSION = 1;
 
 const notFound = () =>
   new AppError(HttpStatus.NOT_FOUND, 'UPLOAD_NOT_FOUND', 'That upload no longer exists.');
@@ -285,7 +285,7 @@ export class UploadsService {
             queue: QUEUES.ingestRead,
             stage: 'read',
             status: 'queued',
-            bullJobId: `read:${doc.id}:${PIPELINE_VERSION}`,
+            bullJobId: readJobId(doc.id, PIPELINE_VERSION, 1),
           });
         }
       }

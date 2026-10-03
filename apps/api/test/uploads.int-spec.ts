@@ -55,7 +55,7 @@ describe('uploads: presigned multipart, dedupe, limits (data-flows §1)', () => 
       sizeBytes: file.length,
     });
 
-    const job = await readQueue.getJob(`read:${document.id}:1`);
+    const job = await readQueue.getJob(`read.${document.id}.1.1`);
     expect(job).toBeDefined();
     assertQueuePayload('IngestRead', job!.data);
     expect(job!.data).toMatchObject({
@@ -151,7 +151,7 @@ describe('uploads: presigned multipart, dedupe, limits (data-flows §1)', () => 
       summaryStatus: 'not_applicable',
       indexStatus: 'not_applicable',
     });
-    expect(await readQueue.getJob(`read:${document.id}:1`)).toBeUndefined();
+    expect(await readQueue.getJob(`read.${document.id}.1.1`)).toBeUndefined();
   });
 
   it('rejects files over the server ceiling and categories the caller does not own', async () => {

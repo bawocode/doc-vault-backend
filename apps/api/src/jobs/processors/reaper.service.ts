@@ -1,0 +1,161 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+import type { Db } from '../../infra/infra.module.js';
+import { MAINT_DB } from '../../infra/infra.module.js';
+import { documents, jobs, uploadSessions } from '../../db/schema/index.js';
+import { EventsPublisher } from '../../events/events.publisher.js';
+import { StorageService } from '../../storage/storage.service.js';
+import { QUEUES } from '../queues.js';
+import { QueueService, readJobId } from '../queue.service.js';
+
+export const STAGE_DEADLINE_MS = { read: 20 * 60_000, summarise: 15 * 60_000 };
+const LOST_AFTER_MS = 2 * 60_000;
+
+export interface ReaperReport {
+  requeuedRead: number;
+  requeuedSummarise: number;
+  timedOut: number;
+  expiredUploads: number;
+  requeuedPurge: number;
+}
+
+/**
+ * Maintenance sweep (background-processing §3), every minute, as the BYPASSRLS maintenance role.
+ * Recovers lost stage transitions (crash between commit and enqueue), times out stuck stages,
+ * expires abandoned uploads, and re-queues purges. All actions are idempotent.
+ */
+@Injectable()
+export class ReaperService {
+  private readonly log = new Logger(ReaperService.name);
+
+  constructor(
+    @Inject(MAINT_DB) private readonly maint: Db | null,
+    private readonly queues: QueueService,
+    private readonly storage: StorageService,
+    private readonly events: EventsPublisher,
+  ) {}
+
+  async sweep(now = new Date()): Promise<ReaperReport> {
+    const report: ReaperReport = {
+      requeuedRead: 0,
+      requeuedSummarise: 0,
+      timedOut: 0,
+      expiredUploads: 0,
+      requeuedPurge: 0,
+    };
+    const db = this.maint;
+    if (!db) {
+      this.log.warn('DATABASE_URL_MAINT not set: reaper disabled');
+      return report;
+    }
+    const lostBefore = new Date(now.getTime() - LOST_AFTER_MS);
+    const inflight = await db
+      .select()
+      .from(documents)
+      .where(and(inArray(documents.status, ['processing', 'deleting']), lt(documents.updatedAt, lostBefore)));
+
+    for (const d of inflight) {
+      const age = now.getTime() - d.updatedAt.getTime();
+      if (d.status === 'deleting') {
+        if (!(await this.isLive(QUEUES.documentPurge, `purge.${d.id}`))) {
+          await this.queues.enqueuePurge({ v: 1, userId: d.userId, documentId: d.id });
+          report.requeuedPurge++;
+        }
+        continue;
+      }
+      const deadline = d.stage === 'read' ? STAGE_DEADLINE_MS.read : STAGE_DEADLINE_MS.summarise;
+      if (d.stage === 'read') {
+        const [latest] = await db
+          .select({ attempt: jobs.attempt })
+          .from(jobs)
+          .where(and(eq(jobs.documentId, d.id), eq(jobs.stage, 'read')))
+          .orderBy(sql`${jobs.attempt} desc`)
+          .limit(1);
+        const attempt = latest?.attempt ?? 1;
+        const live = await this.isLive(QUEUES.ingestRead, readJobId(d.id, d.pipelineVersion, attempt));
+        if (age > deadline) {
+          await this.fail(db, d.id, d.userId, 'STAGE_TIMEOUT');
+          report.timedOut++;
+        } else if (!live) {
+          await this.queues.enqueueRead(
+            {
+              v: 1,
+              userId: d.userId,
+              documentId: d.id,
+              pipelineVersion: d.pipelineVersion,
+              blobKey: d.blobKey,
+              declaredFileType: d.fileType as 'pdf' | 'docx',
+              sha256: d.sha256.toString('hex'),
+              sizeBytes: d.sizeBytes,
+            },
+            attempt,
+          );
+          report.requeuedRead++;
+        }
+      } else if (d.stage === 'summarise') {
+        const summariseLive = await this.isLive(
+          QUEUES.ingestSummarise,
+          `summarise.${d.id}.${d.pipelineVersion}`,
+        );
+        const embedLive = await this.isLive(QUEUES.ingestEmbed, `embed.${d.id}.1`);
+        if (!summariseLive && !embedLive) {
+          // Re-adding with the deterministic ids is a no-op if they still exist; otherwise they run again.
+          await this.queues
+            .queue(QUEUES.ingestSummarise)
+            .add(
+              'summarise',
+              {
+                v: 1,
+                userId: d.userId,
+                documentId: d.id,
+                pipelineVersion: d.pipelineVersion,
+                reason: 'retry',
+              },
+              { jobId: `summarise.${d.id}.${d.pipelineVersion}.r${now.getTime()}` },
+            );
+          report.requeuedSummarise++;
+        }
+      }
+    }
+
+    // Abandoned uploads (24 h session TTL).
+    const expired = await db
+      .select()
+      .from(uploadSessions)
+      .where(and(eq(uploadSessions.status, 'active'), lt(uploadSessions.expiresAt, now)));
+    for (const s of expired) {
+      await this.storage.abortMultipart(s.objectKey, s.s3UploadId);
+      await db.update(uploadSessions).set({ status: 'expired' }).where(eq(uploadSessions.id, s.id));
+      await db
+        .update(documents)
+        .set({ status: 'failed', failureStage: 'upload', failureCode: 'UPLOAD_EXPIRED' })
+        .where(and(eq(documents.id, s.documentId), eq(documents.status, 'uploading')));
+      await this.events.publish(s.userId, { type: 'sync' });
+      report.expiredUploads++;
+    }
+
+    if (Object.values(report).some((n) => n > 0)) this.log.log(`reaper: ${JSON.stringify(report)}`);
+    return report;
+  }
+
+  private async fail(db: Db, documentId: string, userId: string, code: string): Promise<void> {
+    await db
+      .update(documents)
+      .set({ status: 'failed', failureStage: 'read', failureCode: code })
+      .where(and(eq(documents.id, documentId), eq(documents.status, 'processing')));
+    await this.events.publish(userId, { type: 'sync' });
+  }
+
+  private async isLive(queue: (typeof QUEUES)[keyof typeof QUEUES], jobId: string): Promise<boolean> {
+    const job = await this.queues.queue(queue).getJob(jobId);
+    if (!job) return false;
+    const state = await job.getState();
+    return (
+      state === 'waiting' ||
+      state === 'active' ||
+      state === 'delayed' ||
+      state === 'prioritized' ||
+      state === 'waiting-children'
+    );
+  }
+}

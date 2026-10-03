@@ -33,7 +33,7 @@ ARCH puts BullMQ on Redis and a "Python worker behind the queue". AI calls (summ
 - `maintenance`
 
 **Stage advancement:** advance on completion, with deterministic job IDs.
-- A stage commits its database writes, then enqueues the next stage(s) with `jobId = "{stage}:{documentId}:{pipelineVersion}"`, so duplicate enqueues are no-ops.
+- A stage commits its database writes, then enqueues the next stage(s) with `jobId = "{stage}.{documentId}.{pipelineVersion}"` (BullMQ rejects `:` in custom ids), so duplicate enqueues are no-ops.
 - The `maintenance` reaper re-enqueues any document whose stage has no live job (lost transition) and fails documents past their stage deadline.
 
 **Payloads:** JSON Schema in `packages/contracts/schemas/queue-payloads.schema.json`. TypeScript types and pydantic models are generated from it, and both sides validate on consume.

@@ -102,6 +102,8 @@ export async function startInfra(opts: StartOptions = {}): Promise<TestInfra> {
     // With migrations the app connects as the restricted RLS role, exactly as in production.
     DATABASE_URL_APP: opts.migrate ? roleUri(postgres, 'docvault_api') : postgres.getConnectionUri(),
     DATABASE_URL_OWNER: opts.migrate ? roleUri(postgres, 'docvault_owner') : undefined,
+    DATABASE_URL_WORKER: opts.migrate ? roleUri(postgres, 'docvault_worker_login') : undefined,
+    DATABASE_URL_MAINT: opts.migrate ? roleUri(postgres, 'docvault_maint_login') : undefined,
     OTP_PEPPER: 'test-pepper-0123456789abcdef0123456789',
     REDIS_URL: redis.getConnectionUrl(),
     S3_ENDPOINT: `http://${s3.getHost()}:${s3.getMappedPort(8333)}`,

@@ -10,6 +10,8 @@ export const PG_POOL = Symbol('PG_POOL');
 export const DB = Symbol('DB');
 export const REDIS = Symbol('REDIS');
 export const S3 = Symbol('S3');
+/** Maintenance role pool (BYPASSRLS): reaper and other cross-user scans only — ADR-0007. */
+export const MAINT_DB = Symbol('MAINT_DB');
 
 export type Db = NodePgDatabase;
 
@@ -37,6 +39,16 @@ export function createS3Client(env: Env): S3Client {
 }
 
 const redisLogger = new Logger('Redis');
+const pgLogger = new Logger('Postgres');
+
+/**
+ * An idle pooled client can error when the server ends its connection (failover, restart). Without a
+ * listener `pg` emits an unhandled 'error' and the process dies; the pool replaces the client anyway.
+ */
+function guardPool(pool: Pool): Pool {
+  pool.on('error', (err) => pgLogger.warn(`idle Postgres client error: ${err.message}`));
+  return pool;
+}
 
 /**
  * General-purpose connection (health, pub/sub publish, rate limits, caches). It fails fast while
@@ -64,21 +76,39 @@ export function createRedis(env: Env): Redis {
       provide: PG_POOL,
       inject: [ENV],
       useFactory: (env: Env) =>
-        new Pool({
-          connectionString: databaseUrlFor(env),
-          max: 10,
-          idleTimeoutMillis: 30_000,
-          connectionTimeoutMillis: 5_000,
-          // Guards against runaway queries; long jobs set their own per-statement limits.
-          statement_timeout: 15_000,
-          application_name: `docvault-${env.ROLE}`,
-        }),
+        guardPool(
+          new Pool({
+            connectionString: databaseUrlFor(env),
+            max: 10,
+            idleTimeoutMillis: 30_000,
+            connectionTimeoutMillis: 5_000,
+            // Guards against runaway queries; long jobs set their own per-statement limits.
+            statement_timeout: 15_000,
+            application_name: `docvault-${env.ROLE}`,
+          }),
+        ),
     },
     { provide: DB, inject: [PG_POOL], useFactory: (pool: Pool): Db => drizzle(pool) },
     { provide: REDIS, inject: [ENV], useFactory: createRedis },
     { provide: S3, inject: [ENV], useFactory: createS3Client },
+    {
+      provide: MAINT_DB,
+      inject: [ENV],
+      useFactory: (env: Env): Db | null =>
+        env.DATABASE_URL_MAINT
+          ? drizzle(
+              guardPool(
+                new Pool({
+                  connectionString: env.DATABASE_URL_MAINT,
+                  max: 2,
+                  application_name: `docvault-${env.ROLE}-maint`,
+                }),
+              ),
+            )
+          : null,
+    },
   ],
-  exports: [PG_POOL, DB, REDIS, S3],
+  exports: [PG_POOL, DB, REDIS, S3, MAINT_DB],
 })
 export class InfraModule implements OnModuleInit, OnApplicationShutdown {
   constructor(

@@ -12,6 +12,8 @@ export interface AuthUser {
   id: string;
   sessionId: string;
   authTime: number;
+  /** Access-token expiry (epoch seconds): long-lived streams end here (GET /v1/events). */
+  expiresAt: number;
 }
 
 type AuthedRequest = Request & { user?: AuthUser };
@@ -32,7 +34,12 @@ export class AuthGuard implements CanActivate {
     if (scheme !== 'Bearer' || !token) throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in.');
     try {
       const claims = await this.tokens.verifyAccess(token);
-      req.user = { id: claims.sub, sessionId: claims.sid, authTime: claims.authTime };
+      req.user = {
+        id: claims.sub,
+        sessionId: claims.sid,
+        authTime: claims.authTime,
+        expiresAt: claims.exp ?? 0,
+      };
       return true;
     } catch (e) {
       const expired = e instanceof InvalidTokenError && e.expired;

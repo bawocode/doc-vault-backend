@@ -9,6 +9,7 @@ const ALG = 'EdDSA';
 
 export interface AccessClaims {
   sub: string; // user id
+  exp?: number; // set on verify
   sid: string; // refresh-token family (session) id
   authTime: number; // epoch seconds of the interactive sign-in (re-auth checks, ADR-0006)
   amr: string[];
@@ -88,6 +89,7 @@ export class TokenService implements OnModuleInit {
         throw new InvalidTokenError(false);
       return {
         sub: payload.sub,
+        exp: payload.exp,
         sid: payload.sid,
         authTime: Number(payload.auth_time),
         amr: Array.isArray(payload.amr) ? (payload.amr as string[]) : [],

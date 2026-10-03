@@ -9,15 +9,15 @@ Status: **Phase 2, for approval**
 
 | Queue | Consumer | Concurrency (per process) | Job ID (dedupe) | Attempts / backoff | Timeout | Notes |
 |---|---|---|---|---|---|---|
-| `ingest-read` | Python | `max(1, cores/2)` (CPU-bound: OCR, LibreOffice) | `read:{docId}:{pv}` | 3, exponential 10 s | 10 min/job; OCR 30 s/page; LibreOffice 120 s | Permanent errors → `UnrecoverableError`, no retry |
-| `ingest-summarise` | Node | 8 | `summarise:{docId}:{pv}` | 5, exponential 15 s; respect `retry-after` on 429 | 60 s/call | After the last attempt: `summary_status=failed_retrying` and a delayed re-try job (30 min, up to 6×). The document becomes Ready anyway (ready rule). |
-| `ingest-embed` | Node | 4 | `embed:{docId}:{ev}` | 5, exponential 15 s | 120 s per batch set | After the last attempt: `index_status=lexical_degraded`, Ready (lexical) plus a background re-embed in 30 min |
-| `notify` | Node | 4 | `notify:{userId}:{kind}` | 3 | 15 s | Delayed 60 s; collapses a batch into one push (OQ-15) |
-| `document-purge` | Node | 4 | `purge:{docId}` | 10, exponential 30 s (capped at 1 h) | 5 min | Must eventually succeed. Alert after the 5th failure. |
-| `account-purge` | Node | 1 | `account-purge:{userId}` | 10, exponential 1 min | 30 min | Pages through S3 deletes; resumable |
-| `export` | Node | 2 | `export:{exportId}` | 3 | 60 min | Resumes from checkpoint (§6) |
-| `research` | Node | 4 | `research:{id}:{attempt}` | 1 automatic (user-driven retry) | 120 s/step, 5 min total | Checkpointed per step |
-| `reprocess` | Node | 1 | `reprocess:{scope}:{version}` | 3 | — | Fans out read/summarise/embed jobs at low priority after a pipeline or embedding version change |
+| `ingest-read` | Python | `max(1, cores/2)` (CPU-bound: OCR, LibreOffice) | `read.{docId}.{pv}.{attempt}` | 3, exponential 10 s | 10 min/job; OCR 30 s/page; LibreOffice 120 s | Permanent errors → `UnrecoverableError`, no retry |
+| `ingest-summarise` | Node | 8 | `summarise.{docId}.{pv}` | 5, exponential 15 s; respect `retry-after` on 429 | 60 s/call | After the last attempt: `summary_status=failed_retrying` and a delayed re-try job (30 min, up to 6×). The document becomes Ready anyway (ready rule). |
+| `ingest-embed` | Node | 4 | `embed.{docId}.{ev}` | 5, exponential 15 s | 120 s per batch set | After the last attempt: `index_status=lexical_degraded`, Ready (lexical) plus a background re-embed in 30 min |
+| `notify` | Node | 4 | `notify.{userId}.{kind}` | 3 | 15 s | Delayed 60 s; collapses a batch into one push (OQ-15) |
+| `document-purge` | Node | 4 | `purge.{docId}` | 10, exponential 30 s (capped at 1 h) | 5 min | Must eventually succeed. Alert after the 5th failure. |
+| `account-purge` | Node | 1 | `account-purge.{userId}` | 10, exponential 1 min | 30 min | Pages through S3 deletes; resumable |
+| `export` | Node | 2 | `export.{exportId}` | 3 | 60 min | Resumes from checkpoint (§6) |
+| `research` | Node | 4 | `research.{id}.{attempt}` | 1 automatic (user-driven retry) | 120 s/step, 5 min total | Checkpointed per step |
+| `reprocess` | Node | 1 | `reprocess.{scope}.{version}` | 3 | — | Fans out read/summarise/embed jobs at low priority after a pipeline or embedding version change |
 | `maintenance` | Node | 1 | repeatable keys | — | — | Reaper (1 min), upload-session expiry (hourly), tombstone/feedback/job pruning (daily), export expiry (hourly), orphan tag pruning (weekly) |
 
 **Redis:** a dedicated logical DB, `maxmemory-policy noeviction`, AOF on in production.

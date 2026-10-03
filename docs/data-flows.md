@@ -28,7 +28,7 @@ sequenceDiagram
     App->>API: POST /v1/uploads/{id}/complete
     API->>S3: ListParts → CompleteMultipartUpload
     API->>PG: document status=processing, stage=read; storage_used += size
-    API->>R: add ingest-read jobId=read:{docId}:{pv}
+    API->>R: add ingest-read jobId=read.{docId}.{pv}.{attempt}
     API-->>App: 200 {document}
   end
 ```
@@ -89,7 +89,7 @@ sequenceDiagram
 
 When a document becomes ready:
 - set `ready_at`;
-- add `notify` job `notify:{userId}` (delayed 60 s; collapses a batch into one push).
+- add `notify` job `notify.{userId}` (delayed 60 s; collapses a batch into one push).
 
 ## 6–7. Embedding, indexing, retrieval
 
@@ -179,7 +179,7 @@ sequenceDiagram
   App->>App: hide card optimistically; outbox delete if offline
   App->>API: DELETE /v1/documents/{id}
   API->>PG: tx: status=deleting (blocks any stage commit: stages lock row & check status), remove share links
-  API->>R: remove waiting jobs for doc; add document-purge jobId=purge:{id}
+  API->>R: remove waiting jobs for doc; add document-purge jobId=purge.{id}
   API-->>App: 202
   R->>NW: document-purge
   NW->>S3: delete prefix u/{uid}/d/{id}/ (paginated)

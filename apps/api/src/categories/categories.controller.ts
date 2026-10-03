@@ -45,7 +45,7 @@ function mapWriteError(e: unknown): never {
   throw e as Error;
 }
 
-const toDto = (r: typeof categories.$inferSelect): CategoryDto => ({
+export const toCategoryDto = (r: typeof categories.$inferSelect): CategoryDto => ({
   id: r.id,
   name: r.name,
   colorKey: r.colorKey,
@@ -71,7 +71,7 @@ export class CategoriesController {
           .from(categories)
           .where(eq(categories.userId, user.id))
           .orderBy(asc(categories.sortOrder), asc(categories.name))
-      ).map(toDto),
+      ).map(toCategoryDto),
     }));
   }
 
@@ -96,7 +96,7 @@ export class CategoriesController {
             sortOrder: Number(max?.next ?? 0),
           })
           .returning();
-        return toDto(row!);
+        return toCategoryDto(row!);
       })
       .catch(mapWriteError);
   }
@@ -122,7 +122,7 @@ export class CategoriesController {
           .where(and(eq(categories.id, id), eq(categories.userId, user.id)))
           .returning();
         if (!row) throw notFound();
-        return toDto(row);
+        return toCategoryDto(row);
       })
       .catch((e: unknown) => (e instanceof AppError ? Promise.reject(e) : mapWriteError(e)));
   }

@@ -13,6 +13,8 @@ import { UsersModule } from './users/users.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
+import { DocumentsModule } from './documents/documents.module.js';
+import { SyncModule } from './sync/sync.module.js';
 
 @Module({
   imports: [
@@ -26,6 +28,8 @@ import { UploadsModule } from './uploads/uploads.module.js';
     UsersModule,
     CategoriesModule,
     UploadsModule,
+    DocumentsModule,
+    SyncModule,
   ],
   controllers: [HealthController],
 })

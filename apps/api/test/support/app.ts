@@ -65,3 +65,14 @@ export async function signIn(
     auth: { Authorization: `Bearer ${res.body.accessToken}` },
   };
 }
+
+/** A ROLE=worker application context (Node queue consumers + reaper), as deployed. */
+export async function createTestWorker(env: Env): Promise<import('@nestjs/common').INestApplicationContext> {
+  applyEnv({ ...env, ROLE: 'worker' });
+  const { WorkerModule } = await import('../../src/worker.module.js');
+  const ctx = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
+  const app = ctx.createNestApplication({ logger: process.env.TEST_LOGS ? ['error', 'warn'] : false });
+  await app.init();
+  applyEnv(env); // restore ROLE=api for anything created afterwards
+  return app;
+}

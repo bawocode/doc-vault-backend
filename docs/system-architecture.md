@@ -136,7 +136,7 @@ flowchart TB
 
 | Env | Purpose | Infrastructure | AI |
 |---|---|---|---|
-| local | Development | `infra/docker-compose.yml`: Postgres+pgvector, Redis, MinIO, Mailpit | Fake by default; real with your keys |
+| local | Development | `infra/docker-compose.yml`: Postgres+pgvector, Redis, SeaweedFS (S3), Mailpit | Fake by default; real with your keys |
 | ci | Automated checks | Testcontainers | Fake only |
 | staging | Pre-release, dogfood | See `deployment-strategy.md` | Real, capped |
 | production | Users | See `deployment-strategy.md` | Real, ZDR terms |

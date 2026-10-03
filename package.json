@@ -1,0 +1,15 @@
+{
+  "name": "docvault",
+  "private": true,
+  "packageManager": "pnpm@12.8.1",
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "lint": "pnpm -r --if-present lint",
+    "format:check": "pnpm -r --if-present format:check",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:int": "pnpm -r --if-present test:int",
+    "contracts:gen": "pnpm --filter @docvault/contracts gen",
+    "contracts:check": "pnpm --filter @docvault/contracts check"
+  }
+}

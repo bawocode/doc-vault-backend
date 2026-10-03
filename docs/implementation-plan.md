@@ -39,7 +39,7 @@ ARCH's 12-week estimate assumed 3–4 engineers. With one engineer plus me, expe
   - `.nvmrc` (Node 24 LTS)
   - `.editorconfig`, `.gitignore`, `.env.example`
   - `Makefile` (`make up`, `make test`, `make validate`)
-- `infra/docker-compose.yml`: Postgres 16 + pgvector, Redis 7 (`noeviction`, AOF), MinIO with bucket bootstrap, Mailpit. All with health checks.
+- `infra/docker-compose.yml`: Postgres 16 + pgvector, Redis 7 (`noeviction`, AOF), SeaweedFS S3 with idempotent bucket bootstrap (ADR-0012), Mailpit. All with health checks.
 - `infra/postgres/init/`: extensions, login roles.
 - `apps/api`: NestJS 11 skeleton.
   - `ROLE` switch, zod config, pino logging, error envelope, request ID.
@@ -133,7 +133,7 @@ ARCH's 12-week estimate assumed 3–4 engineers. With one engineer plus me, expe
 
 **Tests**
 - Integration:
-  - multipart upload against MinIO (resume after a simulated drop);
+  - multipart upload against SeaweedFS (S3) (resume after a simulated drop);
   - dedupe;
   - full read stage on every fixture type, with permanent vs transient failures;
   - idempotent re-run;

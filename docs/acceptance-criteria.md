@@ -87,7 +87,7 @@ Status: **Reviewed (Phase 1) and current.**
 
 ### Stage 0 — Foundation and spikes (no product features)
 
-1. `infra/docker-compose.yml` starts Postgres 16 with pgvector, Redis 7, MinIO and Mailpit with health checks. `docker compose up --wait` exits 0 on this machine.
+1. `infra/docker-compose.yml` starts Postgres 16 with pgvector, Redis 7, SeaweedFS (S3) and Mailpit with health checks. `docker compose up --wait` exits 0 on this machine.
 2. `apps/api`: NestJS app boots with validated config (it fails fast on a missing env var). `GET /health/live` returns 200. `GET /health/ready` returns 200 only when Postgres, Redis and S3 are reachable, and 503 otherwise (verified by stopping Redis). Lint, typecheck and unit tests pass.
 3. `apps/worker`: Python package boots, consumes a no-op job from a BullMQ queue produced by the API, and acks it. Graceful shutdown on SIGTERM finishes the in-flight job. Ruff, mypy and pytest pass.
 4. **Queue spike report** (`docs/decisions/ADR-0005-*.md`): Python consumer verified for retry with exponential backoff, stalled-job recovery after `kill -9`, and a payload validated against a JSON Schema in `packages/contracts`. Decision recorded: BullMQ-Python, or the fallback.

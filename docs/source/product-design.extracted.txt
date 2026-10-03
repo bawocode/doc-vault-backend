@@ -1,0 +1,2774 @@
+
+
+=====PAGE 1=====
+DOCVAULT · DESIGN SYSTEM · 01
+Brand and visual principles
+DocVault turns a phone full of forgotten PDFs and Word files into a searchable, 
+categorised, question‑answerable library. The app does the reading, so the user never has 
+to open a file to know what it is. Tagline: Your documents, understood.
+App icon (document + vault lock‑up)
+Brand attributes
+Calm
+Trustworthy
+Modern
+Intelligent, not futuristic
+Organised
+Private
+Approachable
+A refined productivity aesthetic: generous whitespace, strong typographic 
+hierarchy, quiet neutral surfaces, one restrained blue accent, subtle borders 
+and soft elevation only where it earns its place. Premium and dependable, 
+never playful, crowded or "AI‑themed".
+Product principles the UI must express
+Zero‑effort organisation. AI suggests a category and tags; the user accepts 
+or edits in one tap. Suggestions look like suggestions (muted, dashed) until 
+confirmed.
+Cite or stay silent. Every claim carries a numbered chip that opens the 
+source page with the passage highlighted. No passage, no certainty.
+Fast first, deep second. Keyword results appear while typing; 
+meaning‑based results and answers merge in without moving what is 
+already on screen.
+Private by default. Privacy is explained in plain language where the user is 
+deciding, and deletion is real and reversible only before confirmation.
+1 · Understandable at a glance
+Title, summary, status, category and key points 
+are visually distinct on every card so a card is 
+skimmable in under three seconds.
+2 · One accent, used for action
+Brand blue marks the primary action, the 
+selected tab and citation chips only. Status uses 
+its own semantic colours plus an icon and a 
+word, never colour alone.
+3 · Three levels deep, at most
+Tab → list, card or answer → viewer. The viewer 
+is the one destination for cards, search hits and 
+citation chips, so verifying an answer and 
+reading a file are the same gesture.
+4 · Nothing blocks browsing
+Uploads, processing, Ask and research all run in 
+the background with a visible card or progress 
+row. Snackbars, not modals, for success.
+5 · Plain words
+"Reading your document", "Not found in your 
+documents", "Open page 7". Never embeddings, 
+chunks, vectors or reranking.
+6 · Accessible as drawn
+44‑pt targets, WCAG 2.2 AA contrast, dynamic 
+type, screen‑reader sentences for cards and 
+citations, and a visible alternative to every 
+long‑press and drag.
+How this canvas is organised
+Row 1 — Design system: tokens, components, the document card and its states, patterns, dark theme and 
+accessibility annotations.
+Rows 2–5 — Every required screen and state at 390 × 844, grouped by journey. Wide frames show three states 
+of one screen side by side.
+Row 6 — Six clickable prototypes, one per core journey. Press Play on a frame to use it; each is a single stateful 
+screen so citations return to the same answer and scroll position.
+Row 7 — Handoff: screen map, UX guide with reasoning, developer spec, screen‑by‑screen acceptance 
+checklist, and the assumptions and open decisions list.
+Avoid
+Gradients, glassmorphism, neon, sparkles and decorative animation · dense dashboards or competing actions · 
+tiny low‑contrast metadata · chat UI where a list or card is clearer · invented analytics, social, collaboration or 
+editing features · placeholder text where real sample content can be used.
+The signature element: a document card that is understood 
+before it is opened
+PDF
+Employment Contract
+Work
+PDF · 18 pages · 14 Sep 2026
+Fixed‑term employment agreement with Meridian 
+Analytics starting 1 Nov 2026, with a three‑month 
+probation and 30 days' notice after it.
+Salary reviewed every April
+30 days' notice after probation
+22 days' annual leave plus public holidays
+contract
+employment
+notice period
+
+
+=====PAGE 2=====
+DOCVAULT · DESIGN SYSTEM · 02
+Colour, typography and spacing tokens
+Semantic tokens only; screens never reference a raw hex. Light theme is primary; the dark theme maps every token and 
+keeps the same contrast ratios. All text pairs listed here meet WCAG 2.2 AA (4.5:1 body, 3:1 at 24 px+).
+Light theme
+brand/primary
+#3157D5 · 5.7:1 on white
+brand/primary‑pressed
+#2443AE
+brand/tint
+#EEF2FF · chips, selected 
+rows
+brand/tint‑border
+#C9D4F7
+bg/canvas
+#F7F8FA
+bg/surface
+#FFFFFF
+bg/surface‑subtle
+#F1F3F6 · tags, skeleton
+border/default
+#E2E6EC · 1 px
+text/primary
+#171A21 · 16.6:1
+text/body
+#3C4350 · 9.6:1
+text/secondary
+#606775 · 5.1:1
+highlight/passage
+#FFF1B8 · search & 
+citation
+Semantic status (always paired with an icon and a word)
+status/success
+#16845B · Ready
+status/warning
+#A96508 · Scanned, low 
+confidence
+status/error
+#C43D45 · Failed
+status/info
+#2864B4 · Processing, 
+offline
+success/tint
+#E6F4EE / #15603F
+warning/tint
+#FBEFE0 / #7A4A06
+error/tint
+#FBE9EA / #8E2A31
+info/tint
+#E8F0FA / #1D4A86
+Dark theme (system appearance)
+brand/primary
+#7B96F0 · 8.9:1 on 
+canvas
+brand/primary‑pressed
+#A3B6F5
+brand/tint
+#1C2540
+brand/tint‑border
+#2E3C66
+bg/canvas
+#0F1217
+bg/surface
+#171B22
+bg/surface‑subtle
+#1F242D
+border/default
+#2B313B
+text/primary
+#EDEFF3 · 16:1
+text/body
+#C7CCD6 · 11:1
+text/secondary
+#A3AAB8 · 7:1
+highlight/passage
+#4A3F12
+status/success
+#3FC48F
+status/warning
+#E0A33C
+status/error
+#F08289
+status/info
+#7FB0EE
+Category colours (restrained; label always present)
+Work
+#EEF2FF / 
+#2443AE
+Finance
+#E6F4EE / 
+#15603F
+Personal
+#FBEFE0 / 
+#7A4A06
+Manuals
+#EFEAF8 / 
+#4F3A8C
+Research
+#F1F3F6 / 
+#3C4350
+Eight category swatches are offered when creating a category (the five above plus teal 
+#E3F3F3/#0F5C5C, rose #FBE9EE/#8C2A4A and slate). Each tint has a dark‑theme 
+counterpart at the same lightness step.
+Typography — Figtree in design, platform system font in code
+Figtree stands in for SF Pro (iOS) and Roboto (Android). Sizes are the default dynamic‑type 
+step; every text style must scale with the system setting and nothing may clip. Counts, sizes, 
+pages and dates use tabular numerals.
+Style
+Size / line
+Weight
+Used for
+Display
+28 / 34
+700
+Page title on Library, Ask, 
+Categories, Profile
+Title 1
+22 / 28
+700
+Sheet titles, dialog titles, 
+viewer title
+Section
+17 / 22
+600
+Section headers, 
+research report headings
+Card title
+16 / 21
+600
+Document card title (2 
+lines max, then ellipsis)
+Body
+16 / 23
+400
+Answers, viewer text, 
+settings rows, inputs
+Body small
+14 / 20
+400
+Card summary, key 
+points, snippets
+Metadata
+13 / 18
+400 / 500
+File type · pages · date, 
+counts, timestamps
+Label
+12 / 16
+600
+Badges, citation chips, 
+tag text (sentence case, 
+never all caps)
+Tab label
+11 / 14
+500
+Bottom navigation labels
+Spacing, radius, elevation, icons, targets
+Token
+Value
+Rule
+space/1 … 8
+4 8 12 16 
+20 24 32 40
+8‑pt system; 4 only inside 
+components
+page/inset
+20
+Horizontal screen margin on all 
+phones
+stack/gap
+12
+Between cards and list rows
+radius/sm · md · lg
+6 · 12 · 16
+Tags/badges · buttons, inputs · 
+cards, tiles
+radius/sheet
+20
+Top corners of bottom sheets
+radius/pill
+999
+Chips, segmented scope control
+border/width
+1
+Cards and inputs; 2 px for focus 
+ring (brand, 2 px offset)
+elevation/0
+none
+Cards sit on canvas with a border, 
+no shadow
+elevation/1
+0 6 16 
+rgba(49,87,213,.30)
+FAB only
+elevation/2
+0 −8 32 
+rgba(23,26,33,.14)Bottom sheets, menus
+icon/size
+20 · 24
+Inline · navigation; 2 px stroke, 
+rounded caps, one outline family
+touch/min
+44 × 44
+Every tappable element incl. 
+citation chips (24 px visual + 10 px 
+hit‑slop)
+control/height
+48
+Buttons, inputs, search bar; chips 
+36 with 44 hit area
+nav/height
+84
+Bottom tab bar incl. 
+home‑indicator inset
+
+
+=====PAGE 3=====
+DOCVAULT · DESIGN SYSTEM · 03
+Component library
+Every control is a real element (button, link, input with label) so the mockups are accessible as drawn. Names below are 
+the component names used in the handoff spec and the screens.
+Button
+Upload documents
+Change
+Skip for now
+Delete permanently
+Pressed
+Disabled
+Signing in…
+Focus ring
+Variants: primary · secondary · tertiary · destructive. Sizes: 48 
+(default), 40 (inline in cards), full‑width on sheets. Loading 
+replaces the leading icon with a spinner and keeps the label; 
+disabled is 40 % tint, never greyed text alone. Icon + label 
+only; no icon‑only buttons without an accessible name.
+Text field
+Email
+bawo@example.com
+Password
+••••••••
+Show
+Category name
+A category with this name already exists.
+Label above, always visible (never placeholder‑only). States: 
+default · focused (2 px brand border) · filled · error (error 
+border + message with icon, announced by screen reader) · 
+disabled. Autocomplete attributes set for password 
+managers and passkeys.
+Search bar
+Search your documents
+notice period
+1
+Keyword search only — offline
+Keyword results appear on each keystroke (< 150 ms); 
+meaning‑based results merge in after (< 400 ms) with a 
+quiet "More matches" divider. Clear button and filter button 
+inside the bar. Offline: muted fill and explicit label.
+Chips, tags, segmented control
+All
+Work
+Finance 12
++ Category
+PDF
+Last 90 days
+contract
+notice period
+probation · suggested
++ Add tag
+All documents
+Category
+One document
+Category chip: 36 px, selected = inverted. Filter chip: brand 
+tint with a remove icon. Tag: 24 px, muted; AI‑suggested 
+tags use a dashed border and the word "suggested" until 
+confirmed. Segmented control for the Ask scope.
+Bottom navigation + Add action
+Add
+Library
+Categories
+Ask
+Profile
+Four destinations, fixed. Selected tab: brand colour + 600 
+weight + filled icon (iOS) / active indicator pill (Android). Add 
+is an extended FAB on Library and Categories only, 56 px, 
+bottom‑right, above the bar; it hides on scroll‑down and 
+returns on scroll‑up so it never covers the last card's actions.
+Menu, bottom sheet, dialog
+Move to 
+category…
+Share file…
+Ask about 
+this
+Delete…
+Sort by
+Most 
+recent
+Name A–
+Z
+Largest 
+first
+Menu: 44 px rows, destructive last and coloured. Bottom 
+sheet: grab handle, title, 44 px rows, swipe‑down or scrim 
+tap to dismiss, focus trapped, drag handle has an accessible 
+"Close" name. Dialog: reserved for destructive confirmations 
+(see Patterns).
+Snackbar + progress
+3 documents added
+View
+Couldn't read "Payslip — Sep 2026"
+Retry
+Uploaded
+Reading…
+Summarising
+Ready
+Snackbar: 4 s, one action, bottom above the nav bar, 
+announced politely. Stage stepper: four named stages; the 
+active one is brand‑coloured and ends with an ellipsis; a 
+failed stage turns error red with an icon. Indeterminate bar 
+for "Thinking…" in Ask.
+Skeleton
+Used only for the first cold start (< 800 ms budget) and 
+when a cached card has no summary yet. Never for search 
+results (the list must not jump) and never on reconnect. 
+Pulse respects reduced motion.
+Empty state
+Add your first documents
+PDF and Word files. Share from any app, or 
+pick from Files.
+Upload documents
+Illustration‑free: one icon in a tinted square, a title, one 
+sentence, one action. Variants for empty library, empty 
+category ("Drop files here or share from any app"), no search 
+results, no conversation history.
+
+
+=====PAGE 4=====
+DOCVAULT · DESIGN SYSTEM · 04
+Document card, citation chip, category tile and tag
+The card is the product. Status drives the variant; summary, key points, tags and category are editable inline from the card's 
+menu, and user edits survive reprocessing. Screen readers read a card as one sentence: "Employment Contract, PDF, 18 
+pages, Work, ready. Summary: …".
+DocumentCard / Ready
+DOCX
+Q3 Project Report
+Work
+Word · 24 pages · 28 Sep 2026
+Status report for the Atlas platform migration: 82 
+% of services moved and launch moved to 14 Nov 
+2026 after a two‑week slip in the data layer.
+Launch date is now 14 Nov 2026
+Data‑layer migration ran two weeks late
+Spend is 6 % under forecast
+atlas
+migration
+status
+Q3
+Anatomy, top to bottom: thumbnail (page 1, 44 × 56, file‑type 
+label) · title (2 lines max) + category badge · metadata · summary 
+(≤ 160 chars, 2 lines) · 3 key points · tags. Tap opens the viewer; 
+the ⋯ menu lives on long‑press and in the viewer header.
+DocumentCard / Uploading
+PDF
+Lease Agreement — Flat 4B
+PDF · 1.8 MB · Uploading 46 %
+Uploading…
+Reading
+Summarising
+Ready
+Pause
+Choose category
+Appears the moment files are picked. Thumbnail and page count 
+come from the phone; the user can already categorise and 
+rename. Resumable: pausing or an app kill keeps progress.
+DocumentCard / Processing (Reading → Summarising)
+PDF
+Lease Agreement — Flat 4B
+PDF · 9 pages · Summarising, about 20 s left
+Uploaded
+Read
+Summarising…
+Ready
+DocumentCard / Failed (stage‑specific)
+PDF
+Payslip — September 2026
+Couldn't read this file
+The file uploaded, but it looks password‑protected 
+so we couldn't read the text. Remove the password 
+and try again, or keep it as a file you can open 
+yourself.
+Retry reading
+Keep file only
+The message names the stage that failed (upload, reading, 
+summarising) and the next step. Retry re‑runs that stage only. 
+Other failures: "Connection lost during upload — resumes 
+automatically" (info, no button) and "Summary unavailable right 
+now — we'll retry in the background".
+DocumentCard / Scanned (OCR, lower confidence)
+PDF
+Android Device Manual
+Manuals
+PDF · 86 pages · 12 Jul 2026
+Scanned · text may contain errors
+Owner's manual for the Nova X2 phone covering 
+setup, battery care, software updates and 
+troubleshooting.
+Hold Power + Volume down for 10 s to force a 
+restart
+Fast charging needs the supplied 33 W charger
+DocumentCard / Search result (snippet replaces summary)
+PDF
+Employment Contract
+Work
+PDF · 18 pages · Match on page 7 · 4 · 
+Termination
+…either party may end this agreement by giving 30 
+days' written notice after the probation period has 
+been completed…
+Open page 7 →
+Matched words highlighted (highlight/passage), section path 
+from the heading when available, and an explicit "Open page N" 
+link. Meaning‑based matches show "Related: salary review" 
+instead of highlights so the user knows why it matched.
+DocumentCard / Research note
+What am I committed to 
+across my contract, lease 
+and insurance?
+Research
+Research note · 3 documents · 14 passages · 
+30 Sep 2026
+Notice of 30 days on the contract, a 12‑month 
+lease ending 31 Aug 2027, and buildings and 
+contents cover with a ₦250,000 excess. No 
+overlaps found between the three.
+Employment Contract
+Lease Agreement
+Home Insurance Policy
+Saved reports are cards in the Library, tagged with the 
+documents they drew on. Tap opens the report (not a file 
+viewer); share exports a PDF.
+CitationChip + SourceReference
+Your excess is ₦250,000 per claim 
+1 · Home Insurance Policy · p.3 
+and the policy renews 
+on 1 Sep 2027 
+2 · p.7 .
+2
+Home Insurance Policy · p.7 · 5 · Renewal
+"This policy runs for 12 months from the start date 
+and renews on 1 September 2027 unless cancelled 
+in writing."
+Open page 7 →
+Chip: 24 px tall, brand tint, number first; the first chip for a 
+document carries its title, later ones only the page. 44 × 44 hit 
+area. Long‑press (or the ⓘ in the passages sheet) shows the 
+SourceReference with the quoted passage, section path, "Open 
+page N" and a not‑helpful control.
+CategoryTile + Tag
+Finance
+12 documents
+Manuals
+3 documents
+Tile: icon in a tinted 40 px square, name, tabular count; 2‑column 
+grid; one level of nesting shown as a "› Sub" row inside the parent 
+tile. Tag: 24 px, muted, lower‑case as typed; AI‑suggested = 
+dashed border + "suggested".
+
+
+=====PAGE 5=====
+DOCVAULT · DESIGN SYSTEM · 05
+Patterns, dark theme and accessibility
+How loading, failure, offline and destructive moments behave everywhere in the app, so each screen reuses one answer 
+instead of inventing its own.
+Loading
+Cold start (cached)
+In‑place (Ask, search merge)
+Finding passages…
+Rule: never block the screen. Cached 
+content renders first; new content streams 
+in below or beside it. Skeletons only on 
+cold start. Any wait over 2 s names what is 
+happening ("Reading your document") and 
+over 10 s adds an estimate ("about 20 s 
+left").
+Error
+Couldn't get an answer. 
+Check your connection and 
+try again. Your question is 
+kept.
+Try again
+Dismiss
+Rule: say what failed, what we kept, and 
+the next step, in that order. Inline where 
+the action was (card, answer, row); a 
+snackbar only for background jobs. Error 
+colour is always paired with an icon and 
+plain words. Retries re‑run only the failed 
+step.
+Offline
+You're offline. Browsing and 
+keyword search still work. 2 
+uploads waiting for 
+connection.
+Connection required
+Ask uses your documents on 
+our servers. Keyword search 
+works offline.
+Rule: a persistent, calm info banner at the 
+top of Library; Ask and meaning‑based 
+search show a "Connection required" state 
+rather than failing; uploads queue and 
+resume. Nothing offline is styled as an 
+error.
+Destructive confirmation
+Delete "Payslip — 
+September 2026"?
+This removes the file, its 
+summary, tags and any 
+answers that cite it. It can't be 
+undone.
+Cancel
+Delete
+Rule: name the thing, list the 
+consequences in one sentence, no "Are 
+you sure?". Cancel is the default focus. 
+Delete‑all additionally requires typing 
+DELETE (see Profile). Confirmed deletions 
+are final; the snackbar shows "Deleted" 
+without an undo, because deletion is real.
+Dark theme specification
+Library
+42 documents
+Search your documents
+Home Insurance Policy
+Personal
+PDF · 12 pages · 3 Aug 2026
+Buildings and contents cover for 14 
+Harbour Lane, with a ₦250,000 excess 
+and accidental damage included.
+1 · p.3
+Primary
+Follows system appearance. Surfaces step up in lightness 
+with elevation instead of shadows (canvas #0F1217 → 
+surface #171B22 → sheet #1F242D). Brand lightens to 
+#7B96F0 so 4.5:1 holds on dark; white text on brand is 
+replaced by dark text. Highlights use a dark amber. 
+Category tints are remapped to 20 % lightness variants. 
+Thumbnails keep a light page so documents look like 
+paper.
+Motion
+Moment
+Behaviour
+Card state change
+Cross‑fade 200 ms; 
+progress bar width 
+animates 300 ms 
+ease‑out
+Search merge
+New rows fade in below 
+existing ones; nothing 
+above moves
+Answer streaming
+Text appends; citation 
+chips appear with the 
+sentence (no bounce)
+Sheets
+Slide up 250 ms, 
+spring‑free; scrim fade 
+150 ms
+Citation → viewer
+Push transition; the 
+highlighted passage is 
+scrolled into view 
+before the transition 
+ends
+Reduced motion
+All of the above 
+become instant; 
+progress is still shown 
+with numbers and stage 
+names
+No decorative animation, no sparkles, no typing indicators 
+that pretend to be a person. Progress is always 
+understandable with the animation turned off.
+Accessibility annotations (apply to every 
+screen)
+Topic
+Requirement
+Contrast
+WCAG 2.2 AA: 4.5:1 text, 
+3:1 large text and UI 
+boundaries; 
+highlight/passage keeps 
+text/primary on top
+Touch targets
+44 × 44 pt minimum incl. 
+chips (hit‑slop), tags in 
+edit mode, citation chips, 
+menu rows
+Dynamic type
+All text scales to 200 %; 
+cards grow, nothing 
+truncates except titles (2 
+lines) and summaries (2 
+lines, full text in viewer)
+Screen reader
+Card = one sentence (title, 
+type, pages, category, 
+status, summary). Citation 
+= "Citation 2, Home 
+Insurance Policy, page 7, 
+opens document". 
+Progress announced on 
+stage change only
+Focus
+Visible 2 px brand ring 
+with 2 px offset; order 
+follows reading order; 
+sheets and dialogs trap 
+focus and return it on 
+close
+Gestures
+Long‑press → also the ⋯ 
+menu in the viewer and a 
+"Select" mode in Library. 
+Drag card onto tile → also 
+"Move to category…" in the 
+menu. Pull‑to‑refresh → 
+also automatic sync
+
+
+=====PAGE 6=====
+Your documents, 
+understood.
+Add your PDFs and Word files. DocVault reads 
+them so you can find any file, see what it says, 
+and get answers that point to the exact page.
+Find anything
+Search by a word you remember or what the 
+file was about.
+Understand at a glance
+Every file gets a short summary and key points 
+— no opening needed.
+Ask, with proof
+Answers come with citations that open the 
+page they came from.
+Your files are stored encrypted, only you can see 
+them, and they are never used to train AI models. 
+You can export or delete everything at any time.
+Continue with Apple
+Continue with Google
+Continue with email
+
+
+=====PAGE 7=====
+Sign in or create an 
+account
+We'll check whether you already have an account 
+and take you to the right place.
+Email
+Continue
+Sign in with a passkey
+or
+Continue with Apple
+Continue with Google
+By continuing you agree to the Terms and Privacy policy. 
+We only use your email to sign you in.
+
+
+=====PAGE 8=====
+Welcome back
+We couldn't sign you in. The email or 
+password doesn't match. Try again or use a 
+passkey.
+Email
+Enter a full email address, like name@example.com
+Password
+Show
+Forgot password?
+Signing in…
+Use a passkey instead
+Annotations
+Inline validation runs on blur, not on every keystroke. The 
+alert banner is announced by screen readers and focus 
+moves to the first invalid field. The loading button keeps its 
+label and is disabled; a 10 s timeout turns it into a retry 
+with "Taking longer than usual".
+
+
+=====PAGE 9=====
+Library
+0 documents
+Search your documents
+All
+Work
+Finance
+Personal
+Manuals
+Add your first documents
+PDF and Word files. Each one gets a summary 
+and key points within about a minute, and you 
+can keep browsing while that happens.
+Upload documents
+Or share a file to DocVault from any app
+Sample categories above are yours to rename or remove.
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 10=====
+Library
+42 documents
+Search your documents
+All
+Work
+Finance
+Personal
+Manuals
+Newest first
+Sort: Recent
+PDF
+Lease Agreement — Flat 4B
+PDF · 9 pages · Summarising, about 20 s left
+Uploaded
+Read
+Summarising…
+Ready
+What am I committed to 
+across my contract, lease 
+and insurance?
+Research
+Research note · 3 documents · 14 passages · 
+30 Sep 2026
+Notice of 30 days on the contract, a 12‑month 
+lease ending 31 Aug 2027, and buildings and 
+contents cover with a ₦250,000 excess.
+DOCX
+Q3 Project Report
+Work
+Word · 24 pages · 28 Sep 2026
+Status report for the Atlas platform migration: 82 
+% of services moved and launch moved to 14 Nov 
+2026 after a two‑week slip in the data layer.
+Launch date is now 14 Nov 2026
+Data‑layer migration ran two weeks late
+Spend is 6 % under forecast
+atlas
+migration
+status
+Q3
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 11=====
+You're offline. Browsing and keyword search 
+still work. 2 uploads will start when you 
+reconnect.
+Library
+42 documents · synced 09:12
+Search by keyword (offline)
+All
+Work
+Finance
+Personal
+Manuals
+2 uploads waiting for 
+connection
+Payslip — September 2026 · Lease 
+Agreement — Flat 4B
+Waiting…
+Reading
+Summarising
+Ready
+You can already rename them or choose a category.
+DOCX
+Q3 Project Report
+Work
+Word · 24 pages · 28 Sep 
+2026 · 
+Available 
+offline
+Status report for the Atlas platform migration: 82 
+% of services moved and launch moved to 14 Nov 
+2026 after a two‑week slip in the data layer.
+Launch date is now 14 Nov 2026
+Data‑layer migration ran two weeks late
+Spend is 6 % under forecast
+PDF
+Android Device Manual
+Manuals
+PDF · 86 pages · 12 Jul 2026 · Needs 
+connection to open
+Owner's manual for the Nova X2 phone covering 
+setup, battery care, software updates and
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 12=====
+Library
+42 documents
+Search your documents
+All
+Work
+Finance
+Personal
+Manuals
+Newest first
+Sort: Recent
+PDF
+Lease Agreement — Flat 4B
+PDF · 9 pages · Summarising, about 20 s left
+Uploaded
+Read
+Summarising…
+Ready
+DOCX
+Q3 Project Report
+Work
+Word · 24 pages · 28 Sep 2026
+Status report for the Atlas platform migration: 82 
+% of services moved and launch moved to 14 Nov 
+2026 after a two‑week slip in the data layer.
+Launch date is now 14 Nov 2026
+Data‑layer migration ran two weeks late
+Spend is 6 % under forecast
+atlas
+migration
+status
+Q3
+PDF
+Home Insurance Policy
+Personal
+PDF · 12 pages · 3 Aug 2026
+Buildings and contents cover for 14 Harbour Lane 
+from 1 Sep 2026 to 31 Aug 2027, with a ₦250,000 
+excess and accidental damage included.
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 13=====
+Cancel
+Filters
+Any category
+Any type
+Any date
+2 keyword matches
+Finding related…
+PDF
+Employment Contract
+Work
+PDF · 18 pages · Page 7 · 4 Termination
+…either party may end this agreement by giving 30 
+days' written notice after the probation period has 
+been completed. During probation, one week's 
+notice applies…
+Open page 7 →
+PDF
+Lease Agreement — Flat 
+4B
+Finance
+PDF · 9 pages · Page 5 · 8 Ending the tenancy
+…the tenant must give two months' notice in 
+writing, and the notice period begins on the first 
+day of the following month…
+Open page 5 →
+Annotations
+Keyword results render on each keystroke (< 150 ms, 
+cached SQLite index). The "Finding related…" indicator sits in 
+the header line, not in the list, so nothing moves when 
+meaning‑based results arrive below.
+
+
+=====PAGE 14=====
+notice period
+Cancel
+Filters
+Any category
+Any type
+Any date
+2 keyword matches · 2 related
+PDF
+Employment Contract
+Work
+PDF · 18 pages · Page 7 · 4 Termination
+…either party may end this agreement by giving 30 
+days' written notice after the probation period has 
+been completed…
+Open page 7 →
+PDF
+Lease Agreement — Flat 
+4B
+Finance
+PDF · 9 pages · Page 5 · 8 Ending the tenancy
+…the tenant must give two months' notice in 
+writing, and the notice period begins on the first 
+day…
+Related by meaning
+PDF
+Home Insurance Policy
+Personal
+PDF · 12 pages · Page 9 · 7 Cancellation
+Related: cancelling cover — "You may cancel this 
+policy at any time by writing to us; cover ends 14 
+days after we receive your letter."
+DOCX
+Q3 Project Report
+Work
+Word · 24 pages · Page 18 · 6 Staffing
+Ask about these 4 results
+
+
+=====PAGE 15=====
+notice period
+Cancel
+Filters
+2 keyword matches · 2 related
+Filter results
+Clear all
+Category
+Work
+Finance
+Personal
+Manuals
+Research notes
+Tags
+contract
+insurance
+atlas
+manual
+More…
+Document type
+PDF
+Word
+Scanned
+Date added
+Any time
+Last 90 days
+This year
+Custom range…
+Show 3 results
+
+
+=====PAGE 16=====
+warranty card
+Cancel
+Filters · 2
+Finance
+PDF
+No matches for "warranty card"
+Nothing in Finance PDFs mentions this. Try 
+different words, or widen the search.
+Search all categories and types
+Try "guarantee" or "receipt"
+Recent searches
+notice period
+excess
+force restart
+Scanned documents are searched too, but words may be 
+misread. Opening the file and using "Find in document" can 
+help.
+
+
+=====PAGE 17=====
+excess
+Cancel
+Keyword search only. Results by meaning will 
+appear when you're back online. Searching the 
+38 documents saved on this phone.
+1 keyword match on this phone
+PDF
+Home Insurance Policy
+Personal
+PDF · 12 pages · Page 3 · 2 What you pay
+…an excess of ₦250,000 applies to each claim 
+under this policy, except claims for glass breakage 
+where no excess is payable…
+Open page 3 →
+Related results will load when you reconnect
+4 documents added recently aren't saved on this 
+phone yet and weren't searched.
+Ask about these results — needs 
+connection
+
+
+=====PAGE 18=====
+Library
+42 documents
+Search your documents
+Add documents
+PDF and Word (.docx) files. Pick as many as you like — 
+they'll be read in the background while you keep browsing.
+Choose from Files
+iCloud Drive, Google Drive, Downloads 
+and more
+Import from Photos
+Photos of pages are turned into a 
+scanned PDF
+Scan with camera
+Multi‑page scan with automatic edge 
+detection
+You can also share a file to DocVault from any app. 
+It will show up here with a category picker.
+
+
+=====PAGE 19=====
+Add 3 documents
+Add more
+PDF
+Lease Agreement — Flat 
+4B.pdf
+1.8 MB · 9 pages
+PDF
+Payslip — September 
+2026.pdf
+212 KB · 1 page
+PDF
+Employment Contract.pdf
+3.1 MB · 18 pages
+Already in your library (added 14 
+Sep). We'll keep the existing card and 
+add it to the category you choose, 
+without uploading again.
+Category
+Optional
+Let DocVault suggest
+Work
+Finance
+Personal
+Manuals
+New…
+A suggestion appears on each card once it's been read. 
+You confirm or change it in one tap — nothing is filed 
+without you.
+Files are encrypted on upload and never used to 
+train AI models. Large files upload in parts and 
+resume if you lose connection.
+Upload 2 and link 1
+About 2 MB · Processing takes about a minute per file
+
+
+=====PAGE 20=====
+Library
+44 documents
+Search your documents
+All
+Work
+Finance
+Personal
+Manuals
+PDF
+Lease Agreement — Flat 4B
+PDF · 1.8 MB · Uploading 46 %
+Uploading…
+Reading
+Summarising
+Ready
+Pause
+Choose category
+PDF
+Payslip — September 2026
+PDF · 1 page · Reading the text
+Uploaded
+Reading…
+Summarising
+Ready
+PDF
+Employment Contract
+Work +1
+Already in library · added to Finance
+Fixed‑term employment agreement with Meridian 
+Analytics starting 1 Nov 2026, with a three‑month 
+probation and 30 days' notice after it.
+DOCX
+Q3 Project Report
+Work
+Word · 24 pages · 28 Sep 2026
+2 uploading, 1 linked. Keep browsing.
+OK
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 21=====
+Library
+44 documents
+PDF
+Lease Agreement — Flat 4B
+Ready · PDF · 9 pages · Today
+Twelve‑month assured shorthold tenancy for Flat 
+4B, 22 Rowan Court, from 1 Sep 2026, with rent 
+due on the 1st and a deposit held in a protection 
+scheme.
+File this under Finance?
+Suggested from the document's contents. Nothing is filed 
+until you confirm, and you can change it any time.
+Category
+Finance · suggested
+Personal
+Work
+Manuals
+New…
+Tags · suggested, tap to keep
+lease
+tenancy
+deposit
+rowan court
+rent
+Add tag
+Accept Finance + 2 tags
+Change
+Skip for now
+Your choices are kept if the document is ever re‑read. Undo 
+from the card's menu.
+
+
+=====PAGE 22=====
+Home Insurance Policy
+PDF · 12 pages · Personal
+2
+Cited passage · page 7 · 5 Renewal Back to answer
+Home Insurance Policy · Policy wording · Section 5
+5. Renewal and changes
+5.1 This policy runs for 12 months from the start date 
+shown on your schedule and renews on 1 September 
+2027 unless you cancel in writing at least 14 days before 
+that date.
+5.2 We will write to you at least 21 days before renewal 
+to confirm the new premium, any change in the excess, 
+and any change to the cover. If we do not hear from you, 
+the policy renews on the terms set out in that letter.
+5.3 You must tell us about any change that could affect 
+this policy, such as building work, a change of 
+occupancy, or the property being left unoccupied for 
+more than 60 days in a row.
+6. Making a claim
+6.1 Tell us as soon as reasonably possible, and in any 
+case within 30 days of discovering the loss or damage. 
+Keep any damaged items until we have agreed how to 
+settle the claim.
+6.2 For theft, attempted theft, vandalism or loss of 
+money, you must also tell the police and obtain a crime 
+reference number.
+Page 7 of 12
+7 / 12
+Summary
+Ask about this 
+document
+
+
+=====PAGE 23=====
+Home Insurance Policy
+PDF · 12 pages · Personal
+Home Insurance Policy · Schedule 
+1. Your cover at a glance 
+Buildings sum insured: rebuild cost. Contents: up to 
+₦40,000,000. Accidental damage: included. Excess: 
+₦250,000 per claim.
+Summary
+Edit
+Personal
+Generated from the document · you can edit 
+any of it
+Buildings and contents cover for 14 Harbour Lane 
+from 1 Sep 2026 to 31 Aug 2027, with a ₦250,000 
+excess and accidental damage included.
+Key points
+Excess of ₦250,000 applies to each claim p.3
+Contents are covered up to ₦40,000,000 p.3
+Renews on 1 Sep 2027 unless cancelled 14 days 
+before p.7
+Claims must be reported within 30 days p.7
+Property unoccupied over 60 days must be 
+declared p.7
+insurance
+home
+policy
+excess
++ Add tag
+Ask about this 
+document
+Similar documents
+
+
+=====PAGE 24=====
+2 / 5
+Done
+Home Insurance Policy · Section 2
+2. What you pay
+2.1 An excess of ₦250,000 applies to each claim under 
+this policy, except claims for glass breakage where no 
+excess is payable.
+2.2 If a single event leads to a claim under more than 
+one section, only one excess is deducted — the highest 
+that applies.
+2.3 Your premium for the period of insurance is shown 
+on your schedule and is payable in advance or by 
+monthly instalments.
+3. Buildings cover
+3.1 We will pay for loss or damage to the buildings 
+caused by fire, lightning, explosion, storm, flood, escape 
+of water, theft or attempted theft, subsidence, and falling 
+trees.
+Page 3 of 12
+5 matches in this document
+p.3
+…except claims for glass 
+breakage where no
+excess is 
+payable
+p.3
+…only 
+one
+excess is deducted — the highest 
+that applies
+p.7
+…any change in 
+the
+excess , and any change to the 
+cover
+
+
+=====PAGE 25=====
+Loading (file streaming from storage, < 2 s typical)
+Android Device Manual
+PDF · 86 pages · Manuals
+Opening page 1 of 86 · 4.2 MB
+Summary
+Ask about this 
+document
+Unsupported file (card exists, viewer cannot render)
+Meridian handbook.pages
+Pages document · 2.4 MB
+We can't show this file type yet
+DocVault reads PDF and Word (.docx) files. This file 
+is kept safely, but it has no summary and won't 
+appear in answers. Export it as a PDF and add it 
+again to make it searchable.
+Open in another app
+Remove from library
+Viewing error (file not cached, no connection)
+Android Device Manual
+PDF · 86 pages · Manuals
+This file isn't on your phone yet
+You're offline and this document hasn't been 
+opened in the last 30 days, so only its card is saved 
+here. It will open when you're back online.
+What the card already knows
+Owner's manual for the Nova X2 phone 
+covering setup, battery care, software updates 
+and troubleshooting.
+Hold Power + Volume down for 10 s to force 
+a restart
+Fast charging needs the supplied 33 W 
+charger
+Updates: Settings › System › Update
+Try again
+
+
+=====PAGE 26=====
+Library
+Select
+Search your documents
+PDF
+Home Insurance Policy
+Personal
+PDF · 12 pages · 3 Aug 2026
+Buildings and contents cover for 14 Harbour Lane 
+from 1 Sep 2026 to 31 Aug 2027, with a ₦250,000 
+excess and accidental damage included.
+Home Insurance Policy
+PDF · 12 pages · Personal
+Open
+Ask about this document
+Move to category…
+In Personal · can be in more than one
+Edit title, summary and tags
+Share file…
+Sends a copy; links expire and can be revoked
+Delete…
+
+
+=====PAGE 27=====
+Library
+42 documents
+Search your documents
+Delete "Home Insurance 
+Policy"?
+The file, its summary, key points and tags 
+are removed from DocVault and from this 
+phone.
+Answers and research notes that cite it 
+keep their text, but those citations will 
+show as "source deleted".
+Deletion is permanent and finishes within 
+a few minutes. There is no undo. The 
+original file in Files or email is not affected.
+Cancel
+Delete
+
+
+=====PAGE 28=====
+Ask
+All documents
+Category
+One document
+Answers come only from your 42 documents, with 
+citations you can open and check. If they don't contain 
+the answer, we'll say so.
+Try asking, based on recent uploads
+What's my excess and when does the 
+policy renew?
+When does the Atlas migration launch?
+How much notice do I have to give at 
+work?
+Recent conversations
+See all
+What am I committed to across my 
+contract, lease and insurance?
+Research note · 3 documents · 30 Sep
+How do I force‑restart the Nova X2?
+Manuals · 2 citations · 28 Sep
+Is the budget on track in the Q3 
+report?
+Work · 3 citations · 29 Sep
+Quick answers take a few seconds. Choose "Go deeper" on 
+any answer for a researched report.
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 29=====
+Ask
+Scope: Finance · 12 documents
+Finance
+What's my excess and when does the policy 
+renew?
+Answering from 4 passages…
+Your excess is ₦250,000 per claim, except 
+glass breakage, which has no excess 
+1 · Home Insurance Policy · p.3 . The policy runs 
+for 12 months and renews on 1 September 
+2027 unless you cancel in writing at least 14 
+days before 
+2 · p.7 . The insurer will write at 
+least 21 days before renewal with the new 
+premium and any change to the excess 
+3 · p.7 .
+Based on 4 passages from 2 documents
+Go deeper
+Tap a numbered chip to open that page with the passage 
+highlighted. Back returns you here.
+Follow‑ups keep these passages and look for more.
+
+
+=====PAGE 30=====
+Ask
+Scope: Finance · 12 documents
+Your excess is ₦250,000 per claim, except 
+glass breakage… 
+1 · p.3
+4 passages from 2 documents
+Exactly what the answer was written from — nothing else 
+was used.
+Home Insurance Policy
+3 passages
+1
+Page 3 · 2 What you pay
+"An excess of ₦250,000 applies to each claim 
+under this policy, except claims for glass breakage 
+where no excess is payable."
+Open page 3 →
+2
+Page 7 · 5 Renewal
+"This policy runs for 12 months from the start date 
+shown on your schedule and renews on 1 
+September 2027 unless you cancel in writing at 
+least 14 days before that date."
+Open page 7 →
+3
+Page 7 · 5 Renewal
+"We will write to you at least 21 days before 
+renewal to confirm the new premium, any change 
+in the excess…"
+Open page 7 →
+Lease Agreement — Flat 4B
+1 passage · not cited
+
+
+=====PAGE 31=====
+Retrieval empty — "Not found in your documents"
+Ask
+Scope: Finance · 12 documents
+What's the interest rate on my car loan?
+Not found in your documents
+Nothing in Finance mentions a car loan or an 
+interest rate. No answer was written, so there's 
+nothing to guess from.
+Search all 42 documents instead
+Add the loan agreement
+Closest documents checked: Lease Agreement — Flat 
+4B, Employment Contract, Payslip — September 
+2026.
+Ask something else…
+Partial answer — one part grounded, one part missing
+Ask
+Scope: All documents · 42
+When does my lease end, and can I renew 
+it?
+Your tenancy runs for 12 months from 1 
+September 2026 and ends on 31 August 
+2027 
+1 · Lease Agreement — Flat 4B · p.2 .
+Not found: the lease doesn't say whether 
+it can be renewed or extended. Check 
+with the landlord or add any renewal letter 
+you have.
+Based on 2 passages from 1 document
+Go deeper
+Add a document
+Anything the documents don't support is labelled, never 
+implied.
+Ask a follow‑up…
+Network error mid‑stream — retry keeps the question
+Ask
+Scope: Work · 9 documents
+Is the Atlas budget on track?
+Spend is 6 % under forecast as of the end of 
+September 
+1 · Q3 Project Report · p.11 , although 
+the two‑week slip in the data layer…
+Connection lost while answering. The 
+part above is grounded and kept; the rest 
+wasn't written. Your question is saved.
+Try again
+Keep partial answer
+If you're offline, Ask needs a connection. 
+Keyword search and your library still work.
+Ask a follow‑up…
+
+
+=====PAGE 32=====
+Research
+Scope: All documents · 42
+What am I committed to across my 
+contract, lease and insurance?
+Researching your documents
+about 40 s
+Broke the question into 4 parts
+Notice and probation · Lease term and rent · 
+Insurance cover and excess · Dates that overlap
+Reading relevant passages
+14 passages found so far in 3 documents
+3
+Writing each section with its sources
+4
+Checking every citation points to a real 
+passage
+Using:
+Employment Contract
+Lease Agreement — Flat 4B
+Home Insurance Policy
+Cancel
+Continue in 
+background
+Deeper research reads more of your documents, so it takes 
+longer than a quick answer. You'll get a notification when it's 
+ready.
+
+
+=====PAGE 33=====
+Research report
+3 documents · 14 passages · 30 Sep 2026
+What am I committed to across 
+my contract, lease and insurance?
+Three documents, three separate commitments; 
+the only date that matters together is the lease 
+ending the day before the insurance renews.
+Employment: notice and probation
+Your contract with Meridian Analytics starts on 
+1 Nov 2026 with a three‑month probation 
+1 · Employment Contract · p.2 . After probation, 
+either side must give 30 days' written notice 
+2 · p.7 ; during probation it is one week 
+3 · p.7
+.
+Lease: term, rent and ending it
+The tenancy for Flat 4B runs 12 months from 1 
+Sep 2026 to 31 Aug 2027 
+4 · Lease Agreement — Flat 4B · p.2 , rent is due on 
+the 1st of each month 
+5 · p.3 , and ending 
+early needs two months' notice 
+6 · p.5
+.
+Insurance: cover, excess and renewal
+Buildings and contents are covered with a 
+₦250,000 excess per claim 
+7 · Home Insurance Policy · p.3 ; the policy renews 
+on 1 Sep 2027 unless cancelled 14 days before 
+8 · p.7
+.
+Dates that overlap
+Save as Research 
+note
+Share PDF
+
+
+=====PAGE 34=====
+Cancel — confirm, partial work is discarded
+Research
+Scope: All documents · 42
+What am I committed to across my 
+contract, lease and insurance?
+Researching your documents
+2
+Reading relevant passages
+14 passages found so far
+Stop this research?
+About 20 seconds of work so far will be 
+discarded. Your question stays in Ask so you 
+can run it again later.
+Keep going
+Stop
+Failed — which step failed and what was kept
+Research
+Scope: All documents · 42
+What am I committed to across my 
+contract, lease and insurance?
+Research couldn't finish
+Broke the question into 4 parts
+Found 14 passages in 3 documents
+Writing the report
+The writing step timed out. The passages found 
+are kept, so retrying starts from here.
+Retry writing
+Quick answer 
+instead
+Saved as Research note — share/export as PDF
+Research report
+3 documents · 14 passages
+What am I committed to across my 
+contract, lease and insurance?
+Three documents, three separate commitments; 
+the only date that matters together is the lease 
+ending the day before the insurance renews.
+Saved to Library as a Research note
+View
+Share report
+Exports a PDF with the report, citations as page references, 
+and the sources list. Your original documents are not 
+attached.
+Share as PDF…
+2 pages
+Copy text with page references
+Cancel
+
+
+=====PAGE 35=====
+Categories
+Edit
+42 documents · 5 categories · a document can be in more 
+than one
+Work
+9 documents
+Atlas · 4
+Finance
+12 documents
+Personal
+14 documents
+Manuals
+3 documents
+Research notes
+2 notes
+Receipts
+Empty
+New category
+Uncategorised
+4 documents waiting for a category
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 36=====
+Edit categories
+Done
+Drag the handle to reorder, or use the arrows. Tap a name to 
+rename. Nesting is one level deep.
+Work
+9 · 1 sub‑category
+Atlas
+4 · in Work
+Finance
+12
+Receipts
+Empty · Merge into Finance?
+Merge
+Move "Home Insurance Policy" to…
+Pick one or more. This is the accessible alternative to 
+dragging a card onto a tile.
+Personal
+current
+Finance
+Work
+Manuals
+New category…
+Cancel
+Save in 2 categories
+
+
+=====PAGE 37=====
+Receipts
+0 documents
+Search in Receipts
+Nothing in Receipts yet
+Drop files here, share from any app, or move 
+documents you already have. Scanned receipts 
+from the camera land here automatically when 
+you choose this category.
+Add to Receipts
+Move existing documents here
+Might belong here
+Payslip — September 2026
+Uncategorised · suggested from its 
+contents
+Add
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 38=====
+Profile
+BN
+Bawo Nelson
+bawo@example.com · signed in with passkey
+Storage
+1.2 GB used of [plan limit]
+44 documents · 2 research notes
+Plan: [plan name] ›
+Sign‑in methods
+Passkey on this phone · Email · Google
+Privacy and your data
+How files are stored, export, delete
+Lock with Face ID
+Ask every time the app opens
+Notifications
+Document ready · Research finished
+Appearance
+Follows system (light / dark)
+Offline documents
+Keep files opened in the last 30 days · 
+380 MB
+Help and feedback
+Sign out
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 39=====
+Privacy and your data
+How your documents are handled
+Encrypted on our servers and on the way 
+there. Links you share expire and can be 
+revoked.
+Only you can see, search or ask about your 
+files. Searches and answers are limited to your 
+own account by design.
+Never used to train AI models. To write 
+summaries and answers, short passages are 
+sent to an AI provider under a no‑training, 
+no‑retention agreement — never whole files.
+Delete is real. Deleting a document removes 
+the file, its summary, tags and the passages 
+behind any answers, usually within minutes.
+Read the full privacy policy
+Export all documents and data
+Original files, summaries, tags, answers — 
+as a ZIP
+Shared links
+1 active · expires 9 Oct · revoke any time
+Delete
+Both are permanent. We'll show exactly what goes 
+before you confirm.
+Delete one document…
+from its card
+Delete all data and close account…
+
+
+=====PAGE 40=====
+Delete all data
+This removes everything in 
+DocVault and closes your 
+account
+44 documents (1.2 GB) and their summaries, 
+key points, tags and categories
+2 research notes and all Ask conversations
+Files saved on this phone for offline use, and 
+any active shared links
+Your account and sign‑in methods. You'd start 
+again from scratch.
+Deletion runs within minutes and cannot be undone. 
+Original files in Files, email or other apps are not 
+touched.
+Export everything 
+first
+recommended
+I understand this permanently deletes all my 
+documents and closes my account.
+Type DELETE to confirm
+Delete everything
+Keep my account
+The delete button enables only after the box is ticked and 
+DELETE is typed. Face ID is required once more before it 
+runs.
+
+
+=====PAGE 41=====
+Account loading (cold start, before sync)
+Profile
+Loading your account…
+Export in progress (background job, resumable)
+Export all data
+Preparing your export
+about 3 min left
+Summaries, tags and categories · 44 
+documents
+Ask conversations and 2 research notes
+Original files · 17 of 44 · 460 MB of 1.2 GB
+You'll get a notification and a download link that works 
+for 7 days. Leaving this screen won't stop the export.
+Continue in 
+background
+Cancel export
+What's in the export
+A ZIP with your original PDFs and Word files in their 
+category folders, plus a readable index (CSV and 
+JSON) of titles, summaries, key points, tags, 
+categories, answers and citations.
+Deletion complete (document or all data)
+Everything has been deleted
+Your 44 documents, research notes, 
+conversations and account were removed on 2 
+Oct 2026 at 14:32. Nothing is kept on our 
+servers or on this phone.
+Confirmation
+Reference DV‑7F3K‑2026 · a receipt was sent to 
+bawo@example.com
+Done
+For a single document, the library updates in place 
+instead: the card disappears, storage drops, and a 
+"Deleted" snackbar confirms it.
+
+
+=====PAGE 42=====
+Waiting to upload
+2 documents · 2.0 MB
+No connection. These will upload on their own 
+when you're back online, even if you close the 
+app. Nothing here is lost.
+PDF
+Lease Agreement — Flat 4B
+PDF · 1.8 MB · 9 pages · added 09:40
+Waiting · 12 % sent
+Reading
+Summarising
+Ready
+Category:
+Finance
+· chosen while offline, applied on upload
+Rename
+Remove from 
+queue
+PDF
+Payslip — September 2026
+PDF · 212 KB · 1 page · added 09:41
+Waiting
+Reading
+Summarising
+Ready
+Category:
+Choose or let DocVault suggest
+Upload on mobile data
+Off · uploads wait for Wi‑Fi
+
+
+=====PAGE 43=====
+Ask
+All documents
+Category
+One document
+Connection required
+Ask reads your documents on our servers, so it 
+needs a connection. Your library and keyword 
+search still work, and past answers are saved 
+below.
+Search by keyword instead
+We'll let you know when you're back online.
+Saved answers · available offline
+What's my excess and when does the 
+policy renew?
+Finance · 3 citations · today
+What am I committed to across my 
+contract, lease and insurance?
+Research note · 30 Sep
+How do I force‑restart the Nova X2?
+Manuals · 2 citations · 28 Sep
+Ask needs a connection
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 44=====
+Document‑ready notification (system) + in‑app status
+DocVault
+now
+2 documents are ready
+Lease Agreement — Flat 4B and Payslip — 
+September 2026 have summaries. Tap to confirm 
+their categories.
+Library
+44 documents
+2 documents ready. Confirm their 
+suggested categories.
+Review
+PDF
+Lease Agreement — Flat 
+4B
+Finance?
+Ready · PDF · 9 pages · Today
+Twelve‑month assured shorthold tenancy for Flat 
+4B, 22 Rowan Court, from 1 Sep 2026, with rent 
+due on the 1st and a deposit held in a protection 
+scheme.
+Term 1 Sep 2026 – 31 Aug 2027
+Rent due on the 1st of each month
+Two months' notice to end early
+One notification per batch, never per file. Users can turn 
+these off in Profile › Notifications.
+Processing detail (tap a processing card)
+Library
+44 documents
+PDF
+Payslip — September 2026
+PDF · 212 KB · 1 page · started 09:52
+Uploaded
+Encrypted and stored · 2 s
+Reading the text
+This page looks scanned, so we're reading it as an 
+image. Text may contain small errors.
+3
+Writing the summary and key points
+Usually under 30 s for one page
+4
+Ready
+Category and tags suggested for you to confirm
+You can rename this document or choose a category now; 
+it's applied as soon as processing finishes.
+Choose category
+Done
+Snackbars and inline status — every variant
+Success (4 s, one action, polite announcement)
+3 documents added
+View
+Filed under Finance
+Change
+"Home Insurance Policy" deleted
+Saved as a Research note
+Open
+Error (stays until dismissed, assertive announcement)
+Couldn't read "Payslip — Sep 2026"
+Retry
+Export failed at 38 %. Nothing was 
+lost.
+Resume
+Information (persistent banners, not snackbars)
+You're offline. 2 uploads waiting for 
+connection.
+Back online. Uploads resumed · 2 of 2 sending.
+Summaries are slower than usual. New 
+uploads may take a few minutes. Searching still 
+works.
+Rules: never more than one snackbar at a time; success 
+never needs a tap; errors always offer the next step; 
+progress is shown on the card, not in a toast.
+
+
+=====PAGE 45=====
+Prototype · Tap Add, then Choose from Files.
+Library
+0 documents
+Search your documents
+All
+Work
+Finance
+Personal
+Manuals
+Add your first documents
+PDF and Word files. Each one gets a summary 
+and key points within about a minute, and you 
+can keep browsing while that happens.
+Upload documents
+Or share a file to DocVault from any app
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 46=====
+Prototype · Type a phrase, or tap a suggestion.
+Try a phrase you remember
+notice period
+excess
+restart
+Keyword matches appear on every keystroke. 
+Matches by meaning (different words, same idea) 
+merge in a moment later, below the keyword 
+results, so nothing jumps.
+
+
+=====PAGE 47=====
+Prototype · Set the scope, then tap an example question.
+Ask
+All documents
+Category
+One document
+Answers 
+come 
+only from
+your 42 
+documents
+, with citations you can open and 
+check. If they don't contain the 
+answer, we'll say so.
+Try asking, based on recent uploads
+What's my excess and when does the 
+policy renew?
+When does the Atlas migration launch?
+How much notice do I have to give at 
+work?
+Recent conversations
+How do I force‑restart the Nova X2?
+Manuals · 2 citations · 28 Sep
+Is the budget on track in the Q3 report?
+Work · 3 citations · 29 Sep
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 48=====
+Prototype · Tap the arrow to ask the complex question.
+Ask
+All documents
+Category
+One document
+Answers come only from your 42 documents, with citations 
+you can check.
+A complex question — several documents, several 
+parts
+"What am I committed to across my contract, 
+lease and insurance?" needs the Employment 
+Contract, the Lease Agreement and the Home 
+Insurance Policy read together. A quick answer 
+gives the gist; "Go deeper" writes a sourced 
+report.
+What am I committed to across my 
+contract, lease and insurance?
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 49=====
+Simulated network: online
+Go offline
+Prototype · Tap "Go offline" above, then Add two documents.
+Library
+42 documents
+Search your documents
+DOCX
+Q3 Project Report
+Work
+Word · 24 pages · 28 Sep 2026 · Available 
+offline
+Status report for the Atlas platform migration: 82 
+% of services moved and launch moved to 14 Nov 
+2026 after a two‑week slip in the data layer.
+PDF
+Employment Contract
+Work
+PDF · 18 pages · 14 Sep 2026 · Available 
+offline
+Fixed‑term employment agreement with Meridian 
+Analytics starting 1 Nov 2026, with a three‑month 
+probation and 30 days' notice after it.
+Add
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 50=====
+Prototype · Open "Privacy and your data".
+Profile
+BN
+Bawo Nelson
+bawo@example.com · signed in with passkey
+Storage
+1.2 GB used of [plan limit]
+44 documents · 2 research notes
+Plan: [plan name] ›
+Sign‑in methods
+Passkey · Email · Google
+Privacy and your data
+How files are stored, export, delete
+Lock with Face ID
+On
+Library
+Categories
+Ask
+Profile
+
+
+=====PAGE 51=====
+DOCVAULT · HANDOFF · 01
+Screen map — four tabs + Add, three levels, one viewer
+Library
+Categories
+Ask
+Profile
++ Add (Library, Categories)
+Search results 
+keyword first, meaning 
+merged, filters
+Category feed 
+cards in one category; 
+manage sheet
+Answer 
+streamed text, citation chips, 
+passages sheet
+Settings 
+storage, sign‑in, app lock, 
+notifications
+Pick files 
+Files, Photos, camera, share 
+sheet; multi‑select
+Document card 
+summary · 3 key points · tags · category · long‑press or ⋯: move, share, 
+delete
+Research note 
+deep answer, saved as a card
+Privacy & data 
+export all, delete one, delete 
+all
+Processing 
+Uploading → Reading → 
+Summarising → Ready, then a 
+card in Library
+Document viewer 
+opens at the cited or matched page with the passage highlighted · summary sheet · 
+find · Ask about this document
+Go deeper
+tap a citation → 
+page + passage; 
+Back returns to 
+the answer
+Navigation rules
+Three levels, never more. Tab → list, card or answer → viewer. Sheets 
+(filters, sort, add, confirm category, passages, summary, actions) overlay 
+the current level and don't count. Dialogs are reserved for destructive 
+confirmation.
+One viewer for everything. Cards, search hits, key‑point page links and 
+citation chips all open the same viewer. Back from a citation restores the 
+answer and its scroll position; back from a search hit restores the query 
+and results.
+No gesture‑only paths. Long‑press → also the ⋯ menu and "Select". 
+Drag onto a tile → also "Move to category…". Pull‑to‑refresh → also 
+background sync. Swipe‑to‑dismiss sheets → also a Close/Cancel 
+control.
+Screens on this canvas, by level — Level 1: Library‑Home, Categories, Ask‑Home, Profile, Add‑Sheet. Level 2: Search‑Typing/Merged/Filters/NoResults/Offline, Categories‑Manage, Category‑Empty, Ask‑Answer, Ask‑Passages, Ask‑States, Privacy, 
+Add‑Picker, Add‑Progress. Level 3: Research‑Progress/Report/States, Delete‑Document, Delete‑All, Account‑States, Categorise‑Sheet, Doc‑Actions, Offline‑Queue. Viewer: Viewer, Viewer‑Summary, Viewer‑Search, Viewer‑States.
+
+
+=====PAGE 52=====
+DOCVAULT · HANDOFF · 02
+UX design guide — the reasoning behind the major decisions
+Scope, navigation, flows and privacy principles come from the architecture document and are not changed here. What follows 
+explains the design decisions made where that document left room, so the team can extend the product without re‑deriving 
+them.
+1 · The card does the reading, so the card is the 
+product
+Every file is a card with a two‑line summary (≤160 
+characters), three key points, tags and a category. 
+Title, summary, status, category and key points each 
+have a fixed position and style so a card can be 
+skimmed in under three seconds and 5,000 of them 
+still scan. The thumbnail is page 1 at 44 × 56 — 
+enough to recognise a letterhead, small enough not 
+to compete with the text.
+Source: Goal 2, UX rule "cards skimmable in under 3 s".
+2 · Status is a card state, not a modal
+Upload, Reading, Summarising, Ready and Failed are 
+variants of the same card. The feed never blocks: a 
+processing card appears the moment files are 
+picked and fills in progressively. Failures name the 
+stage and the next step on the card itself, and Retry 
+re‑runs only that stage. Snackbars confirm batches; 
+progress never lives in a toast.
+Source: ingestion pipeline, "a 200‑page PDF never blocks 
+the user", per‑stage retries.
+3 · Suggestions look like suggestions
+AI category and tags render muted with a dashed 
+border and the word "suggested" (or "Finance?") 
+until the user accepts, changes or skips in one tap. 
+User edits win over reprocessing. This keeps 
+zero‑effort organisation honest: nothing is filed 
+without a decision, but the decision costs one tap.
+Source: design principle "zero‑effort organisation", data 
+model "AI tags stay greyed until confirmed".
+4 · Citations are controls, not footnotes
+A numbered chip sits immediately after the 
+sentence it supports and carries the document title 
+(first chip for that document) and page. Tapping 
+opens the viewer at that page with the passage 
+highlighted; Back restores the answer and its scroll 
+position. "Based on N passages from M documents" 
+opens the exact passages used, including 
+retrieved‑but‑unused ones, each with "Open page 
+N" and a not‑helpful control.
+Source: "cite or stay silent", quick‑answer post‑processing, 
+thumbs‑down logging.
+5 · Fast first, deep second — without moving 
+the list
+Keyword results render on each keystroke; 
+meaning‑based results arrive under a quiet "Related 
+by meaning" divider so rows above never shift. 
+Meaning matches explain themselves ("Related: 
+cancelling cover") instead of fake highlights. Quick 
+answer is the default in Ask; "Go deeper" is offered 
+on the answer, where the user can judge whether 
+the gist was enough.
+Source: search latency targets (lexical < 150 ms, semantic < 
+400 ms), two Ask depths.
+6 · Not found is an outcome, not an error
+When retrieval returns nothing, the answer card 
+says "Not found in your documents", shows which 
+documents were checked, and offers to widen the 
+scope or add a document. Partial answers label the 
+missing part in an amber banner. The interface never 
+implies certainty it doesn't have, and never styles 
+the absence of an answer as a failure.
+Source: guardrails — model must say "Not found" when 
+chunks don't answer; never fill gaps silently.
+7 · Three levels, one viewer
+Tab → list/card/answer → viewer. Sheets handle 
+filters, sort, add, category confirmation, passages, 
+summary and actions without adding depth. The 
+viewer is the only destination for cards, search hits, 
+key‑point page links and citation chips, so reading 
+and verifying are the same gesture and the viewer is 
+learned once.
+Source: navigation map, "every path ends in the viewer at 
+the cited page".
+8 · Offline is a calm mode, not a broken one
+An info banner (never error red) says what still 
+works. Cached cards and keyword search behave 
+normally; files not on the phone show their card 
+knowledge and a "needs connection" note. Uploads 
+queue with their chosen category and resume by 
+themselves. Ask and meaning‑based search show 
+"Connection required" with a keyword alternative, 
+instead of failing silently.
+Source: offline and sync — SQLite mirror, FTS5 keyword 
+search, queued uploads, explicit "needs connection".
+9 · Privacy explained where decisions happen
+Four plain facts (encrypted, only you, never used to 
+train, delete is real) appear at onboarding, on the 
+Add screen and in Privacy — not in a wall of text. 
+Destructive actions name the thing and its 
+consequences in one sentence; Delete‑all also 
+needs a ticked statement, a typed DELETE and 
+biometrics. Deletion is final, so success says 
+"Deleted" with no undo.
+Source: security and privacy — no‑training/zero‑retention 
+LLM, real delete, biometric lock.
+Visual decisions where the brief left room
+Type. Figtree in these mockups stands in for the platform system font (SF Pro on 
+iOS, Roboto on Android) in code; the scale, weights and tabular numerals are what 
+must carry over, not the typeface. Sentence case everywhere; no all‑caps labels.
+Colour. The suggested palette was kept; brand blue was reserved for action, 
+selection and citations only. Status colours were paired with tints so banners stay 
+quiet, and category colours were limited to five tints at equal lightness so a mixed 
+feed does not look like a dashboard.
+Surfaces. Cards sit on a cool‑grey canvas with a 1 px border and no shadow; 
+elevation is reserved for the FAB and overlays. Radius steps 6 / 12 / 16 / 20 keep 
+tags, controls, cards and sheets distinct.
+Icons. One outline family at 2 px stroke; the Ask icon is a plain speech bubble, not a 
+spark, to avoid "AI theming". The selected tab fills on iOS and gets an indicator pill 
+on Android.
+Dark theme. Follows the system setting. Surfaces step up in lightness instead of 
+casting shadows; brand lightens to keep 4.5:1; thumbnails stay light so documents 
+still read as paper.
+Platform notes (Kotlin Multiplatform, native viewers)
+Shared. Card model and states, tokens, copy, search merge logic, citation → viewer 
+deep link (document id, page, passage bounds), queued‑upload store, 
+scroll‑position restore for Ask.
+iOS. Native PDF viewer; Face ID for app lock and delete‑all; share sheet import; 
+bottom sheets with detents (filters at medium, passages at large); tab bar with 
+filled selected icons; Dynamic Type.
+Android. Native PDF renderer; BiometricPrompt; Share target; Material bottom 
+sheets and predictive back; navigation bar with active indicator; font scaling; back 
+gesture returns from viewer to the answer with state.
+Word files. Rendered through the platform document viewer where available; 
+otherwise the extracted text view (same highlight behaviour) with a "Open in 
+another app" action. Both open at the cited page.
+Copy rules
+Plain, reassuring, specific: "Upload documents", "Retry reading", "Open page 7", 
+"Not found in your documents". Delays and failures always end with a next step. 
+Never "embeddings", "vectors", "chunks", "re‑ranking", "RAG" or "model" in 
+user‑facing text; say "passages", "reading", "summarising", "finding related".
+Responsive behaviour — small and large phones
+360 × 780 (small Android): page inset stays 20; the category chip row scrolls; card titles wrap to two lines; the stage stepper drops the word "Summarising" to "Summary" only 
+below 360; the Add FAB keeps its label. 390 × 844 (reference): as drawn. 430 × 932 (large): same layout with one more card visible; sheets keep a 20 px inset; the viewer page 
+scales to width. Text scales to 200 % without clipping: summaries and titles truncate by line count, never by height, and every other element grows. Landscape is supported for
+
+
+=====PAGE 53=====
+DOCVAULT · HANDOFF · 03
+Developer handoff — tokens and component specifications
+Tokens are given as a platform‑neutral JSON that maps 1:1 to Compose and SwiftUI theme objects. Component specs list 
+props, states and the accessibility contract; measurements are in pt/dp.
+{ 
+"color": { 
+"brand":   { "primary": "#3157D5", "pressed": "#2443AE", "tint": 
+"#EEF2FF", "tintBorder": "#C9D4F7" }, 
+"bg":      { "canvas": "#F7F8FA", "surface": "#FFFFFF", "subtle": 
+"#F1F3F6" }, 
+"border":  { "default": "#E2E6EC", "focus": "#3157D5" }, 
+"text":    { "primary": "#171A21", "body": "#3C4350", "secondary": 
+"#606775", "onBrand": "#FFFFFF" }, 
+"status":  { "success": "#16845B", "warning": "#A96508", "error": 
+"#C43D45", "info": "#2864B4" }, 
+"statusTint": { "success": ["#E6F4EE","#15603F"], "warning": 
+["#FBEFE0","#7A4A06"], 
+"error": ["#FBE9EA","#8E2A31"], "info": 
+["#E8F0FA","#1D4A86"] }, 
+"highlight": { "passage": "#FFF1B8", "passageActive": "#F7C948" }, 
+"category": { "work": ["#EEF2FF","#2443AE"], "finance": 
+["#E6F4EE","#15603F"], 
+"personal": ["#FBEFE0","#7A4A06"], "manuals": 
+["#EFEAF8","#4F3A8C"], 
+"research": ["#F1F3F6","#3C4350"], "teal": 
+["#E3F3F3","#0F5C5C"], "rose": ["#FBE9EE","#8C2A4A"] }, 
+"dark": { 
+"brand": { "primary": "#7B96F0", "pressed": "#A3B6F5", "tint": 
+"#1C2540", "tintBorder": "#2E3C66" }, 
+"bg": { "canvas": "#0F1217", "surface": "#171B22", "subtle": "#1F242D" 
+}, 
+"border": { "default": "#2B313B" }, 
+"text": { "primary": "#EDEFF3", "body": "#C7CCD6", "secondary": 
+"#A3AAB8", "onBrand": "#0F1217" }, 
+"status": { "success": "#3FC48F", "warning": "#E0A33C", "error": 
+"#F08289", "info": "#7FB0EE" }, 
+"highlight": { "passage": "#4A3F12" } 
+} 
+}, 
+"type": { 
+"display": [28, 34, 700], "title1": [22, 28, 700], "section": [17, 22, 
+600], 
+"cardTitle": [16, 21, 600], "body": [16, 23, 400], "bodySmall": [14, 20, 
+400], 
+"meta": [13, 18, 400], "label": [12, 16, 600], "tab": [11, 14, 500], 
+"family": "system (SF Pro / Roboto)", "numerals": "tabular for counts, 
+sizes, pages, dates" 
+}, 
+"space": [4, 8, 12, 16, 20, 24, 32, 40], 
+"radius": { "sm": 6, "md": 12, "lg": 16, "sheet": 20, "pill": 999 }, 
+"size": { "control": 48, "controlSmall": 40, "chip": 36, "tag": 24, 
+"cite": 24, "touchMin": 44, 
+"fab": 56, "nav": 84, "thumb": [44, 56], "icon": 20, "iconNav": 
+24, "pageInset": 20, "stackGap": 12 }, 
+"elevation": { "fab": "0 6 16 rgba(49,87,213,.30)", "sheet": "0 -8 32 
+rgba(23,26,33,.14)", "menu": "0 8 32 rgba(23,26,33,.16)" }, 
+"motion": { "stateChange": 200, "progress": 300, "sheet": 250, "scrim": 
+150, "reducedMotion": "instant" } 
+}
+DocumentCard
+Prop
+Type / notes
+status
+uploading · processing(stage: upload | read | summarise) · ready · 
+failed(stage, reason) — drives the variant
+document
+id, title, fileType (pdf | docx | other), pageCount?, sizeBytes, 
+createdAt, ocr: bool
+summary
+string ≤ 160 chars, 2 lines, ellipsis; null while processing (skeleton)
+keyPoints
+string[0..3] on card (0..5 in viewer sheet)
+tags
+{ name, source: ai | user, confirmed }[] — ai+unconfirmed = dashed 
+muted
+categories
+{ id, name, color }[] — first shown as badge, "+N" for more; 
+suggested category = dashed "Name?"
+mode
+feed · searchResult(snippet, matches[], page, headingPath) · 
+related(label, snippet) · researchNote(sourceCount, passageCount)
+progress
+0–100 for upload; stage stepper labels: Uploading · Reading · 
+Summarising · Ready
+onOpen · 
+onMenu
+tap → viewer; long‑press and ⋯ → actions menu (same menu)
+a11y
+one accessible node: "{title}, {fileType}, {pages} pages, {categories}, 
+{status}. {summary}"; actions exposed as custom actions
+CitationChip · SourceReference
+Prop
+Type / notes
+index
+1‑based number as rendered in the answer; stable per answer
+chunkId · 
+documentId · 
+page · quote · 
+headingPath
+from the verified citation list; the chip never renders for a citation 
+that failed verification
+label
+first chip for a document: "n · Title · p.N"; later: "n · p.N"; title 
+ellipsised at 28 chars
+onPress
+open viewer(documentId, page, quote bounds) with highlight; push 
+transition; caller stores scroll offset
+onLongPress
+SourceReference popover: quote, headingPath, "Open page N", 
+not‑helpful
+a11y
+button, label "Citation n, {title}, page N, opens document"; 44 pt hit 
+area via hit‑slop
+Button
+variant: primary · secondary · tertiary · destructive · 
+size: 48 | 40 · leadingIcon? · loading · disabled · 
+fullWidth. Pressed = brand/pressed or 8 % overlay; 
+disabled = 40 % opacity of fill, label unchanged; 
+loading swaps icon for spinner, keeps label and 
+width, sets aria‑busy. Focus: 2 px brand ring, 2 px 
+offset.
+TextField
+label (visible) · value · helper · error · leading/trailing · 
+inputMode · autocomplete. 48 tall, 12 radius; error = 
+error border + message with icon, announced; 
+focused = 2 px brand border. Password: show/hide 
+trailing control, never auto‑hide the label.
+SearchBar
+value · onChange (debounce 0 for lexical, 250 ms for 
+semantic request) · onClear · filterCount · offline. 
+Offline sets subtle fill and label "Search by keyword 
+(offline)". Cancel exits to the feed and restores the 
+previous scroll.
+Chip · Tag · Segmented · BottomNav · 
+FAB
+Chip 36 tall, selected = inverted; filter chip = tint + 
+remove icon; 44 hit area. Tag 24 tall, source ai|user, 
+confirmed; ai‑unconfirmed = dashed. Editable state 
+adds a remove control and an "Add tag" input. 
+Segmented (Ask scope): 3 segments, roving focus, 
+aria role tablist.
+BottomNav fixed 4 items; selected = brand + 600 
+weight; badge only for "N ready to confirm" on 
+Library. FAB extended 56, label "Add", hides on 
+scroll‑down (translate 120 px), returns on scroll‑up; 
+always above the nav bar; hidden on Ask and Profile.
+Sheet · Menu · Dialog · Snackbar
+Sheet: detents medium/large, grab handle with 
+accessible name "Close", scrim tap dismisses, focus 
+trapped and returned. Menu: 44 rows, destructive 
+last. Dialog (destructive only): title names the item, 
+consequence lines, Cancel default‑focused, confirm 
+in error colour. Snackbar: 4 s, one action, bottom = 
+nav + 12; errors persist with Retry; queue of one.
+Progress · Stepper · Skeleton · Empty · 
+Banner
+LinearProgress 4 px; determinate for upload (0–
+100), indeterminate for reading/summarising; colour 
+info while queued, brand while active, error on fail. 
+StageStepper four stages; active = brand + ellipsis; 
+done = success dot; failed = error dot + icon; 
+announced on change only.
+Skeleton cold start only, respects reduced motion. 
+EmptyState icon tile 56 · title · one sentence · one 
+primary · optional tertiary. Banner 
+info|warning|success tint, icon + bold lead + 
+sentence, optional trailing action; persistent, dismiss 
+only where stated.
+Viewer contract
+open(documentId, page?, highlight?: { chunkId | text, 
+pageBounds[] }, origin: card | search | citation | 
+keyPoint). Highlight scrolls into view before the push 
+ends; origin=citation shows the "Cited passage" bar 
+with "Back to answer". Back always returns to origin 
+with restored state (query + results, or answer + 
+scroll offset).
+Interaction specifications that cross components
+Search merge: lexical results render immediately in rank order; when semantic results arrive, documents already shown are not reordered; new ones append under the "Related 
+by meaning" divider in rank order. If a document appears in both, the lexical row keeps its position and gains nothing. Answer streaming: tokens append to one text node; a 
+citation chip mounts when its marker arrives and is already verified; unverified markers are dropped server‑side. "Based on N passages from M documents" appears when the 
+stream ends. Upload: card appears on pick with local thumbnail and page count; resumable in 5 MB parts; SHA‑256 match shows the "Already in your library" note and links 
+categories instead of re‑uploading. Category confirmation: sheet appears on first open after Ready, once per document; Accept writes category + confirms all suggested tags; 
+Change opens the category picker; Skip leaves suggestions muted and never re‑prompts. Delete: card removed optimistically with a persisted job; storage figure updates when 
+the job completes; citations to a deleted document render as "source deleted" chips (disabled).
+
+
+=====PAGE 54=====
+DOCVAULT · HANDOFF · 04
+Acceptance checklist — every required screen against the brief
+One row per requirement in the brief's required‑screens list, with the artboard that satisfies it. "Designed" = drawn and specified on this canvas; 
+"Partial" = designed with a stated gap (see Assumptions & open decisions). Use the same rows as QA acceptance criteria in implementation.
+Screen
+Acceptance criterion (from the brief)
+Artboard(s)
+Status
+Welcome / onboarding
+Value in plain language; privacy reassurance without unsupported promises; email, passkey, Apple, Google; 
+short and skippable
+Onboarding
+Designed
+Sign in / create account
+Email and passkey paths plus Apple/Google; validation, loading and error states; labelled inputs, 
+password‑manager friendly
+SignIn, SignIn‑Error
+Designed
+Library home
+Search at top; editable sample category chips; sort recent/name/size; newest first; full card anatomy; Add 
++ pull‑to‑refresh; first‑use empty state with share hint; offline indicator
+Library‑Home, Library‑Empty, 
+Library‑Offline, Library‑Dark
+Designed
+Document card variants
+Ready · Uploading · Processing (4 stages) · Failed with stage‑specific message and retry · OCR 
+lower‑confidence · Search result with highlights · Research note
+DS‑Cards (all 7), Add‑Progress, 
+Search‑Typing, Library‑Home
+Designed
+Search
+Instant keyword results; semantic merged without disrupting the list; highlighted snippets; filters 
+(category, tags, type, date); recent searches only where uncluttered; no‑results with suggestions; "Ask 
+about these results"; explicit offline state
+Search‑Typing, Search‑Merged, 
+Search‑Filters, Search‑NoResults, 
+Search‑Offline, P2
+Designed
+Document viewer
+Native PDF/Word surface; title and essential actions; summary sheet with up to five key points; page 
+navigation and find in document; cited page + highlighted passage; "Ask about this document"; loading, 
+unsupported and error states
+Viewer, Viewer‑Summary, 
+Viewer‑Search, Viewer‑States
+Designed
+Add / upload
+Files, Photos, camera scan; multi‑select; supported types without invented limits; choose category or let AI 
+suggest; progress and resumable/retry; duplicate handling; success while processing continues
+Add‑Sheet, Add‑Picker, 
+Add‑Progress, Offline‑Queue, P1, P5
+Partial
+AI categorisation
+Suggestions presented as suggestions; muted tags until confirmed; accept/edit/skip in one tap; reversible; 
+edits preserved on reprocessing
+Categorise‑Sheet, DS‑Cards, P1
+Designed
+Ask home
+Scope: all / category / one document; question input with example prompts from recent uploads; 
+explanation that answers come from the user's documents; quick answer and "Go deeper"; readable history
+Ask‑Home, P3, P4
+Designed
+Answer with citations
+Progressive streaming; tappable numbered chips with title and page near the claim; "Based on N passages 
+from M documents"; chip opens viewer at page with highlight; "Not found in your documents"; 
+outside‑knowledge labelling rule; not‑helpful control; partial, retrieval‑empty, network‑error and retry 
+states
+Ask‑Answer, Ask‑Passages, 
+Ask‑States, Viewer, P3
+Designed
+Research mode
+Sets expectations on time; progress without internals; structured report with headings and citations; 
+sources list with passage counts; save as Research note; share/export PDF; cancel, failure and retry
+Research‑Progress, Research‑Report, 
+Research‑States, P4
+Designed
+Categories
+Tile grid with icon, restrained colour and count; create, rename, merge, reorder; accessible move 
+alternative; one document in many categories; one level of nesting; empty category guidance
+Categories, Categories‑Manage, 
+Category‑Empty
+Designed
+Document actions
+Move, share, delete via a clear menu and long‑press; confirmation for destructive actions; consequences of 
+permanent deletion; no collaboration
+Doc‑Actions, Delete‑Document, 
+DS‑Patterns
+Designed
+Profile and settings
+Account and sign‑in; storage and plan; privacy controls and biometric lock; export all; delete one and 
+delete all with deliberate confirmation; plain‑language privacy and training policy; loading, export progress 
+and deletion‑complete states
+Profile, Privacy, Delete‑All, 
+Account‑States, P6
+Partial
+Offline and sync
+Library and cached documents browsable; cached keyword search; queued uploads with resume; 
+Ask/semantic "Connection required"; last sync / pending changes only where useful
+Library‑Offline, Search‑Offline, 
+Offline‑Queue, Offline‑Ask, 
+Viewer‑States, P5
+Designed
+Feedback and status
+Document‑ready notification or in‑app status; processing‑stage progress; non‑blocking success; 
+accessible error and retry; no excessive notifications
+Feedback, DS‑Components, 
+DS‑Patterns
+Designed
+Design system
+Brand page; colour tokens incl. semantic status; type scale; spacing/grid/radius/elevation/icon/touch 
+tokens; all listed components; card with all variants; citation + source reference; category tile + tag; 
+loading/error/offline/destructive patterns; light + dark; a11y annotations
+Main, DS‑Tokens, DS‑Components, 
+DS‑Cards, DS‑Patterns
+Designed
+Prototypes
+First upload · Find a lost document · Ask and verify (return to same answer and scroll) · Deep research · 
+Offline upload and recovery · Privacy and deletion
+P1 – P6 (press Play)
+Designed
+Handoff
+Screen map and navigation diagram; UX guide; high‑fidelity screens; named reusable components; 
+responsive behaviour; tokens and component specs; this checklist; assumptions and open decisions; v1 vs 
+later
+Screen‑Map, UX‑Guide, Dev‑Spec, 
+Checklist, Assumptions
+Partial
+Cross‑cutting
+Four tabs unchanged; search at top of Library; persistent Add on Library and Categories; three levels max; 
+single viewer destination; no gesture‑only core function; WCAG 2.2 AA; 44‑pt targets; no technical jargon 
+in copy; realistic consistent sample content
+All screens
+Designed
+Partial rows: Add/upload — the camera‑scan capture UI and the OS share‑sheet import are described but use native surfaces, so only their entry and result states are drawn. Profile — plan name 
+and storage limit are placeholders because the source fixes no tiers. Handoff — the 360 × 780 and 430 × 932 variants are specified in the UX guide rather than drawn as separate frames.
+
+
+=====PAGE 55=====
+DOCVAULT · HANDOFF · 05
+Assumptions, open decisions, and v1 versus later
+Where the architecture document and the brief were silent, a conservative design decision was made and is recorded here rather than presented 
+as a product fact. Each is reversible without touching the information architecture.
+Assumptions made in the design
+1
+Plan and storage limits are placeholders. Profile shows "[plan name]" and "of 
+[plan limit]". The source names a plan field but no tiers or prices, so none were 
+invented.
+2
+File types. Only PDF and Word (.docx) are described as supported. Other types 
+are kept as files with an "unsupported" viewer state rather than silently rejected. 
+No size or count limits are shown beyond the stated 10–5,000 document target.
+3
+Duplicate handling. SHA‑256 dedupe (same file = one record, two category 
+links) is surfaced as "Already in your library — we'll link it instead of uploading 
+again". The user is not asked to resolve anything.
+4
+Category suggestion timing. The confirmation sheet appears when the user 
+first opens a Ready card (or taps "Review"), once per document; a banner and 
+one batched notification point to pending suggestions. Skipping never 
+re‑prompts.
+5
+Delete‑all friction. A ticked statement, typed DELETE and a biometric check 
+were added on top of the source's "Delete all in Profile". Single‑document delete 
+uses a dialog only.
+6
+Citations to deleted sources remain in saved answers as disabled "source 
+deleted" chips; the answer text is kept. The source says citations are stored, not 
+recomputed.
+7
+Offline cache rule follows the source (cards, categories, tags, last 20 answers, 
+full text of documents opened in the last 30 days). A Profile row exposes the 
+resulting size; no manual "download" per document was added.
+8
+Share means share the file (expiring, revocable link or a copy via the OS share 
+sheet). No multi‑user sharing, comments or collaboration surfaces exist 
+anywhere in the design.
+9
+Typeface. Figtree is a stand‑in for the platform system font; implementation 
+uses SF Pro / Roboto with the specified scale. Dark theme follows the system; 
+no in‑app override was added beyond "Appearance: follows system".
+10
+Sample content is fictional (Meridian Analytics, Flat 4B, 14 Harbour Lane, Nova 
+X2) and reused verbatim across screens and prototypes; amounts are shown in 
+₦ as a neutral local currency and carry no product meaning.
+Open decisions for the team (not answered here)
+A
+Outside knowledge. Default answers stay grounded. If a later version allows 
+outside knowledge, the design reserves an "Outside your documents" label style 
+(warning tint) — the toggle and policy are not decided.
+B
+"Similar documents" (Phase 3) is shown as a secondary action in the viewer 
+summary sheet; its results screen is the Search‑Merged layout with a "Similar to 
+…" header. Confirm before Phase 3.
+C
+Word rendering. Whether .docx opens in a native viewer or the extracted‑text 
+view with highlights depends on the chosen library; both are specified in the 
+Dev‑Spec viewer contract.
+D
+Notification batching window (one per batch is designed) and whether 
+research completion also pushes.
+E
+Camera scan capture UI uses the platform document scanner where available; a 
+custom scanner was not designed.
+F
+From the source's own open list: self‑hosted vs API embeddings/re‑ranker, and 
+on‑device Ask for cached documents. Neither changes the UI; on‑device Ask 
+would remove the "Connection required" state for cached documents.
+v1 requirements versus future enhancements
+In v1 (designed, Phases 1–3)
+Later (not designed; Phase 4 and 
+beyond)
+Upload (Files, Photos, camera, share 
+sheet), cards, categories, tags, keyword 
+and meaning‑based search, offline 
+cache and queued uploads
+Shared categories and any multi‑user 
+sharing or collaboration
+Quick answers with verified citations, 
+passages sheet, viewer deep links with 
+highlights, not‑helpful feedback
+Web app (the design is mobile‑first; 
+responsive rules cover phones only)
+Research mode, research notes as 
+cards, share as PDF
+Automatic category suggestions from 
+folder names; document comparison
+Profile: storage, sign‑in, biometric lock, 
+export all, delete one, delete all, privacy 
+explanation
+Editing document contents; web 
+clipping; analytics or social features
+Light and dark themes, dynamic type, 
+screen‑reader sentences, 44‑pt targets
+Outside‑knowledge answers (label style 
+reserved, feature undecided)
+Deviations from the source architecture
+None in scope or navigation. Two additions of friction are design‑level: the typed DELETE confirmation for delete‑all, and an explicit "Review suggestion" button on Ready cards 
+so the one‑tap confirmation is discoverable without the notification. One rename for plain language: the source's "needs connection" state is worded "Connection required" and 
+always paired with the keyword‑search alternative.

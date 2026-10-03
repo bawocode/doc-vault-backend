@@ -1,0 +1,210 @@
+# DocVault — API Contract (v1)
+
+Status: **Phase 2, for approval**
+
+**Machine-readable parts**
+- `packages/contracts/schemas/` (JSON Schema): queue payloads, the `/v1/events` stream and the Ask stream.
+- The REST OpenAPI spec is generated **code-first** from NestJS DTOs starting in Stage 1, committed as `packages/contracts/openapi.yaml`.
+- CI fails if the generated spec differs from the committed one, or if the Kotlin DTO contract tests break.
+
+**This document** defines the surface, the rules and the error cases that the generated spec must match. No endpoint exists for out-of-scope features (B-1).
+
+## 1. Conventions
+
+| Topic | Rule |
+|---|---|
+| Base | `https://api.<domain>/v1`; JSON UTF-8; camelCase; `null` for absent optional values |
+| Auth | `Authorization: Bearer <access JWT>` on everything except `/health/*`, `/v1/auth/{email/start,email/verify,refresh}` and `GET /s/{token}` |
+| Authorisation | Every resource is looked up **inside the user's RLS transaction**. Another user's ID returns **404** (never 403, so existence never leaks). |
+| IDs | UUID strings. `documentId` is client-generated UUIDv7 at upload. |
+| Pagination | Cursor based: `?cursor=&limit=` (default 50, max 200) → `{ items, nextCursor }` |
+| Idempotency | `Idempotency-Key: <uuid>` accepted on all unsafe POSTs. Responses are cached per (user, key) for 24 h. Uploads and messages are also naturally idempotent on their client IDs. |
+| Time | ISO-8601 UTC strings |
+| Versioning | URL major version. Additive changes are allowed within v1. The mobile app sends `X-App-Version`; the server may return `426 APP_UPDATE_REQUIRED`. |
+| Rate limits | `429` with `Retry-After`, plus `RateLimit-*` headers |
+| Request ID | `X-Request-Id` is echoed on every response and included in the error body |
+
+### Error envelope
+
+```json
+{ "error": { "code": "DOCUMENT_NOT_FOUND", "message": "Plain-language message safe to show", "details": { "field": "title" }, "requestId": "01J…" } }
+```
+
+| HTTP | Codes (non-exhaustive) |
+|---|---|
+| 400 | `VALIDATION_FAILED` (details: `fields[] {path, code}`), `UNSUPPORTED_SCOPE` |
+| 401 | `UNAUTHENTICATED`, `TOKEN_EXPIRED`, `REFRESH_REUSED` |
+| 403 | `REAUTH_REQUIRED` (destructive actions), `QUOTA_EXCEEDED_STORAGE` |
+| 404 | `*_NOT_FOUND` |
+| 409 | `CONFLICT_STATE` (for example, retrying a document that isn't failed), `CATEGORY_NAME_TAKEN`, `CATEGORY_DEPTH` |
+| 410 | `SYNC_RESET`, `LINK_EXPIRED` |
+| 413 | `FILE_TOO_LARGE` (server ceiling, OQ-11) |
+| 422 | `UPLOAD_INCOMPLETE`, `INVALID_PART` |
+| 426 | `APP_UPDATE_REQUIRED` |
+| 429 | `RATE_LIMITED`, `QUOTA_EXCEEDED` (AI daily limits) |
+| 503 | `DEPENDENCY_UNAVAILABLE` (readiness), `AI_UNAVAILABLE` |
+
+## 2. Endpoints
+
+**Legend:** 🔒 = authenticated · ↻ = idempotent · **Stage** = when it ships.
+
+### Health
+
+| Method | Path | Notes | Stage |
+|---|---|---|---|
+| GET | `/health/live` | Process up | 0 |
+| GET | `/health/ready` | DB, Redis, S3 reachable → 200, else 503 with the failing component (no secrets) | 0 |
+
+### Auth and account
+
+| Method | Path | Request → Response | Notes | Stage |
+|---|---|---|---|---|
+| POST | `/v1/auth/email/start` | `{email}` → **202** `{}` | Always 202; rate limited per email and IP; code sent if allowed | 1 |
+| POST | `/v1/auth/email/verify` | `{email, code, device:{id, platform, appVersion}}` → `{accessToken, accessTokenExpiresAt, refreshToken, user, isNewUser}` | Creates the account and seeds the 4 sample categories on first verify. 400 `CODE_INVALID` with attempts remaining; 410 `CODE_EXPIRED`. | 1 |
+| POST | `/v1/auth/refresh` | `{refreshToken}` → same token pair | Rotation; reuse → 401 `REFRESH_REUSED` and the token family is revoked | 1 |
+| POST | `/v1/auth/logout` 🔒 | `{refreshToken}` → 204 | Revokes the token family | 1 |
+| POST | `/v1/auth/reauth/start` 🔒 · `/v1/auth/reauth/verify` 🔒 | email code → `{reauthToken (5 min)}` | Required by `DELETE /v1/me` and identity removal | 8 |
+| POST | `/v1/auth/passkey/{register,login}/{options,verify}` | WebAuthn JSON | — | 9 |
+| POST | `/v1/auth/apple` · `/v1/auth/google` | `{idToken, nonce, device}` → token pair | — | 9 |
+| GET | `/v1/me` 🔒 | → `{id, email, displayName, plan, storageUsedBytes, storageQuotaBytes, documentCount, researchNoteCount, signInMethods[], settings}` | Profile (SCR-p38) | 1 |
+| PATCH | `/v1/me` 🔒 | `{displayName?, settings?{notifications:{documentReady, researchFinished}}}` | — | 1 |
+| DELETE | `/v1/me` 🔒 | `{confirmation:"DELETE", reauthToken}` → **202** `{reference}` | Account purge job (PRIV-4) | 8 |
+| PUT | `/v1/devices/{deviceId}` 🔒 ↻ | `{platform, pushToken?, appVersion}` | — | 9 |
+| DELETE | `/v1/me/identities/{id}` 🔒 | — | Can't remove the last sign-in method | 9 |
+
+### Uploads
+
+| Method | Path | Request → Response | Notes | Stage |
+|---|---|---|---|---|
+| POST | `/v1/uploads` 🔒 ↻ (on `documentId`) | `{documentId, filename, mimeType, sizeBytes, sha256 (hex), pageCount?, title?, categoryIds?[]}` → **201** `{status:"upload", uploadId, partSize, partCount, parts:[{partNumber, url, expiresAt}]}` · **200** `{status:"duplicate", documentId, linkedCategoryIds[]}` | Quota check (403); size ceiling (413); first 20 part URLs. Files ≤ 5 MiB are a 1-part upload (S3 allows the last part to be smaller). Unsupported types upload the same way and are stored without processing. | 2 |
+| GET | `/v1/uploads/{uploadId}` 🔒 | → `{status, partSize, partCount, completedParts:[n…]}` | Resume after app kill | 2 |
+| POST | `/v1/uploads/{uploadId}/parts` 🔒 | `{partNumbers:[…≤50]}` → `{parts:[{partNumber, url, expiresAt}]}` | URL TTL 15 min | 2 |
+| POST | `/v1/uploads/{uploadId}/complete` 🔒 ↻ | `{}` → `{document}` | Server-side `ListParts` (the client doesn't send ETags); 422 `UPLOAD_INCOMPLETE` lists missing parts | 2 |
+| DELETE | `/v1/uploads/{uploadId}` 🔒 | → 204 | Abort; removes the document (tombstone) | 2 |
+
+### Documents
+
+| Method | Path | Request → Response | Notes | Stage |
+|---|---|---|---|---|
+| GET | `/v1/documents/{id}` 🔒 | → `Document` (below) plus `keyPoints` (≤5) plus `processing:{stages:[{stage, status, startedAt, finishedAt, note?}]}` | Detail, viewer summary sheet, processing sheet (SCR-p44) | 2 |
+| PATCH | `/v1/documents/{id}` 🔒 | `{title?, summary?, keyPoints?[{text, page?}]}` | Sets `user_edited` flags (CARD-5) | 2 / 4 |
+| PUT | `/v1/documents/{id}/categories` 🔒 ↻ | `{categoryIds:[…]}` | Set-replace (SCR-p36 "Save in 2 categories") | 2 |
+| POST | `/v1/documents/{id}/tags` 🔒 | `{name}` → `Tag` | User tag, confirmed | 4 |
+| DELETE | `/v1/documents/{id}/tags/{tagId}` 🔒 | — | — | 4 |
+| POST | `/v1/documents/{id}/suggestion` 🔒 ↻ | `{action:"accept"\|"skip"\|"change", categoryIds?[], keepTagIds?[]}` | accept: suggested category + all suggested tags confirmed. skip: never re-prompt. change: categories set and tags per `keepTagIds`. | 4 |
+| POST | `/v1/documents/{id}/retry` 🔒 | → 202 `{document}` | Only when `status=failed`; re-runs `failure_stage` only (409 otherwise) | 2 |
+| POST | `/v1/documents/{id}/keep-file-only` 🔒 | → `{document}` | Failed read → `ready` with `not_applicable` (DS-4 "Keep file only") | 2 |
+| DELETE | `/v1/documents/{id}` 🔒 ↻ | → **202** | `status=deleting`; purge job (PRIV-3) | 2 |
+| POST | `/v1/documents/bulk` 🔒 ↻ | `{action:"delete"\|"setCategories"\|"addCategory", documentIds[≤200], categoryIds?}` → `{results:[{id, ok, error?}]}` | Select mode (LIB-8) | 4 |
+| GET | `/v1/documents/{id}/file` 🔒 | → `{viewUrl, originalUrl, layoutUrl, expiresAt, viewSizeBytes, layoutVersion}` | Signed GET URLs, 5 min. `viewUrl` = rendition for DOCX, original for PDF. | 3 |
+| GET | `/v1/documents/{id}/thumbnail?size=s\|m\|l` 🔒 | → **302** to a signed URL | Cached on device | 2 |
+| POST | `/v1/documents/{id}/opened` 🔒 | → 204 | Sets `last_opened_at` (recency tie-break, Profile cache) | 3 |
+| GET | `/v1/documents/{id}/similar` 🔒 | → `{items: SearchHit[]}` | Document-vector ranking (P3, OQ-20) | 10 |
+
+**`Document` (card) payload**, also used in sync:
+
+```json
+{ "id": "…", "title": "Home Insurance Policy", "titleSource": "ai", "originalFilename": "policy.pdf",
+  "fileType": "pdf", "mimeType": "application/pdf", "sizeBytes": 1834221, "pageCount": 12, "language": "en",
+  "status": "ready", "stage": "done", "failure": null,
+  "ocr": false, "summary": "Buildings and contents cover …", "keyPoints": [{"text": "Excess of ₦250,000 …", "page": 3}],
+  "docType": "insurance policy", "summaryStatus": "done", "indexStatus": "done",
+  "categoryIds": ["…"], "tags": [{"id": "…", "name": "excess", "source": "ai", "confirmed": false}],
+  "suggestion": {"state": "pending", "categoryId": "…", "categoryName": "Finance"},
+  "userEdited": {"title": false, "summary": false, "keyPoints": false},
+  "thumbnailVersion": 1, "createdAt": "…", "updatedAt": "…", "readyAt": "…", "lastOpenedAt": null }
+```
+
+`failure` is `{stage, code}` when set. The message text is produced client-side from `code`, so the copy stays in the app's string tables and is localisable.
+
+### Categories and tags
+
+| Method | Path | Notes | Stage |
+|---|---|---|---|
+| GET | `/v1/categories` 🔒 | `{items:[{id, name, colorKey, iconKey, parentId, sortOrder, documentCount}]}` (also via sync) | 1 |
+| POST | `/v1/categories` 🔒 | `{name, colorKey, iconKey, parentId?}`; 409 `CATEGORY_NAME_TAKEN` / `CATEGORY_DEPTH` | 1 |
+| PATCH | `/v1/categories/{id}` 🔒 | `{name?, colorKey?, iconKey?, parentId?}` | 1 |
+| DELETE | `/v1/categories/{id}` 🔒 | Documents are kept (links removed); children are deleted too unless moved first (the client offers to merge) | 1 |
+| POST | `/v1/categories/{id}/merge` 🔒 | `{intoCategoryId}`: moves links, deletes the source | 4 |
+| PUT | `/v1/categories/order` 🔒 | `{ids:[…]}`: full order within each parent | 4 |
+| GET | `/v1/tags?query=` 🔒 | Autocomplete, top 20 | 4 |
+
+### Sync and events
+
+| Method | Path | Notes | Stage |
+|---|---|---|---|
+| GET | `/v1/sync?cursor=&limit=500` 🔒 | `{documents[], categories[], researchNotes[], tombstones:[{entity, id}], nextCursor, hasMore}`. No cursor = full sync. 410 `SYNC_RESET` if the cursor is older than 90 days (ADR-0008). | 2 |
+| GET | `/v1/events` 🔒 | `text/event-stream`. Events per `schemas/events.schema.json`: `sync`, `document.progress`, `research.progress`, `export.progress`, plus a `: ping` comment every 15 s. The stream closes when the token expires; the client reconnects. | 2 |
+
+### Search
+
+| Method | Path | Request → Response | Stage |
+|---|---|---|---|
+| GET | `/v1/search/lexical` 🔒 | `?q=&categoryIds=&tagIds=&types=pdf,docx,scanned&addedFrom=&addedTo=&scope=documents\|notes\|all&limit=20` → `{items: SearchHit[], total}` | 3 |
+| GET | `/v1/search/semantic` 🔒 | Same filters plus `exclude=id,id` → `{items: SearchHit[] (with relatedLabel), degraded: boolean}` | 5 |
+
+```json
+// SearchHit
+{ "kind": "document", "documentId": "…", "score": 0.82,
+  "match": { "page": 7, "headingPath": ["4. Termination"], "snippet": "…either party may end this agreement by giving 30 days' written notice…",
+             "highlights": [[52, 66]], "chunkId": "…", "charRange": [1180, 1420] },
+  "relatedLabel": null }
+```
+
+- `highlights` are `[start, end)` offsets into `snippet`.
+- `charRange` is in page-text offsets, used by the viewer highlight (ADR-0003).
+- `kind: "research_note"` hits carry `noteId` instead of `documentId`.
+
+### Ask
+
+| Method | Path | Request → Response | Stage |
+|---|---|---|---|
+| GET | `/v1/ask/suggestions` 🔒 | → `{questions:[{text, documentId}] (≤3)}` from recent Ready documents | 6 |
+| POST | `/v1/conversations` 🔒 | `{scope:{type:"all"\|"category"\|"document"\|"documents", ids:[]}}` → `Conversation` | 6 |
+| GET | `/v1/conversations?cursor=` 🔒 | Recent conversations list (Ask home, "See all") | 6 |
+| GET | `/v1/conversations/{id}` 🔒 | → conversation plus messages with `citations[]`, `retrieved[]`, `gaps[]`, `basedOn` | 6 |
+| DELETE | `/v1/conversations/{id}` 🔒 | — | 6 |
+| POST | `/v1/conversations/{id}/messages` 🔒 ↻ (on `clientMessageId`) | `{question (≤2000 chars), clientMessageId}`, `Accept: text/event-stream` → stream per `schemas/ask-stream.schema.json` | 6 |
+| POST | `/v1/messages/{id}/feedback` 🔒 | `{rating:"up"\|"down", citationIndex?, reason?}` | 6 |
+
+**Ask stream events, in order:**
+1. `message.start` `{messageId, passageCount, documentCount}`
+2. Then, in sentence order: `text` `{delta}` | `cite` `{index, chunkId, documentId, documentTitle, page, quote, headingPath, charRange}` | `gap` `{text}`
+3. `message.end` `{status:"complete"|"not_found"|"partial", basedOn:{passages, documents}, checkedDocuments?:[{id, title}]}`
+
+`error` `{code, message, retryable}` can replace `message.end`.
+
+**Client disconnect:** the server aborts generation and stores `status=partial`. `GET /v1/conversations/{id}` then returns the saved partial answer.
+
+### Research (Stage 10)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/v1/research` 🔒 ↻ | `{question, scope, sourceMessageId?}` → **202** `{researchId}` |
+| GET | `/v1/research/{id}` 🔒 | `{status, steps:[{key, label, state, detail}], etaSeconds, documentsUsed[], report?, failedStep?}` |
+| POST | `/v1/research/{id}/cancel` 🔒 | Partial work discarded (RES-4) |
+| POST | `/v1/research/{id}/retry` 🔒 | Resumes from the failed step |
+| POST | `/v1/research/{id}/save` 🔒 ↻ | → `ResearchNote` (library card) |
+| GET / DELETE | `/v1/research-notes/{id}` 🔒 | — |
+| POST | `/v1/research-notes/{id}/pdf` 🔒 | → `{url, expiresAt}` (rendered on demand, cached) |
+
+Progress is delivered via `/v1/events` `research.progress`.
+
+### Privacy (Stage 8)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/v1/exports` 🔒 ↻ | → **202** `{exportId}`; one active export per user |
+| GET | `/v1/exports/{id}` 🔒 | `{status, progress:{phase, filesDone, filesTotal, bytesDone, bytesTotal, etaSeconds}, downloadUrl?, expiresAt?}` |
+| POST | `/v1/exports/{id}/cancel` · `/resume` 🔒 | — |
+| POST | `/v1/share-links` 🔒 | `{documentId, expiresInDays (1–30, default 7)}` → `{id, url, expiresAt}`. The token is shown once. |
+| GET | `/v1/share-links` 🔒 | Active links (SCR-p39) |
+| DELETE | `/v1/share-links/{id}` 🔒 | Revoke |
+| GET | `/s/{token}` (public) | Valid → **302** to a 5-minute signed URL (with `Content-Disposition: attachment; filename=…`). Expired or revoked → 410 HTML page. Rate limited per IP. No content preview, no metadata leakage. |
+
+## 3. Contract testing
+
+- `packages/contracts/fixtures/*.json` holds example payloads for each response type and each stream event.
+- NestJS e2e tests validate real responses against the OpenAPI schema.
+- Kotlin `commonTest` decodes every fixture with the hand-written DTOs (strict mode, unknown keys allowed). A failure means the client and server disagree.
+- Python worker models are generated from `queue-payloads.schema.json`; the `datamodel-codegen` output is committed and checked for drift in CI.

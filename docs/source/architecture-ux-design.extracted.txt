@@ -1,0 +1,582 @@
+DocVault — Architecture & UX Design
+Oct 2, 2026 · ​@Bawo Nelson
+Problem, goals and principles
+DocVault turns a phone full of forgotten PDFs and Word files into a searchable,
+categorised, question-answerable library. The product bet: the moment a document is
+uploaded, the app does the reading so the user never has to open the file to know what it
+is.
+Goals
+1. Every uploaded document is findable within 2 seconds by keyword, meaning, category
+or tag.
+2. Every document shows as a card with a summary and 3–5 key points before the user
+ever opens it.
+3. Questions get cited answers: each claim links to the page and passage it came from.
+4. Works for a personal library of 10–5,000 documents on a mid-range Android or iOS
+phone.
+Design principles
+Zero-effort organisation: AI proposes category and tags on upload; the user confirms
+or edits in one tap.
+Cite or stay silent: the assistant never answers beyond what the documents support
+without saying so.
+Fast first, deep second: keyword search returns instantly; semantic and AI answers
+stream in after.
+Private by default: the user's documents are never used to train models and can be
+deleted completely.
+Out of scope for v1: multi-user sharing, real-time collaboration, editing document
+contents, web clipping.
+DocVault — Architecture & UX Design
+Page 1 of 13
+
+
+=====PAGE=====
+System architecture
+The mobile app talks to one API; ingestion workers fill Postgres and object storage
+asynchronously, and both the card feed and the answer service read through the same
+hybrid search service, so ranking improvements land everywhere at once.
+Ingestion pipeline
+Upload is asynchronous: the card appears instantly in a "Processing" state and fills in as
+each stage completes, so a 200-page PDF never blocks the user. Processing runs on the
+backend; the phone only extracts a thumbnail and page count locally.
+system architecture · 4 layers, 3 services
+Stage
+What happens
+Tooling
+Output
+1. Upload
+Resumable multipart
+upload, SHA-256 dedupe
+(same file twice = one
+record, two category
+links)
+tus / S3 multipart
+document row, blob
+in object storage
+DocVault — Architecture & UX Design
+Page 2 of 13
+
+
+=====PAGE=====
+Design notes
+Each stage is an idempotent job on a queue (BullMQ or SQS); a failure retries that stage
+only, and the card shows which stage failed.
+Chunks store heading_path (e.g. "3. Results › 3.2 Latency") so answers can cite a
+section, not just a page.
+Embed in batches of 64 chunks; a 100-page document indexes in roughly 20–40
+seconds end to end.
+Stage
+What happens
+Tooling
+Output
+2. Parse
+Text + layout extraction
+per page; OCR fallback
+when a page has < 50
+chars of text
+PyMuPDF, Mammoth
+(docx), Tesseract or
+cloud OCR
+Page text with
+bounding boxes
+3. Chunk
+Structure-aware splitting:
+by heading, then
+paragraph; 300–500
+tokens with 15% overlap;
+each chunk keeps page
+number and heading path
+Custom splitter
+chunk rows
+4.
+Summarise
+One LLM call on the first
+8k tokens + chunk
+sample: title, 2-sentence
+summary, 3–5 key points,
+5 tags, suggested
+category, document type,
+language
+LLM (small/fast model)
+Card content
+5. Index
+Lexical index on chunk
+text (BM25) and dense
+embeddings per chunk;
+also embed the summary
+as a document-level
+vector
+PostgreSQL FTS or
+Meilisearch; pgvector
+Searchable
+document
+6. Notify
+Push card to "Ready";
+category/tag suggestions
+shown for one-tap
+confirm
+WebSocket / push
+Updated card
+DocVault — Architecture & UX Design
+Page 3 of 13
+
+
+=====PAGE=====
+Scanned documents are flagged ocr=true and surface a lower confidence badge on
+the card.
+Search and retrieval algorithm
+Search is hybrid: lexical (BM25) and semantic (dense vectors) run in parallel, results are
+merged with Reciprocal Rank Fusion, filtered by the user's category and tag scope, then
+re-ranked by a cross-encoder. This gives exact keyword hits (part numbers, names, dates)
+and meaning-based hits ("the contract about late payment") from one query box.
+Pipeline per query (target p95 < 400 ms on 5,000 documents)
+1. Normalise: lowercase, strip punctuation, detect language, expand the query with 2–3
+LLM-free synonyms from a small domain thesaurus (optional, cached).
+2. Scope: apply hard filters first: user_id , selected category, tags, document type, date
+range. Filters are applied inside both indexes, never after ranking.
+3. Lexical pass: BM25 over chunk text and document title, top 50. Phrase matches and
+title matches get a boost.
+4. Semantic pass: embed the query (same model as chunks), cosine search in pgvector
+with HNSW index, top 50.
+5. Fuse: Reciprocal Rank Fusion with k = 60:
+RRF(d) = \sum_{r \in \{lexical,\ semantic\}} \frac{1}{k + rank_r(d)}
+6. Re-rank: cross-encoder (e.g. bge-reranker or Cohere Rerank) scores the top 30 fused
+chunks against the query; keep top 10.
+7. Group: collapse chunks to their parent document for the results list; keep the best
+chunk as the highlighted snippet. For question mode, pass the ungrouped top 10
+chunks to the answer step.
+Document search vs. question answering
+Mode
+Trigger
+Returns
+Latency target
+Keyword
+search
+Typing in the search bar
+Document cards, best
+snippet highlighted
+< 200 ms (lexical
+shown first, semantic
+merged in)
+DocVault — Architecture & UX Design
+Page 4 of 13
+
+
+=====PAGE=====
+Why this beats vector-only or keyword-only
+Keyword-only misses paraphrase ("salary" vs "remuneration"); vector-only misses
+exact identifiers and rare words. Hybrid + RRF recovers both and is the standard in
+production RAG systems.
+Re-ranking fixes the main weakness of embedding search: top-k is often topically near
+but not actually relevant.
+Metadata filtering before ranking keeps results inside the chosen category, which is
+the user's main mental model.
+Tuning levers: chunk size, BM25 title boost, RRF k, re-rank depth, and a per-user
+"recency" tie-breaker so recently opened documents win ties.
+Question answering and research mode
+Ask mode is retrieval-augmented generation over the user's own chunks, with citations
+enforced by the prompt format and verified before display. Two depths: Quick answer
+(one retrieval, one LLM call, 2–4 s) and Research (query decomposition, multiple
+retrievals, a structured report, 20–60 s).
+Quick answer flow
+1. Retrieve top 10 chunks (hybrid pipeline above), scoped to the current category unless
+the user chose "All documents".
+2. Build the prompt: system rules, the question, and each chunk as [n] title · p.X ·
+heading_path · text .
+3. The model must write [n] after every sentence drawn from a chunk and must say
+"Not found in your documents" when the chunks do not answer the question.
+4. Post-process: strip any [n] that does not exist; drop sentences that cite nothing
+when strict mode is on; map each [n] to a tappable chip that opens the document at
+that page with the passage highlighted.
+Mode
+Trigger
+Returns
+Latency target
+Semantic
+browse
+Query with no exact hits,
+or "Similar documents"
+on a card
+Documents ranked by
+document-level vector
+< 400 ms
+Ask
+Query ends with "?" or
+user taps Ask
+Streamed answer with
+citations
+First token < 1.5 s
+DocVault — Architecture & UX Design
+Page 5 of 13
+
+
+=====PAGE=====
+5. Stream tokens to the client; citations render as the text arrives.
+Research flow (deep mode)
+1. Decompose the question into 3–6 sub-questions with one LLM call.
+2. Run the hybrid retrieval for each sub-question in parallel; union and de-duplicate
+chunks (cap 40).
+3. Draft each sub-section with its own chunk set, then write a synthesis with a "Sources"
+list of every document used and how many passages came from each.
+4. Save the result as a Research note: it appears as a card in the library, tagged with the
+documents it drew on, so research is itself findable later.
+Guardrails
+Context is limited to the user's retrieved chunks; the model is told the documents may
+be wrong and must not fill gaps from general knowledge without flagging it as "outside
+your documents".
+Every answer carries a "Based on N passages from M documents" line; tapping it
+shows the exact chunks used.
+Follow-up questions keep the previous chunks plus a new retrieval, so conversation
+stays grounded.
+Thumbs-down on a citation logs the chunk and query for retrieval tuning.
+Model choice: a small fast model for summaries and tagging at ingest, a stronger model
+for Ask and Research. Embeddings: one multilingual model (e.g. bge-m3 or text-
+embedding-3-small) used for both chunks and queries; changing it later means a full re-
+index, so version it per chunk.
+Data model and storage
+One PostgreSQL database holds metadata, full-text index and vectors (pgvector), which
+keeps filters, ranking and joins in a single query and avoids syncing two stores. Files live in
+object storage; the phone keeps a SQLite mirror of cards for offline browsing.
+Entity
+Key fields
+Notes
+user
+id, email, plan, storage_used_bytes
+Row-level security on
+every table by user_id
+DocVault — Architecture & UX Design
+Page 6 of 13
+
+
+=====PAGE=====
+Storage sizing: a 50-page PDF ≈ 2 MB blob, ≈ 120 chunks, ≈ 0.5 MB of vectors at 1024
+dimensions (float32; halve with int8 quantisation). 5,000 documents per user is well under
+what a single Postgres instance handles; shard by user_id only when a tenant pool passes
+roughly 50 M chunks.
+On-device cache (SQLite): document cards, categories, tags, last 20 answers, and the full
+text of any document opened in the last 30 days, so library browsing and keyword search
+over cached documents work offline.
+Entity
+Key fields
+Notes
+category
+id, user_id, name, color, icon, parent_id
+(nullable), sort_order
+One level of nesting is
+enough; deeper trees
+hurt mobile navigation
+document
+id, user_id, sha256, title, file_type,
+page_count, size_bytes, language,
+status
+(uploading/processing/ready/failed),
+ocr, summary, key_points (jsonb),
+doc_vector (1024-d), created_at,
+last_opened_at
+Status drives the card
+state; summary and
+key_points render the
+card
+document_category
+document_id, category_id
+Many-to-many: one file
+can sit in Tech and in
+Finance
+tag / document_tag
+id, user_id, name, source (ai/user)
+AI tags stay greyed
+until confirmed
+chunk
+id, document_id, ordinal, page_from,
+page_to, heading_path, text, tsv
+(tsvector, GIN index), embedding (1024-
+d, HNSW index), embedding_version
+The unit of retrieval
+and citation
+conversation /
+message
+id, user_id, scope (category_id or all),
+role, content, citations (jsonb: chunk_id,
+page, quote)
+Ask history; citations
+are stored, not
+recomputed
+research_note
+id, user_id, question, body (markdown),
+source_document_ids
+Appears as a card in
+the library
+job
+id, document_id, stage, attempts, error
+Observability for the
+ingestion queue
+DocVault — Architecture & UX Design
+Page 7 of 13
+
+
+=====PAGE=====
+Mobile UX architecture
+The app has three primary destinations and one global action: Library (cards), Ask (chat
+with citations), Categories (organise), plus a persistent Add button. Search is a bar at the
+top of Library, not a separate tab, because searching and browsing are the same job to the
+user.
+Navigation map (drawn below): bottom tab bar with Library, Categories, Ask, Profile; a
+floating Add button sits above the bar on Library and Categories.
+Three levels deep at most: a tab, a list, a card or answer, and the viewer underneath them
+all. The viewer is the single destination for search hits, cards and citation chips, so
+verifying an answer and reading a file are the same gesture.
+Screen inventory
+navigation map · 4 tabs + Add, 3 levels
+DocVault — Architecture & UX Design
+Page 8 of 13
+
+
+=====PAGE=====
+Screen
+Purpose
+Key elements
+Library (home)
+Feed of document cards,
+newest first
+Search bar; category chip row (All, Tech,
+Finance, …) that filters the feed; sort
+(recent, name, size); cards; pull-to-
+refresh
+Document card
+Know what a file is without
+opening it
+Thumbnail of page 1, title, file type +
+pages + date, 2-line summary, 3 key
+points as bullets, tag chips, category
+badge; long-press for move/share/delete
+Search results
+Same feed, filtered
+Snippet with matched words highlighted
+replaces the summary; "Ask about these
+results" button at the bottom
+Document
+viewer
+Read and verify citations
+Native PDF/Docx render; top sheet with
+summary and key points; page jump;
+search within document; "Ask about this
+document"
+Ask
+Grounded chat
+Scope selector at top (All / a category / a
+document); suggested questions from
+recent uploads; streamed answer;
+citation chips [1] Title p.4 that open
+the viewer at that page; "Go deeper"
+switches to Research mode
+Research note
+Saved deep answer
+Sections, sources list, share as PDF
+Categories
+Organise the library
+Grid of category tiles with document
+count and colour; drag a card onto a tile
+to move; create, rename, merge
+Add
+Upload
+Pick from Files, Photos (camera scan),
+Share-sheet from any app; multi-select;
+choose category now or let AI suggest
+Processing
+state
+Set expectations
+Card shows a thin progress bar:
+Uploading → Reading → Summarising →
+Ready; tap for detail
+Profile
+Account
+Storage used, plan, privacy controls,
+export all, delete all
+DocVault — Architecture & UX Design
+Page 9 of 13
+
+
+=====PAGE=====
+Key flows
+1. First upload: Add → pick 3 files → cards appear in Processing → within 30 s summary
+and AI tags fill in → a one-tap sheet asks "File these under Tech?" with Accept /
+Change.
+2. Find a lost file: type two words in the search bar → lexical results appear while typing →
+semantic matches merge in → open card → viewer jumps to the highlighted passage.
+3. Ask across a category: open Ask → scope "Finance" → type the question → answer
+streams with citation chips → tap [2] → viewer opens at page 7 with the passage
+highlighted → back returns to the answer.
+4. Share from another app: share sheet → DocVault → category picker → done; the card is
+ready when the user next opens the app.
+UX rules
+Cards are skimmable in under 3 seconds: summary capped at 160 characters, key
+points at 3 on the card (5 in the viewer).
+Every AI-generated field (summary, tags, category) is editable inline; edits are kept on
+re-processing.
+Citations are first-class UI, not footnotes: numbered chips, each a deep link.
+Empty states teach: an empty category shows "Drop files here or share from any app".
+Accessibility: dynamic type, 44 pt touch targets, card content readable by screen
+readers as one sentence, high-contrast citation chips.
+Offline, sync, security and performance
+The library must be browsable with no network, uploads must survive app kills, and
+documents must be unreadable to anyone but the owner.
+Offline and sync
+Cards, categories and tags sync to SQLite through a delta endpoint ( ?since=cursor );
+the feed renders from SQLite first and reconciles in the background.
+Uploads are queued locally and resume on reconnect; a document can be categorised
+and renamed while still uploading, with the edits applied when the server record
+exists.
+Keyword search works offline over cached full text with SQLite FTS5; Ask and
+semantic search show a clear "needs connection" state instead of failing silently.
+DocVault — Architecture & UX Design
+Page 10 of 13
+
+
+=====PAGE=====
+Security and privacy
+Files encrypted at rest (server-side keys per tenant) and in transit; signed, short-lived
+URLs for viewing.
+Row-level security in Postgres on user_id ; no cross-user vector search is possible by
+construction.
+LLM calls go to a provider with a no-training, zero-retention agreement; prompts carry
+chunks only, never whole files.
+Delete is real: removing a document deletes the blob, chunks, vectors and citations
+referencing it within one job run; "Delete all" is available in Profile.
+Biometric app lock as an option; share links expire and can be revoked.
+Performance budgets
+Cost control: summarise once per unique file hash; cache query embeddings for 24 h; re-
+rank only the top 30; downgrade to lexical-only when the vector service is degraded.
+Tech stack and phased roadmap
+Recommended stack favours one language on the backend, one database, and a cross-
+platform mobile client, so a team of 3–4 can ship v1 in about 12 weeks.
+Interaction
+Budget
+Cold start to first cards (cached)
+< 800 ms
+Search keystroke to lexical results
+< 150 ms
+Semantic results merged in
+< 400 ms
+Ask first token
+< 1.5 s
+100-page PDF ready
+< 45 s
+Card image load
+thumbnails pre-generated at 3 sizes, lazy-loaded
+Layer
+Choice
+Why
+Mobile
+KMP(Android and IOS)
+One codebase; native PDF viewer
+via react-native-pdf / pdfx ;
+SQLite + FTS5 available on both
+DocVault — Architecture & UX Design
+Page 11 of 13
+
+
+=====PAGE=====
+Roadmap
+Layer
+Choice
+Why
+API
+NestJS (TypeScript) with REST +
+SSE for streaming answers
+Modular, typed DTOs, easy queue
+integration
+Jobs
+BullMQ on Redis
+Per-stage retries, concurrency
+limits, progress events
+Parsing/OCR
+Python worker (PyMuPDF, python-
+docx, Tesseract) behind the queue
+Best-in-class extraction libraries
+live in Python
+Database
+PostgreSQL 16 + pgvector +
+tsvector/GIN
+Hybrid search, filters and joins in
+one SQL statement
+Optional search
+Meilisearch or Typesense if lexical
+typo-tolerance matters
+Swap in behind the same search
+service interface
+Object storage
+S3-compatible (AWS S3, Cloudflare
+R2)
+Resumable uploads, signed URLs,
+lifecycle rules
+LLM /
+embeddings
+Claude Haiku-class for ingest,
+Sonnet-class for Ask; bge-m3 or
+text-embedding-3-small
+Cost at ingest, quality at answer
+time
+Re-ranker
+bge-reranker-v2 (self-hosted) or
+Cohere Rerank
+Measurable lift in top-5 precision
+Auth
+Email + passkeys, Apple/Google
+sign-in
+Low friction on mobile
+Observability
+OpenTelemetry, per-query retrieval
+logs, LangSmith-style traces for Ask
+Needed to tune retrieval
+Phase
+Weeks
+Scope
+Exit criterion
+1. Library
+1–4
+Upload, parse, summarise,
+cards, categories, tags, lexical
+search, offline cache
+A user finds any of 100
+uploaded files by keyword in
+under 2 s
+2. Hybrid
+search + Ask
+5–8
+Chunking, embeddings, RRF,
+re-rank, Quick answer with
+citations, viewer deep links
+80% of test questions
+answered with a correct
+citation
+DocVault — Architecture & UX Design
+Page 12 of 13
+
+
+=====PAGE=====
+Open decisions
+You decide the best approach
+Phase
+Weeks
+Scope
+Exit criterion
+3. Research +
+polish
+9–12
+Research mode, research
+notes as cards, share-sheet
+import, camera scan, similar
+documents
+Beta with 50 users; p95
+search < 400 ms
+4. Later
+13+
+Shared categories, web app,
+automatic category
+suggestions from folder
+names, document comparison
+Driven by beta feedback
+Self-host embeddings and re-ranker vs API (cost at > 10k documents/day favours self-
+hosting)
+Whether Ask runs on-device for cached documents with a small local model in a later
+phase
+DocVault — Architecture & UX Design
+Page 13 of 13

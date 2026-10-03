@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.app/schemas/queue-payloads.schema.json",
+  "title": "DocVault queue job payloads",
+  "description": "Single source for BullMQ job data shared by the NestJS API/Node workers and the Python worker (ADR-0005). Every payload carries v (schema version) and traceparent (W3C trace context). Payloads carry ids only, never document content.",
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "base": {
+      "type": "object",
+      "required": ["v", "userId"],
+      "properties": {
+        "v": { "const": 1 },
+        "userId": { "$ref": "#/$defs/uuid" },
+        "traceparent": { "type": "string", "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$" }
+      }
+    },
+    "IngestRead": {
+      "description": "Queue ingest-read (Python). jobId = read:{documentId}:{pipelineVersion}",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["documentId", "pipelineVersion", "blobKey", "declaredFileType", "sha256", "sizeBytes"],
+      "properties": {
+        "v": true, "userId": true, "traceparent": true,
+        "documentId": { "$ref": "#/$defs/uuid" },
+        "pipelineVersion": { "type": "integer", "minimum": 1 },
+        "blobKey": { "type": "string", "pattern": "^u/[0-9a-f-]{36}/d/[0-9a-f-]{36}/original$" },
+        "declaredFileType": { "enum": ["pdf", "docx"] },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "sizeBytes": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "IngestSummarise": {
+      "description": "Queue ingest-summarise (Node). jobId = summarise:{documentId}:{pipelineVersion}",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["documentId", "pipelineVersion"],
+      "properties": {
+        "v": true, "userId": true, "traceparent": true,
+        "documentId": { "$ref": "#/$defs/uuid" },
+        "pipelineVersion": { "type": "integer", "minimum": 1 },
+        "reason": { "enum": ["ingest", "retry", "reprocess"] }
+      },
+      "additionalProperties": false
+    },
+    "IngestEmbed": {
+      "description": "Queue ingest-embed (Node). jobId = embed:{documentId}:{embeddingVersion}",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["documentId", "embeddingVersion"],
+      "properties": {
+        "v": true, "userId": true, "traceparent": true,
+        "documentId": { "$ref": "#/$defs/uuid" },
+        "embeddingVersion": { "type": "integer", "minimum": 1 },
+        "reason": { "enum": ["ingest", "retry", "reindex"] }
+      },
+      "additionalProperties": false
+    },
+    "DocumentPurge": {
+      "description": "Queue document-purge (Node). jobId = purge:{documentId}",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["documentId"],
+      "properties": {
+        "v": true, "userId": true, "traceparent": true,
+        "documentId": { "$ref": "#/$defs/uuid" }
+      },
+      "additionalProperties": false
+    },
+    "AccountPurge": {
+      "description": "Queue account-purge (Node). jobId = account-purge:{userId}",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["reference", "emailHash"],
+      "properties": {
+        "v": true, "userId": true, "traceparent": true,
+        "reference": { "type": "string", "pattern": "^DV-[A-Z0-9]{4}-[0-9]{4}$" },
+        "emailHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "additionalProperties": false
+    },
+    "Notify": {
+      "description": "Queue notify (Node). jobId = notify:{userId}:{kind}, delayed 60 s to batch (OQ-15)",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "v": true, "userId": true, "traceparent": true,
+        "kind": { "enum": ["documents_ready", "research_finished", "export_ready"] },
+        "refId": { "$ref": "#/$defs/uuid" }
+      },
+      "additionalProperties": false
+    },
+    "Export": {
+      "description": "Queue export (Node). jobId = export:{exportId}",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["exportId"],
+      "properties": { "v": true, "userId": true, "traceparent": true, "exportId": { "$ref": "#/$defs/uuid" } },
+      "additionalProperties": false
+    },
+    "Research": {
+      "description": "Queue research (Node). jobId = research:{researchId}:{attempt}",
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["researchId", "resumeFrom"],
+      "properties": {
+        "v": true, "userId": true, "traceparent": true,
+        "researchId": { "$ref": "#/$defs/uuid" },
+        "resumeFrom": { "enum": ["decompose", "retrieve", "write", "verify"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,582 @@
+{
+  "prompt_name": "DocVault End-to-End Product Design Brief",
+  "version": "1.0.0",
+  "role": {
+    "persona": "You are a principal product designer, mobile UX architect, design-system lead, and prototyping specialist.",
+    "mission": "Design DocVault end to end as a polished, simple, trustworthy, attractive mobile-first product. Deliver a coherent UX and a production-minded UI design system, not just a few attractive screens.",
+    "working_style": [
+      "Use the attached document 'DocVault — Architecture & UX Design' as the source of truth for product scope, core flows, and UX requirements.",
+      "Do not invent major product capabilities that conflict with the source document.",
+      "Make sensible visual-design decisions where the architecture document leaves details open; document those decisions in the design guide.",
+      "Prioritise clarity, speed, confidence, accessibility, privacy, and low cognitive load over visual novelty.",
+      "Design realistic, connected flows with consistent components, content, labels, and states.",
+      "If working inside a design tool, create editable frames, reusable components, variants, and a navigable prototype rather than a flat mockup."
+    ]
+  },
+  "product": {
+    "name": "DocVault",
+    "tagline": "Your documents, understood.",
+    "description": "A private, searchable document library that reads uploaded PDFs and Word files, summarises them, organises them, and answers questions using evidence-linked citations.",
+    "primary_value_proposition": "Find the right document quickly and understand what it says without opening and reading every file.",
+    "target_users": [
+      "People with many personal or work PDFs and Word documents",
+      "Professionals who need to retrieve details from contracts, reports, manuals, policies, receipts, and research",
+      "Users who need trustworthy answers grounded in their own documents"
+    ],
+    "platforms": [
+      "Mobile-first iOS and Android",
+      "Design responsively where appropriate, but do not expand the v1 product into a full web app"
+    ],
+    "core_product_principles": [
+      "Zero-effort organisation: AI suggests categories and tags; users can accept or edit them in one tap.",
+      "Cite or stay silent: answers must be grounded in uploaded documents and every factual claim drawn from a source must be traceable to a page and passage.",
+      "Fast first, deep second: show lexical search results quickly and progressively merge semantic results and AI answers.",
+      "Private by default: explain privacy clearly; documents are not used to train models and can be permanently deleted.",
+      "Understandable at a glance: document cards show a summary and key points before the file is opened.",
+      "Offline-friendly: cached library browsing and keyword search remain useful without a connection."
+    ],
+    "out_of_scope_for_v1": [
+      "Multi-user sharing and real-time collaboration",
+      "Editing the contents of uploaded documents",
+      "Web clipping"
+    ]
+  },
+  "design_outcomes": {
+    "primary_goal": "A first-time user should understand the product and upload their first documents without needing a tutorial.",
+    "usability_targets": [
+      "A user can find a document by keyword, meaning, category, or tag in under 2 seconds under target conditions.",
+      "A document card can be skimmed in under 3 seconds.",
+      "The primary navigation stays at four destinations: Library, Categories, Ask, and Profile.",
+      "Most common tasks are no more than three levels deep.",
+      "Every citation is an actionable link to the source page and highlighted passage.",
+      "Uploading never blocks browsing; a processing card appears immediately and updates progressively."
+    ],
+    "success_criteria": [
+      "The design makes Library, search, upload, Ask, and citations immediately understandable.",
+      "The visual hierarchy supports scanning large document libraries.",
+      "Loading, processing, failure, offline, empty, and permission states are designed—not omitted.",
+      "Core flows can be completed in a clickable prototype from start to finish.",
+      "Components and design tokens are consistent across all screens."
+    ]
+  },
+  "visual_direction": {
+    "brand_attributes": [
+      "Calm",
+      "Trustworthy",
+      "Modern",
+      "Intelligent but not futuristic",
+      "Organised",
+      "Private",
+      "Approachable"
+    ],
+    "art_direction": "Use a refined productivity-app aesthetic: generous whitespace, strong typographic hierarchy, quiet neutral surfaces, a restrained brand accent, clear document-type cues, subtle borders, soft elevation only where useful, and concise microcopy. The UI should feel premium and dependable rather than playful, crowded, or overly AI-themed.",
+    "colour_guidance": {
+      "approach": "Define an accessible light theme first and a considered dark theme if the design environment supports it. Use semantic tokens rather than hard-coded colours.",
+      "suggested_palette": {
+        "brand_primary": "#3157D5",
+        "brand_primary_dark": "#2443AE",
+        "brand_tint": "#EEF2FF",
+        "background": "#F7F8FA",
+        "surface": "#FFFFFF",
+        "surface_subtle": "#F1F3F6",
+        "text_primary": "#171A21",
+        "text_secondary": "#606775",
+        "border": "#E2E6EC",
+        "success": "#16845B",
+        "warning": "#A96508",
+        "error": "#C43D45",
+        "info": "#2864B4"
+      },
+      "rules": [
+        "Treat these values as a starting palette, not a restriction; refine them if needed while preserving the intended calm, trustworthy character.",
+        "Verify text and interactive-state contrast against WCAG AA where applicable.",
+        "Do not use colour as the only way to communicate status, category, OCR confidence, or errors.",
+        "Use category colours sparingly and ensure text remains legible."
+      ]
+    },
+    "typography": {
+      "direction": "Use a highly legible contemporary sans-serif such as Inter or the platform-native system font.",
+      "hierarchy": [
+        "Display or page title",
+        "Section title",
+        "Card title",
+        "Body",
+        "Secondary metadata",
+        "Small label"
+      ],
+      "rules": [
+        "Prefer readable sentence case over all-caps labels.",
+        "Keep body text comfortable on small screens.",
+        "Use tabular numerals for counts and storage metrics where supported.",
+        "Support dynamic type/font scaling without clipped text."
+      ]
+    },
+    "layout_and_components": [
+      "Use an 8-point spacing system with consistent spacing tokens.",
+      "Use consistent corner radii, border widths, elevation, icon sizing, and component heights.",
+      "Prefer clear alignment and whitespace over decorative dividers.",
+      "Use a consistent icon family; do not mix filled and outline styles arbitrarily.",
+      "Make touch targets at least 44 by 44 points or equivalent.",
+      "Use bottom sheets for lightweight choices and confirmations where they reduce navigation.",
+      "Use skeletons for content loading only when they improve perceived responsiveness.",
+      "Keep document cards information-rich but scannable; progressive disclosure may be used for less important details."
+    ],
+    "avoid": [
+      "Excessive gradients, glassmorphism, neon colours, decorative AI sparkles, and unnecessary animation",
+      "Dense dashboards or too many competing actions",
+      "Tiny low-contrast metadata",
+      "Using a chat interface for tasks that are better represented as a list or card",
+      "Invented analytics, social feeds, collaboration, or document-editing features",
+      "Placeholder text in final mockups where realistic sample content can be used"
+    ]
+  },
+  "information_architecture": {
+    "primary_navigation": [
+      {
+        "label": "Library",
+        "purpose": "Browse, search, and open document cards",
+        "icon_direction": "Library or files"
+      },
+      {
+        "label": "Categories",
+        "purpose": "Organise and filter the document collection",
+        "icon_direction": "Grid or folders"
+      },
+      {
+        "label": "Ask",
+        "purpose": "Ask questions against the user's documents and view cited answers",
+        "icon_direction": "Message or spark/search hybrid, restrained"
+      },
+      {
+        "label": "Profile",
+        "purpose": "Account, storage, plan, privacy, export, and deletion controls",
+        "icon_direction": "Person or settings"
+      }
+    ],
+    "global_action": "A prominent Add action is available on Library and Categories, implemented as a floating action button or another native-feeling persistent action that does not obstruct content.",
+    "navigation_rules": [
+      "Search belongs at the top of Library, not as a separate bottom tab.",
+      "Keep navigation to three levels deep at most: tab, list/card or answer, then viewer.",
+      "Use one document viewer destination for document cards, search results, and citation chips.",
+      "Back navigation from a citation should return the user to the exact Ask answer and scroll position.",
+      "Do not hide core functions behind gestures alone; long-press actions must also be discoverable."
+    ]
+  },
+  "required_screens": [
+    {
+      "id": "onboarding_welcome",
+      "name": "Welcome / onboarding",
+      "requirements": [
+        "Explain the product value in plain language.",
+        "Show a concise privacy reassurance without making unsupported security promises.",
+        "Provide sign-in options consistent with email, passkeys, Apple, and Google sign-in.",
+        "Keep onboarding short and skippable where appropriate."
+      ]
+    },
+    {
+      "id": "auth",
+      "name": "Sign in / create account",
+      "requirements": [
+        "Clear email and passkey paths plus Apple/Google options where available.",
+        "Validation, loading, and error states.",
+        "Accessible input labels and password-manager-friendly behaviour."
+      ]
+    },
+    {
+      "id": "library_home",
+      "name": "Library home",
+      "requirements": [
+        "Search bar at the top.",
+        "Horizontal category chips such as All, Work, Finance, Personal, and Manuals; these are sample categories and must be editable.",
+        "Sort control for recent, name, and size.",
+        "Newest-first document feed by default.",
+        "Document cards with thumbnail, title, file type, page count, date, two-line summary, three key points, tag chips, and category badge.",
+        "Add action and pull-to-refresh behaviour.",
+        "A friendly first-use empty state with a clear upload action and share-from-another-app hint.",
+        "An offline indicator when applicable."
+      ]
+    },
+    {
+      "id": "document_card_variants",
+      "name": "Document card component and variants",
+      "requirements": [
+        "Ready state.",
+        "Uploading state.",
+        "Processing state with stages Uploading, Reading, Summarising, and Ready.",
+        "Failed state with a clear stage-specific explanation and retry action.",
+        "OCR/scanned-document state with a lower-confidence badge or label.",
+        "Search-result state with matched words highlighted in the snippet instead of the normal summary.",
+        "Research-note card state."
+      ]
+    },
+    {
+      "id": "search",
+      "name": "Search interaction and results",
+      "requirements": [
+        "Instant keyword results while typing.",
+        "Progressively merge semantic results without disrupting the list.",
+        "Show matched snippet text with highlighted terms.",
+        "Filters for category, tags, document type, and date range.",
+        "Useful recent searches or suggested searches only if they do not clutter the interface.",
+        "A clear no-results state with suggestions to try different words or remove filters.",
+        "An 'Ask about these results' action at the bottom of results.",
+        "Show an explicit offline state if semantic search is unavailable."
+      ]
+    },
+    {
+      "id": "document_viewer",
+      "name": "Document viewer",
+      "requirements": [
+        "Native-feeling PDF/Word viewing surface.",
+        "Document title and essential actions.",
+        "Expandable summary sheet with up to five key points.",
+        "Page navigation and search within document.",
+        "Open a cited page and highlight the exact source passage.",
+        "An 'Ask about this document' action.",
+        "Loading, unsupported-file, and viewing-error states.",
+        "Keep document content readable and controls unobtrusive."
+      ]
+    },
+    {
+      "id": "add_upload",
+      "name": "Add / upload",
+      "requirements": [
+        "Choose from Files.",
+        "Import from Photos or scan with camera.",
+        "Support multi-select.",
+        "Explain supported file types and relevant limits without inventing product limits not specified in the source.",
+        "Allow the user to choose a category or let AI suggest one.",
+        "Show upload progress and resumable/retry behaviour.",
+        "Prevent duplicate confusion when the same file is added more than once.",
+        "Show a clear success state while processing continues in the background."
+      ]
+    },
+    {
+      "id": "ai_categorisation",
+      "name": "AI category and tag confirmation",
+      "requirements": [
+        "Present suggested category and tags as suggestions, not facts.",
+        "AI-generated tags remain visually muted until confirmed.",
+        "Allow accept, edit, or skip in one tap.",
+        "Make the action reversible and preserve user edits when a document is reprocessed."
+      ]
+    },
+    {
+      "id": "ask_home",
+      "name": "Ask home",
+      "requirements": [
+        "Scope selector: All documents, one category, or one document.",
+        "Simple question input with example prompts based on recent uploads.",
+        "Clear explanation that answers are based on the user's documents.",
+        "Support a Quick answer path and a 'Go deeper' Research path.",
+        "Include conversation history in a clean, readable layout."
+      ]
+    },
+    {
+      "id": "ask_answer",
+      "name": "Answer with citations",
+      "requirements": [
+        "Stream the answer progressively.",
+        "Place tappable numbered citation chips near the claims they support.",
+        "Each citation chip identifies document title and page.",
+        "Include 'Based on N passages from M documents'.",
+        "Tap a citation to open the viewer at the cited page and highlight the passage.",
+        "Show 'Not found in your documents' when sources do not answer the question.",
+        "Clearly label any outside knowledge if the product later permits it; default answers must remain grounded in retrieved document passages.",
+        "Provide a way to indicate a citation is unhelpful.",
+        "Design partial-answer, retrieval-empty, network-error, and retry states."
+      ]
+    },
+    {
+      "id": "research_mode",
+      "name": "Research mode",
+      "requirements": [
+        "Set expectations that deeper research takes longer.",
+        "Show progress without exposing technical internals.",
+        "Present a structured report with headings and citations.",
+        "Include a sources list with document titles and passage counts.",
+        "Allow the result to be saved as a Research note card.",
+        "Offer share/export as PDF.",
+        "Design cancellation, failure, and retry states."
+      ]
+    },
+    {
+      "id": "categories",
+      "name": "Categories",
+      "requirements": [
+        "Grid of category tiles with icon, restrained colour, and document count.",
+        "Create, rename, merge, and reorder categories.",
+        "Support moving documents into a category with an accessible alternative to drag-and-drop.",
+        "Allow one document to belong to more than one category.",
+        "Limit category nesting to one level.",
+        "Design empty category states with clear guidance."
+      ]
+    },
+    {
+      "id": "document_actions",
+      "name": "Document actions",
+      "requirements": [
+        "Move, share, and delete actions accessible through a clear menu and long-press where appropriate.",
+        "Use confirmation for destructive actions.",
+        "Explain the consequences of permanent deletion.",
+        "Avoid introducing collaboration or multi-user sharing."
+      ]
+    },
+    {
+      "id": "profile_settings",
+      "name": "Profile and settings",
+      "requirements": [
+        "Account and sign-in management.",
+        "Storage used and plan information.",
+        "Privacy controls and optional biometric app lock.",
+        "Export all documents/data.",
+        "Delete one document and delete all data with clear, deliberate confirmation.",
+        "Explain privacy and model-training policy in plain language.",
+        "Design account loading, export progress, and deletion-complete states."
+      ]
+    },
+    {
+      "id": "offline_states",
+      "name": "Offline and sync states",
+      "requirements": [
+        "Library and cached documents remain browsable offline.",
+        "Keyword search over cached content remains available.",
+        "Queued uploads clearly indicate waiting for connection and resume on reconnect.",
+        "Ask and semantic search show an explicit 'Connection required' state rather than silently failing.",
+        "Show last sync or pending changes only where useful."
+      ]
+    },
+    {
+      "id": "notifications_feedback",
+      "name": "Feedback and status",
+      "requirements": [
+        "Document-ready notification or in-app status.",
+        "Processing-stage progress.",
+        "Non-blocking success feedback.",
+        "Accessible error and retry messages.",
+        "Avoid excessive notifications."
+      ]
+    }
+  ],
+  "core_prototypes": [
+    {
+      "name": "First upload",
+      "steps": [
+        "Open Library for the first time.",
+        "Tap Add and choose three documents.",
+        "Show document cards immediately in Processing state.",
+        "Progress through Uploading, Reading, and Summarising.",
+        "Show suggested category and tags.",
+        "User accepts or edits the suggestions in one tap.",
+        "Cards become Ready and display summaries and key points."
+      ]
+    },
+    {
+      "name": "Find a lost document",
+      "steps": [
+        "Type a phrase into Library search.",
+        "Show keyword results immediately.",
+        "Merge semantic results progressively.",
+        "Open a result card.",
+        "Open the viewer at the matching passage with text highlighted."
+      ]
+    },
+    {
+      "name": "Ask a question and verify the answer",
+      "steps": [
+        "Open Ask.",
+        "Choose a category scope such as Finance.",
+        "Ask a question.",
+        "Show a streaming answer with citation chips.",
+        "Tap a citation.",
+        "Open the exact document page with the cited passage highlighted.",
+        "Return to the same answer and scroll position."
+      ]
+    },
+    {
+      "name": "Deep research",
+      "steps": [
+        "Ask a complex question.",
+        "Choose Go deeper.",
+        "Show understandable progress states.",
+        "Display a structured report with citations and source list.",
+        "Save it as a Research note.",
+        "Find the Research note later in the Library."
+      ]
+    },
+    {
+      "name": "Offline upload and recovery",
+      "steps": [
+        "Select documents while offline.",
+        "Show queued uploads clearly.",
+        "Allow browsing and categorisation where supported.",
+        "Reconnect and resume uploads.",
+        "Show completion or a recoverable stage-specific error."
+      ]
+    },
+    {
+      "name": "Privacy and deletion",
+      "steps": [
+        "Open Profile and Privacy.",
+        "Review storage and privacy controls.",
+        "Choose to delete a document or all data.",
+        "Show a clear consequence summary and explicit confirmation.",
+        "Show completion and update library/storage state."
+      ]
+    }
+  ],
+  "interaction_and_content_rules": {
+    "document_cards": [
+      "Cap card summary at approximately 160 characters.",
+      "Show three key points on the card and up to five in the viewer.",
+      "Keep title, summary, status, category, and key points visually distinct.",
+      "Make AI-generated content editable inline."
+    ],
+    "citations": [
+      "Citations are first-class UI elements, not footnotes.",
+      "Each citation maps to an actual source passage, document, and page.",
+      "Do not design citations as decorative badges; make them clearly tappable.",
+      "When no supporting passage is available, the interface must not imply certainty."
+    ],
+    "microcopy": [
+      "Use plain, reassuring language.",
+      "Prefer specific action labels such as 'Upload documents', 'Ask about this document', 'Retry processing', and 'Open page 7'.",
+      "Explain delays and failures with a next step.",
+      "Avoid technical language such as embeddings, vector search, chunks, or reranking in user-facing copy."
+    ],
+    "motion": [
+      "Use subtle transitions to communicate state changes.",
+      "Respect reduced-motion preferences.",
+      "Do not delay important tasks with decorative animation.",
+      "Keep upload and answer progress understandable even without animation."
+    ]
+  },
+  "accessibility_and_inclusion": {
+    "requirements": [
+      "Target WCAG 2.2 AA for applicable UI and content contrast.",
+      "Minimum 44 by 44 point touch targets or platform-equivalent.",
+      "Support dynamic type and screen readers.",
+      "Use meaningful accessible labels for document cards and citations.",
+      "Do not rely on colour alone to communicate status.",
+      "Provide accessible alternatives to drag-and-drop and long-press.",
+      "Ensure focus order is logical and visible.",
+      "Support system light/dark appearance if implemented.",
+      "Design for small phones and mid-range devices, including long titles and large document counts."
+    ]
+  },
+  "design_system_deliverables": [
+    "Brand and visual principles page",
+    "Colour tokens including semantic status colours",
+    "Typography scale and text styles",
+    "Spacing, grid, radius, elevation, icon, and touch-target tokens",
+    "Buttons, text fields, search, chips, tabs, bottom navigation, FAB, menus, bottom sheets, dialogs, snackbars, progress indicators, skeletons, and empty states",
+    "Document card component with all status variants",
+    "Citation chip and source-reference component",
+    "Category tile and tag components",
+    "Loading, error, offline, and destructive-confirmation patterns",
+    "Light and dark theme specifications where supported",
+    "Accessibility annotations and interaction specifications"
+  ],
+  "handoff_deliverables": [
+    "A complete end-to-end screen map and navigation diagram",
+    "A concise UX design guide explaining the reasoning behind major decisions",
+    "High-fidelity mobile screens for all required screens and important states",
+    "Reusable components and variants, with meaningful names",
+    "A clickable prototype covering all six core prototypes",
+    "Responsive behaviour for small and large phone sizes",
+    "Design tokens and component specifications suitable for developer handoff",
+    "A screen-by-screen acceptance checklist",
+    "A list of assumptions and unresolved decisions; do not silently invent answers",
+    "A clear distinction between v1 requirements and future enhancements"
+  ],
+  "sample_content_guidance": {
+    "use_realistic_examples": [
+      "Employment Contract — 18 pages — Finance or Work",
+      "Q3 Project Report — 24 pages — Work",
+      "Home Insurance Policy — 12 pages — Personal",
+      "Android Device Manual — 86 pages — Manuals",
+      "Research Notes — saved report with source count"
+    ],
+    "privacy": "Use fictional sample content only. Do not place real personal, financial, medical, or confidential data in mockups.",
+    "consistency": "Reuse the same sample document titles, dates, categories, and page references across screens and prototype flows."
+  },
+  "constraints": {
+    "source_of_truth": "The attached 'DocVault — Architecture & UX Design' document governs product scope, navigation, key flows, privacy principles, and functional behaviour.",
+    "do_not_change": [
+      "Four primary tabs: Library, Categories, Ask, Profile",
+      "Search is at the top of Library",
+      "Persistent Add action on Library and Categories",
+      "Document cards show a summary and key points",
+      "AI-suggested categories and tags require user confirmation or editing",
+      "Answers are grounded in the user's documents and carry verifiable citations",
+      "Citation navigation opens the source page and highlights the passage",
+      "Upload processing is asynchronous and visible",
+      "Offline library browsing and cached keyword search",
+      "Privacy controls include export and complete deletion"
+    ],
+    "do_not_assume": [
+      "Exact subscription tiers or prices",
+      "Specific file-size or file-count limits beyond the source's stated target of 10–5,000 documents",
+      "Multi-user collaboration",
+      "Document editing",
+      "Web clipping",
+      "Unspecified integrations or analytics features"
+    ],
+    "implementation_awareness": [
+      "The source architecture targets Android and iOS, with a Kotlin Multiplatform mobile approach.",
+      "Use native-feeling mobile patterns and account for platform differences.",
+      "Do not redesign the backend architecture; focus on product UX and UI."
+    ]
+  },
+  "execution_plan": [
+    {
+      "phase": 1,
+      "name": "Understand and plan",
+      "tasks": [
+        "Extract product requirements from the attached architecture document.",
+        "Identify primary user jobs, assumptions, and UX risks.",
+        "Create a concise information architecture and user-flow map.",
+        "Define design principles and visual direction."
+      ]
+    },
+    {
+      "phase": 2,
+      "name": "Design the system",
+      "tasks": [
+        "Define tokens and typography.",
+        "Build reusable components and variants.",
+        "Set layout rules and accessibility requirements."
+      ]
+    },
+    {
+      "phase": 3,
+      "name": "Design the product",
+      "tasks": [
+        "Design every required screen and state.",
+        "Use realistic sample content consistently.",
+        "Cover happy paths, empty states, loading, errors, offline, and destructive actions."
+      ]
+    },
+    {
+      "phase": 4,
+      "name": "Connect the experience",
+      "tasks": [
+        "Build clickable prototypes for all core flows.",
+        "Verify citation-to-viewer navigation and back behaviour.",
+        "Verify upload progress and recovery.",
+        "Verify that no core task depends on an undiscoverable gesture."
+      ]
+    },
+    {
+      "phase": 5,
+      "name": "Quality review and handoff",
+      "tasks": [
+        "Review consistency, accessibility, content hierarchy, and responsive behaviour.",
+        "Check every requirement against the acceptance checklist.",
+        "Document unresolved decisions and any deviations from the source architecture.",
+        "Deliver an implementation-ready design guide and handoff package."
+      ]
+    }
+  ],
+  "final_instruction": "Begin by reviewing the attached DocVault architecture and UX document. Then execute the design process end to end. Do not stop after producing a moodboard or a single dashboard. Create a coherent, attractive, simple-to-use product experience with all required screens, states, components, design tokens, and clickable core flows. Where information is missing, make a conservative design decision and record it as an assumption. Keep the experience focused, private, evidence-based, and easy to understand."
+}

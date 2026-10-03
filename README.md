@@ -1,36 +1,106 @@
 # DocVault
 
-A private, searchable document library for Android and iOS.
+A private, searchable document library for Android and iOS:
 - Upload PDFs and Word files.
 - Each one becomes a card with a summary and key points.
 - Find documents by keyword or meaning.
 - Ask questions and get answers with citations that open the exact page and passage.
 
-**Status:** Phase 2 (planning) complete and awaiting approval. No application code yet. See [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md).
+**Status:** Stage 0 (foundation and spikes). See [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md) for what is built and verified.
 
-## Start here
+## Repository
 
-| Doc | Purpose |
-|---|---|
-| [docs/implementation-plan.md](docs/implementation-plan.md) | Staged plan, MVP cut, exit evidence |
-| [docs/system-architecture.md](docs/system-architecture.md) | Components, module structure, conventions |
-| [docs/data-flows.md](docs/data-flows.md) | Upload, processing, search, Ask, deletion, sync |
-| [docs/database-design.md](docs/database-design.md) | Schema, RLS, retention; validated draft in `docs/database/` |
-| [docs/api-contract.md](docs/api-contract.md) | REST + SSE surface; schemas in `packages/contracts/` |
-| [docs/background-processing.md](docs/background-processing.md) | Queues, retries, idempotency, reaper |
-| [docs/security-architecture.md](docs/security-architecture.md) | Threats, controls, deletion and retention |
-| [docs/testing-strategy.md](docs/testing-strategy.md) · [docs/deployment-strategy.md](docs/deployment-strategy.md) | Quality gates; hosting and cost drivers |
-| [docs/decisions/](docs/decisions/README.md) | ADRs |
-| [docs/requirements.md](docs/requirements.md) · [docs/acceptance-criteria.md](docs/acceptance-criteria.md) | What we build, and how it is verified |
-| [docs/open-questions.md](docs/open-questions.md) · [docs/risk-register.md](docs/risk-register.md) | Decisions and risks |
-| [docs/architecture-review.md](docs/architecture-review.md) · [docs/user-journeys.md](docs/user-journeys.md) | Phase 1 analysis |
-| [docs/source/](docs/source/README.md) | The architecture document and product design (sources of truth) |
+| Path | What | Stack |
+|---|---|---|
+| `apps/api` | REST + SSE API and Node queue workers (`ROLE=api\|worker\|migrate`) | NestJS 12 (ESM), TypeScript 6, Drizzle, BullMQ, Vitest |
+| `apps/worker` | Document processing: parse, OCR, DOCX→PDF, chunk, thumbnails (queue `ingest-read`) | Python 3.12, uv, bullmq, pydantic, LibreOffice, Tesseract |
+| `apps/mobile` | Android + iOS app | Kotlin 2.4 Multiplatform, Compose Multiplatform 1.12, Ktor, Koin |
+| `packages/contracts` | JSON Schemas for queue payloads and SSE streams; generated TypeScript and pydantic types; fixtures | — |
+| `infra` | Local infrastructure (docker compose) | Postgres 16 + pgvector, Redis 7, SeaweedFS (S3), Mailpit |
+| `docs` | Requirements, architecture, ADRs, plan, build status | — |
 
-Check the draft schema (needs Docker):
+## Prerequisites
+
+- **Docker Desktop.**
+- **Node 24** (`nvm install 24`, then `nvm use`) and **pnpm** via corepack (`corepack enable`).
+- **uv** (`pipx install uv`, or `python3 -m pip install --user uv`).
+- **Mobile:** Android Studio (SDK; its bundled JDK 21 runs Gradle). Xcode 26+ selected with `xcode-select` for iOS.
+
+## Quick start
+
 ```bash
-docs/database/validate.sh
+make up
+```
+Starts Postgres, Redis, S3 (SeaweedFS) and Mailpit on non-default ports, and creates the bucket.
+
+```bash
+cp .env.example .env
+```
+Local-only placeholder values.
+
+**API:**
+```bash
+pnpm install
+```
+```bash
+cd apps/api && pnpm build && set -a && source ../../.env && set +a && node dist/main.js
+```
+```bash
+curl localhost:3000/health/ready
+```
+The last command should return `{"status":"ready",...}`.
+
+**Python worker:**
+```bash
+cd apps/worker && uv sync && set -a && source ../../.env && set +a && .venv/bin/python -m docvault_worker.main
+```
+Run the venv interpreter directly, not `uv run`. uv forks Python as a child process, so signals would go to uv (ADR-0005).
+
+**Android** (emulator; the debug build talks to `http://10.0.2.2:3000`):
+```bash
+cd apps/mobile && ./gradlew :androidApp:installDebug
 ```
 
-Planned stack: Kotlin Multiplatform (mobile) · NestJS (API) · Python worker · PostgreSQL 16 + pgvector · Redis/BullMQ · S3-compatible storage.
+**iOS:** open `apps/mobile/iosApp/iosApp.xcodeproj` in Xcode. This needs an Apple-silicon Mac or a device; see Troubleshooting.
 
-Setup instructions will be added in Stage 0, once there is something to run.
+## Tests
+
+| What | Command |
+|---|---|
+| API unit / lint / types | `cd apps/api && pnpm test && pnpm lint && pnpm typecheck` |
+| API integration (Testcontainers; includes the Python BullMQ interop spike) | `cd apps/api && pnpm test:int` |
+| Worker | `cd apps/worker && uv run ruff check . && uv run mypy && uv run pytest` |
+| Contracts: generated-code drift and fixtures | `pnpm contracts:check` (regenerate with `pnpm contracts:gen`) |
+| Draft database schema assertions | `make validate-schema` |
+| Mobile shared tests (JVM) | `cd apps/mobile && ./gradlew :shared:testAndroidHostTest` |
+| Mobile instrumented (emulator running) | `cd apps/mobile && ./gradlew :androidApp:connectedDebugAndroidTest` |
+
+## Troubleshooting
+
+- **Gradle or Java can't download anything (connect timeout) while `curl` works.** The network is probably IPv6-only with NAT64, and Java prefers IPv4. Run Gradle with:
+  ```bash
+  export JAVA_TOOL_OPTIONS="-Djava.net.preferIPv6Addresses=true"
+  ```
+  It isn't committed to `gradle.properties` because it can break IPv4-only CI machines.
+- **`docker build` can't reach package mirrors on the same network.** Docker Desktop containers get IPv4 only. Enable IPv6 for containers in Docker Desktop, or rely on CI (`worker.yml` builds the image).
+- **`Cannot query the value of this provider` on `compileDebugJavaWithJavac`.** The local SDK's `platforms/android-36` may be damaged; check that `source.properties` says platform 36 and that `core-for-system-modules.jar` exists. Reinstall it with the SDK Manager. The project compiles against API 37, which AGP installs automatically.
+- **iOS simulator on an Intel Mac.** Compose Multiplatform ≥ 1.11 publishes no x86_64 simulator artifacts, so the app builds here for arm64 but runs only on Apple-silicon simulators or devices. CI (`ios.yml`, `macos-15`) builds, launches and screenshots it.
+- **Host ports.** Postgres `55432`, Redis `56379`, S3 `58333`, Mailpit SMTP `51025` / UI `58025`.
+
+## Documentation
+
+- [Implementation plan](docs/implementation-plan.md)
+- [System architecture](docs/system-architecture.md)
+- [Data flows](docs/data-flows.md)
+- [Database design](docs/database-design.md)
+- [API contract](docs/api-contract.md)
+- [Background processing](docs/background-processing.md)
+- [Security](docs/security-architecture.md)
+- [Testing](docs/testing-strategy.md)
+- [Deployment](docs/deployment-strategy.md)
+- [ADRs](docs/decisions/README.md)
+- [Requirements](docs/requirements.md)
+- [Acceptance criteria](docs/acceptance-criteria.md)
+- [Open questions](docs/open-questions.md)
+- [Risks](docs/risk-register.md)
+- [Sources of truth](docs/source/README.md)

@@ -96,9 +96,9 @@ def two_column(path: Path) -> list[dict]:
         "landlord fixes the boiler within",
         "seven days of being told.",
     ]
-    for i, (l, r) in enumerate(zip(left, right, strict=True)):
-        c.drawString(50, 760 - i * 14, l)
-        c.drawString(320, 760 - i * 14, r)
+    for i, (lt, rt) in enumerate(zip(left, right, strict=True)):
+        c.drawString(50, 760 - i * 14, lt)
+        c.drawString(320, 760 - i * 14, rt)
     c.showPage()
     c.save()
     return [{"phrase": "late fee", "oracle": "pdfium"}, {"phrase": "fixes the boiler", "oracle": "pdfium"}]
@@ -126,11 +126,13 @@ def scanned(path: Path) -> list[dict]:
     phrase = "two years"
     line = lines[1]
     x = 120 + draw.textlength(line[: line.index(phrase)], font=font)
-    l, t, r, b = draw.textbbox((x, 290), phrase, font=font)
+    x0, y0, x1, y1 = draw.textbbox((x, 290), phrase, font=font)
     cases.append(
         {
             "phrase": phrase,
-            "expected": [[round(l / 1240, 4), round(t / 1754, 4), round(r / 1240, 4), round(b / 1754, 4)]],
+            "expected": [
+                [round(x0 / 1240, 4), round(y0 / 1754, 4), round(x1 / 1240, 4), round(y1 / 1754, 4)]
+            ],
         }
     )
     buf = path.with_suffix(".png")
@@ -266,7 +268,8 @@ def main() -> None:
                 json.dumps({"layout": layout, "cases": out_cases}, ensure_ascii=False, indent=1) + "\n"
             )
             print(
-                f"{name}: {len(out_cases)} case(s), rot={layout['pages'][0]['rot']}, ocr={layout['pages'][0]['ocr']}"
+                f"{name}: {len(out_cases)} case(s), "
+                f"rot={layout['pages'][0]['rot']}, ocr={layout['pages'][0]['ocr']}"
             )
 
 

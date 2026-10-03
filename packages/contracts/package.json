@@ -1,0 +1,19 @@
+{
+  "name": "@docvault/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared JSON Schemas, generated TypeScript types and fixtures (Python models are generated into apps/worker)",
+  "exports": {
+    ".": { "types": "./generated/ts/index.d.ts", "default": "./generated/ts/index.js" },
+    "./schemas/*": "./schemas/*",
+    "./fixtures/*": "./fixtures/*"
+  },
+  "scripts": {
+    "gen": "node scripts/gen.mjs",
+    "check": "node scripts/gen.mjs --check && uv run --project ../../apps/worker python scripts/validate_fixtures.py"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "^16.0.0"
+  }
+}

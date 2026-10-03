@@ -1,6 +1,6 @@
 # ADR-0005 · Queue topology: Python for file processing, Node for AI and orchestration
 
-**Status:** Accepted. The Python client choice is confirmed by the Stage 0 spike. · **Sources:** ARCH p.3, p.12; R-07 · Details: `docs/background-processing.md`
+**Status:** Accepted. Python client confirmed by the Stage 0 spike (2026-10-03, results below). · **Sources:** ARCH p.3, p.12; R-07 · Details: `docs/background-processing.md`
 
 ## Context
 
@@ -65,3 +65,24 @@ ARCH puts BullMQ on Redis and a "Python worker behind the queue". AI calls (summ
 - **All stages in Python**, including AI. Duplicates the provider abstraction and metering.
 - **All stages in Node.** Weak PDF, OCR and DOCX tooling.
 - **SQS / Celery.** ARCH chose BullMQ; Redis is already required.
+
+## Stage 0 spike result (2026-10-03): accepted, fallback not needed
+
+Harness: `apps/api/test/queue-interop.int-spec.ts` drives `apps/worker/spikes/bullmq_interop_worker.py`
+(bullmq 3.3.0 on PyPI) as a real subprocess against Redis 7.4, from Node bullmq 6.3.
+
+| Requirement | Evidence |
+|---|---|
+| Cross-language payload contract | The Python worker validates the payload with the model generated from `queue-payloads.schema.json`. An invalid payload fails with a pydantic validation error. |
+| Retry with exponential backoff | `attempts: 3, backoff exponential 1 s` → completes on attempt 3, ≥ 2.9 s after enqueue |
+| `UnrecoverableError` | `attempts: 5` → fails after exactly 1 attempt with the reason preserved |
+| Lock renewal | A job running 3× `lockDuration` (lock 5 s, job 15 s) completes once, with no `stalled` event |
+| `kill -9` recovery | Worker A killed mid-job; worker B's stalled check re-runs the job, and B's PID is in the result |
+| Graceful SIGTERM | The in-flight 4 s job completes, the process exits 0 and logs `worker.stopped` |
+| Python → Node stage advancement | Python enqueues onto `spike-reply`; a Node `Worker` consumes it |
+
+All 7 tests passed in 3 consecutive runs (about 44 s each).
+
+Timings were scaled down. The mechanisms are the same at production values (lock 60 s, check 30 s).
+
+**Lesson for deploys and tests:** run the worker as the venv interpreter directly (`python -m docvault_worker.main`), never under `uv run`. uv forks Python as a child process, so signals and PIDs target uv, and SIGKILL orphans the worker. The first harness run showed exactly that.

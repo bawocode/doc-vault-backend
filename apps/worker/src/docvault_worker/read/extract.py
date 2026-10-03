@@ -117,7 +117,9 @@ def extract(pdf_path: Path, out_dir: Path, opts: ExtractOptions) -> ExtractResul
             text = text_page.get_text_range(0, n) if n else ""
             if len(text) != n:  # PDFium normally keeps these 1:1; fall back to per-char reads if not
                 text = "".join(text_page.get_text_range(i, 1) or " " for i in range(n))
-            words = _words(text, text_page.get_charbox, w, h, rotation)
+            # Loose boxes (font ascent→descent) give every word on a line the same height, so highlights form an
+            # even band instead of hugging each glyph (ADR-0003; geometry fixtures in packages/contracts).
+            words = _words(text, partial(text_page.get_charbox, loose=True), w, h, rotation)
             line_sizes = _line_font_sizes(text, partial(raw.FPDFText_GetFontSize, text_page.raw))
             disp_w, disp_h = (h, w) if rotation in (90, 270) else (w, h)
             data = PageData(index + 1, disp_w, disp_h, rotation, text, words, line_font_sizes=line_sizes)

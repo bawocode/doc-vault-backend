@@ -9,6 +9,8 @@ Shared, machine-readable contracts between the mobile app, the API / Node worker
 | `schemas/ask-stream.schema.json` | Ask answer SSE events | API, mobile |
 | `openapi.json` *(Stage 1, generated)* | REST API | Mobile DTO contract tests |
 | `fixtures/examples.json` | Golden valid and invalid examples | All contract tests |
+| `fixtures/api/*.json` | Example REST payloads, each validated against `openapi.json` | API CI; mobile `ContractFixturesTest` |
+| `fixtures/layout/*.json` | Real layout artefacts plus highlight cases with independently derived expected boxes (single column, two columns, rotated, OCR, DOCX). Regenerate with `apps/worker/scripts/make_layout_fixtures.py` | Mobile highlight geometry test (IoU ≥ 0.8, VIEW-1/3) |
 
 **Rules**
 - Payloads carry IDs only, never document content.

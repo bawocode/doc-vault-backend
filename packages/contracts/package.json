@@ -5,15 +5,24 @@
   "type": "module",
   "description": "Shared JSON Schemas, generated TypeScript types and fixtures (Python models are generated into apps/worker)",
   "exports": {
-    ".": { "types": "./generated/ts/index.d.ts", "default": "./generated/ts/index.js" },
+    ".": {
+      "types": "./generated/ts/index.d.ts",
+      "default": "./generated/ts/index.js"
+    },
     "./schemas/*": "./schemas/*",
-    "./fixtures/*": "./fixtures/*"
+    "./fixtures/*": "./fixtures/*",
+    "./openapi-validator": {
+      "types": "./src/openapi-validator.d.ts",
+      "default": "./src/openapi-validator.js"
+    }
   },
   "scripts": {
     "gen": "node scripts/gen.mjs",
-    "check": "node scripts/gen.mjs --check && uv run --project ../../apps/worker python scripts/validate_fixtures.py"
+    "check": "node scripts/gen.mjs --check && node scripts/check-api-fixtures.mjs && uv run --project ../../apps/worker python scripts/validate_fixtures.py"
   },
   "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "json-schema-to-typescript": "^16.0.0"
   }
 }

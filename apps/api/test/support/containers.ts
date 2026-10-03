@@ -79,6 +79,30 @@ export async function migrateDatabase(pg: StartedPostgreSqlContainer): Promise<v
   }
 }
 
+/**
+ * The postgres image restarts the server once after initdb; a client that connects in that window
+ * is cut off ("Connection terminated unexpectedly"), more often on a loaded machine. Wait until a few
+ * consecutive connections succeed before the suite touches the database.
+ */
+export async function waitForStablePostgres(uri: string, timeoutMs = 60_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let streak = 0;
+  while (streak < 3) {
+    const client = new Client({ connectionString: uri });
+    try {
+      await client.connect();
+      await client.query('select 1');
+      streak++;
+    } catch (e) {
+      streak = 0;
+      if (Date.now() > deadline) throw e;
+    } finally {
+      await client.end().catch(() => undefined);
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
 export async function startInfra(opts: StartOptions = {}): Promise<TestInfra> {
   const [postgres, redis, s3] = await Promise.all([
     new PostgreSqlContainer(IMAGES.postgres).withDatabase('docvault').start(),
@@ -94,6 +118,7 @@ export async function startInfra(opts: StartOptions = {}): Promise<TestInfra> {
       .start(),
   ]);
 
+  await waitForStablePostgres(postgres.getConnectionUri());
   if (opts.migrate) await migrateDatabase(postgres);
 
   const env = loadEnv({

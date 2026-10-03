@@ -10,8 +10,82 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | Phase 2 — Planning | Complete | Approved 2026-10-03 |
 | **Stage 0 — Foundation and spikes** | **Verified locally, two items open** | iOS simulator launch (needs Apple silicon) and CI execution (no git remote yet). See below. |
 | **Stage 1 — Accounts, auth, RLS** | **Verified locally, CI not run** | See below. iOS launch is waiting on CI (Apple-silicon runner). |
-| Stage 2 — Upload → processed document | Not started | Next |
-| Stages 3–12 | Not started | See `implementation-plan.md` |
+| **Stage 2 — Upload → processed document** | **Verified locally, gaps listed, CI not run** | Branch `stage-2-documents`. See below. |
+| Stage 3 — Viewer + lexical search | Not started | Next |
+| Stages 4–12 | Not started | See `implementation-plan.md` |
+
+## Stage 2 record (branch `stage-2-documents`)
+
+### What was built
+- **API:** migrations 0002/0003 (documents, pages, chunks, tags, links, jobs, upload sessions; RLS FORCE; triggers), resumable multipart uploads with per-user SHA-256 dedupe, document state machine (retry, keep-file-only, delete), `/v1/sync` (xid8 cursor, tombstones, `410 SYNC_RESET`), SSE `/v1/events` over Redis, queues with dot-separated deterministic job IDs, purge processor, reaper, readiness rule with `SUMMARIES_ENABLED`/`EMBEDDINGS_ENABLED` (both off until Stages 4/5).
+- **Python worker:** the `ingest-read` stage following the stage protocol, with:
+  - SHA-256/size check;
+  - magic-byte sniffing;
+  - DOCX zip-bomb checks, then **Gotenberg** rendition (ADR-0013);
+  - PDFium extraction in a spawned child process with limits;
+  - Tesseract OCR below 50 chars per page;
+  - headings from the outline, else a font-size heuristic;
+  - structure-aware chunking with exact page offsets;
+  - layout artefact v1, thumbnails and language detection to `regconfig`.
+
+  Permanent failures are classified; transient ones retry, and the final attempt records `READ_FAILED`.
+- **Mobile:** SQLDelight library mirror (v1→v2 migration), SyncEngine, SSE client, Add sheet → system picker → Add-Picker, and a foreground resumable upload queue. The Add-Picker stages a copy, hashes it, reads the page count, renders a local thumbnail and shows a duplicate note. The upload queue supports pause/resume, network retry, expired-URL refresh and resume from the server's ListParts. Also: card variants, processing-detail sheet, delete dialog, Select mode, pull to refresh, and thumbnails with an LRU and disk cache. Android and iOS platform code included.
+
+### Acceptance criteria (`acceptance-criteria.md`, Library/Deletion sections)
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| UPL-5/8 resume without re-sending parts | **Partly verified** | `UploadQueueTest`: resume from server parts, dropped connection, expired URL. On the emulator, four uploads stuck on an unreachable S3 host resumed on their own once the host was fixed. **Not done:** app-kill-mid-upload on a device. Server-side hash check: `HASH_MISMATCH` in the read stage. |
+| UPL-6 dedupe | **Verified** | `uploads.int-spec.ts` (same user links categories, other user gets their own copy); mobile duplicate note (Add-Picker screenshot, `UploadQueueTest`) |
+| UPL-7 local card, thumbnail and page count | **Partly** | Card appears on confirm, with page count from the phone and a local thumbnail (Android PdfRenderer; iOS PDFKit compiled only). **Not done:** the 300 ms measurement; rename-while-uploading. |
+| UPL-4 unsupported types | **Partly** | The API stores `other` without queueing it. The mobile picker only offers PDF/DOCX, so the unsupported viewer state isn't reachable yet (viewer is Stage 3). |
+| PROC-1 idempotent re-run; worker kill | **Partly** | `ingest-read.int-spec.ts`: a re-delivered job is a no-op and chunk rows are unchanged. Worker-kill redelivery relies on BullMQ stall recovery (Stage 0 spike); **not** re-tested with the real read stage. |
+| PROC-1/R transient retry → final failure | **Implemented, not integration-tested** | Logic in `read/pipeline.py`; unit-level only |
+| PROC-11 reaper | **Verified** | `documents.int-spec.ts` reaper test (lost read re-queued, stuck read timed out, uploads expired, purges re-queued) |
+| PROC-2 scanned → OCR, card note | **Verified** | `ingest-read.int-spec.ts` (`ocr=true`, text found); emulator screenshot |
+| PROC-10 encrypted → `PDF_ENCRYPTED`, stage message with both actions | **Verified** | Integration test plus emulator: retry created attempt 2, which failed the same way |
+| CARD-2 variants, light/dark | **Partly** | Roborazzi baselines for Uploading, Processing (read and summarise), Failed (password), Scanned, Ready (PDF/DOCX), Select mode, Add-Picker, light and dark. Search-result and research-note variants belong to later stages; the other failure variants are covered by unit tests, not screenshots. |
+| PRIV-3 purge residue | **Verified** | `documents.int-spec.ts` residue test. Emulator: deleting the failed card left 0 rows (document, pages, chunks, jobs), 0 objects under its prefix, and 1 tombstone. Delete during processing: `ingest-read.int-spec.ts`. |
+| X-1/X-2 for the new endpoints | **Verified** | `authz.int-spec.ts` route sweep (all authenticated routes 401 anonymously); cross-user tests in the documents and uploads specs |
+| X-4 logs, X-5 copy lint, X-6 200 % font, PERF-4 | **Not done** | Carried forward |
+
+### Verification executed (after the last change)
+
+| Area | Command | Result |
+|---|---|---|
+| API static | lint, typecheck, prettier | clean |
+| API unit | `pnpm test` | **36/36** |
+| API integration | `pnpm test:int` | **63/63** across 12 files, **twice in a row**. Includes the end-to-end read stage: real Python worker subprocess, Gotenberg, Tesseract, upload → Ready, DOCX, OCR, encrypted/corrupt/type-mismatch, re-delivery, delete-during-read. |
+| OpenAPI / contracts | `openapi:check`, `contracts:check` | current; 13 REST fixtures valid |
+| Worker | ruff, ruff format, mypy, pytest | clean / clean / clean / **30/30** (OCR via Docker shim, Gotenberg on :53000) |
+| Mobile JVM | `testAndroidHostTest`, `verifyRoborazziAndroidHostTest` | **56/56**; 11 screenshot baselines match |
+| Mobile iOS | `compileKotlinIosArm64` | success (not run: no Apple-silicon machine) |
+| **Android end-to-end** | Emulator → local stack (API, Node worker, Python worker, Gotenberg, Tesseract shim) | Sign-in → picked 4 files (PDF, scan, password-protected PDF, DOCX) → Add-Picker (category Work) → upload → 3 Ready (scan marked scanned, DOCX converted, thumbnails) and 1 Failed with the password message → Retry reading (attempt 2, same code) → delete → residue zero |
+
+### Bugs found and fixed in Stage 2
+1. **BullMQ rejects `:` in custom job IDs**, so the documented IDs were unusable. They are now dot-separated everywhere (contracts, docs, code).
+2. **The documented zip-bomb ratio (10×) rejected ordinary Word files**, which expand about 22×. It is now 100×, with the 500 MB cap unchanged (ADR-0013).
+3. **Presigned URLs were signed for `localhost:58333`**, which the emulator can't reach. Added `S3_PUBLIC_ENDPOINT`, used only for signing.
+4. **Deleting a failed document returned 500**: the `documents_failed_has_stage` check was violated. Fixed, with a regression test.
+5. **Mobile thumbnails never loaded**: the 302 went through the generic error handling. Fixed, with a test.
+6. **Idle pg pool clients crashed the process** on server-side termination (`57P01`). Pools now handle `error` events.
+7. **Test harness race:** a connection during Postgres' post-initdb restart failed suites intermittently. The harness now waits for stable connections.
+8. **One intermittent failure is unexplained:** the delete/residue test failed once in a full run on a heavily loaded machine (emulator plus local stack running). It passed alone right after and in both later full runs. Watch it in CI.
+
+### Deviations and decisions recorded
+- **ADR-0013 (needs your confirmation):** DOCX→PDF runs in a Gotenberg sidecar instead of LibreOffice inside the worker image. Also records the 100× zip-ratio limit.
+- `S3_PUBLIC_ENDPOINT` (local/dev only; unset in production).
+- Uploads are foreground-only in Stage 2, as planned. Background transfer (WorkManager/URLSession) comes later.
+- Deletion is optimistic: if the request fails, the card is restored with a snackbar. There is no offline delete outbox yet.
+- The Add sheet offers only "Choose from Files". Photos and camera import come in later stages.
+
+### Outstanding (carried)
+- CI has never run (no git remote).
+- iOS: picker, staging (CoreCrypto/PDFKit) and the app are compiled but unexercised.
+- Gaps marked **Partly** / **Not done** in the table above.
+- Kotlin lint (ktlint/detekt) is not wired yet.
+- Python progress `detail` events (converting/ocr) are not emitted yet, so cards show the generic "Reading the text".
+- Design review items from Stage 1 remain.
 
 ## Stage 1 record (branch `stage-1-auth`)
 

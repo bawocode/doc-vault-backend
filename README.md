@@ -66,7 +66,7 @@ The worker OCRs scanned pages with Tesseract. If you have no native `tesseract`,
 
 The Node worker (`ROLE=worker node dist/main.js`) must also run: it moves read documents on to Ready.
 
-**Android** (emulator; the debug build talks to `http://10.0.2.2:3000`). Gradle needs the SDK location: Android Studio writes `apps/mobile/local.properties`, or export `ANDROID_HOME=~/Library/Android/sdk`.
+**Android** (emulator; the debug build talks to `http://10.0.2.2:3000`, and `S3_PUBLIC_ENDPOINT=http://10.0.2.2:58333` in `.env` makes upload URLs reachable from the emulator). Gradle needs the SDK location: Android Studio writes `apps/mobile/local.properties`, or export `ANDROID_HOME=~/Library/Android/sdk`.
 ```bash
 cd apps/mobile && ./gradlew :androidApp:installDebug
 ```

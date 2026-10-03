@@ -2,6 +2,8 @@
 
 Last updated: 2026-10-03
 
+**Repositories (2026-10-03):** the monorepo was split, with history kept, into [doc-vault-backend](https://github.com/bawocode/doc-vault-backend) (API, workers, contracts, infra, docs: this repo) and [doc-vault-mobile](https://github.com/bawocode/doc-vault-mobile) (the app; `apps/mobile` moved to its root, with API contracts vendored in `contracts/`). Paths such as `apps/mobile/...` in the records below refer to the mobile repo.
+
 Statuses: Not started · In progress · Blocked · Implemented, awaiting verification · Verified · Complete
 
 | Phase / Stage | Status | Notes |

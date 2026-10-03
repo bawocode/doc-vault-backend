@@ -1,0 +1,33 @@
+name: api
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['apps/api/**', 'apps/worker/**', 'packages/contracts/**', 'pnpm-lock.yaml', '.github/workflows/api.yml']
+permissions: { contents: read }
+concurrency: { group: api-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm --filter @docvault/api lint
+      - name: Format
+        run: pnpm --filter @docvault/api format:check
+      - name: Typecheck
+        run: pnpm --filter @docvault/api typecheck
+      - name: Unit tests
+        run: pnpm --filter @docvault/api test
+      # The queue-interop spike runs the real Python worker as a subprocess.
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --project apps/worker --frozen
+      - name: Integration tests (Testcontainers)
+        run: pnpm --filter @docvault/api test:int
+      - name: Build
+        run: pnpm --filter @docvault/api build

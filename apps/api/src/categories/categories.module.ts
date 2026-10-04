@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { CategoriesController } from './categories.controller.js';
+import { CategoriesController, TagsController } from './categories.controller.js';
 
-@Module({ controllers: [CategoriesController] })
+@Module({ controllers: [CategoriesController, TagsController] })
 export class CategoriesModule {}

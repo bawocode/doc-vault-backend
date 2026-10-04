@@ -1,5 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, Length } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
 import { DocumentDto } from './document.dto.js';
 
 export class ProcessingStageDto {
@@ -18,12 +32,93 @@ export class DocumentDetailDto extends DocumentDto {
   processing!: ProcessingStageDto[];
 }
 
+export class KeyPointInputDto {
+  @ApiProperty({ minLength: 1, maxLength: 200 }) @IsString() @Length(1, 200) text!: string;
+  @ApiProperty({ required: false, minimum: 1 }) @IsOptional() @IsInt() @Min(1) page?: number;
+}
+
+/** Inline edits from the card or the viewer summary sheet; each set field becomes user-edited (CARD-5). */
 export class UpdateDocumentDto {
   @ApiProperty({ required: false, minLength: 1, maxLength: 200 })
   @IsOptional()
   @IsString()
   @Length(1, 200)
   title?: string;
+
+  @ApiProperty({ required: false, maxLength: 400, nullable: true, type: String })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @Length(0, 400)
+  summary?: string | null;
+
+  @ApiProperty({ required: false, type: [KeyPointInputDto], maxItems: 5 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => KeyPointInputDto)
+  keyPoints?: KeyPointInputDto[];
+}
+
+export class AddTagDto {
+  @ApiProperty({ minLength: 1, maxLength: 40 }) @IsString() @Length(1, 40) name!: string;
+}
+
+/** The categorise sheet (SCR-p21, CAT-7). */
+export class SuggestionActionDto {
+  @ApiProperty({ enum: ['accept', 'skip', 'change'] }) @IsIn(['accept', 'skip', 'change']) action!:
+    'accept' | 'skip' | 'change';
+
+  @ApiProperty({ required: false, type: [String], format: 'uuid', description: 'change: categories to set' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  categoryIds?: string[];
+
+  @ApiProperty({
+    required: false,
+    type: [String],
+    format: 'uuid',
+    description: 'change: suggested tags to keep (others are removed)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  keepTagIds?: string[];
+}
+
+/** Select mode (LIB-8). */
+export class BulkActionDto {
+  @ApiProperty({ enum: ['delete', 'setCategories', 'addCategory'] })
+  @IsIn(['delete', 'setCategories', 'addCategory'])
+  action!: 'delete' | 'setCategories' | 'addCategory';
+
+  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: 200 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  documentIds!: string[];
+
+  @ApiProperty({ required: false, type: [String], format: 'uuid' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  categoryIds?: string[];
+}
+
+export class BulkResultDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() ok!: boolean;
+  @ApiProperty({ required: false, nullable: true, type: String }) error?: string | null;
+}
+
+export class BulkResponseDto {
+  @ApiProperty({ type: [BulkResultDto] }) results!: BulkResultDto[];
 }
 
 export class SetCategoriesDto {

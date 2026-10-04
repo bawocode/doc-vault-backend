@@ -5,7 +5,8 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { PurgeProcessor } from './processors/purge.processor.js';
 import { ReaperService } from './processors/reaper.service.js';
-import { EmbedProcessor, SummariseProcessor } from './processors/stage-placeholders.processor.js';
+import { EmbedProcessor } from './processors/stage-placeholders.processor.js';
+import { SummariseProcessor } from '../summarise/summarise.processor.js';
 import { QUEUE_PREFIX, QUEUES, type QueueName } from './queues.js';
 import { QueueService } from './queue.service.js';
 import { assertQueuePayload } from '@docvault/contracts/openapi-validator';
@@ -28,7 +29,9 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
 
   async onModuleInit(): Promise<void> {
     this.consume(QUEUES.documentPurge, 4, 'DocumentPurge', (d) => this.purge.process(d as never));
-    this.consume(QUEUES.ingestSummarise, 8, 'IngestSummarise', (d) => this.summarise.process(d as never));
+    this.consume(QUEUES.ingestSummarise, 8, 'IngestSummarise', (d, job) =>
+      this.summarise.process(d as never, job),
+    );
     this.consume(QUEUES.ingestEmbed, 4, 'IngestEmbed', (d) => this.embed.process(d as never));
     this.consume(QUEUES.maintenance, 1, null, () => this.reaper.sweep());
     await this.queues
@@ -40,7 +43,7 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     name: QueueName,
     concurrency: number,
     schema: string | null,
-    handler: (data: unknown) => Promise<unknown>,
+    handler: (data: unknown, job: JobAttempt) => Promise<unknown>,
   ) {
     const connection = new Redis(this.env.REDIS_URL, { maxRetriesPerRequest: null });
     connection.on('error', () => undefined);
@@ -55,7 +58,7 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
             throw new UnrecoverableError(`PAYLOAD_INVALID: ${(e as Error).message}`);
           }
         }
-        return handler(job.data);
+        return handler(job.data, { attempt: job.attemptsMade + 1, maxAttempts: job.opts.attempts ?? 1 });
       },
       { connection, prefix: QUEUE_PREFIX, concurrency, lockDuration: 60_000 },
     );
@@ -67,4 +70,10 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     await Promise.allSettled(this.workers.map((w) => w.close()));
     for (const c of this.connections) c.disconnect();
   }
+}
+
+/** Which attempt of a job is running (for "last attempt" fallbacks). */
+export interface JobAttempt {
+  attempt: number;
+  maxAttempts: number;
 }

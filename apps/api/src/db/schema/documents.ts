@@ -71,7 +71,7 @@ export const documents = pgTable(
     summaryStatus: text('summary_status').$type<SummaryStatus>().notNull().default('pending'),
     indexStatus: text('index_status').$type<IndexStatus>().notNull().default('pending'),
     userEdited: jsonb('user_edited')
-      .$type<{ title?: boolean; summary?: boolean; keyPoints?: boolean }>()
+      .$type<{ title?: boolean; summary?: boolean; keyPoints?: boolean; tags?: boolean }>()
       .notNull()
       .default({}),
     suggestionState: text('suggestion_state').$type<SuggestionState>().notNull().default('none'),

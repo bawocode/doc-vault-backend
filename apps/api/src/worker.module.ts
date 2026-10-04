@@ -8,7 +8,10 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { PurgeProcessor } from './jobs/processors/purge.processor.js';
 import { ReadinessService } from './jobs/processors/readiness.service.js';
 import { ReaperService } from './jobs/processors/reaper.service.js';
-import { EmbedProcessor, SummariseProcessor } from './jobs/processors/stage-placeholders.processor.js';
+import { AiModule } from './ai/ai.module.js';
+import { EmbedProcessor } from './jobs/processors/stage-placeholders.processor.js';
+import { SummariseProcessor } from './summarise/summarise.processor.js';
+import { SummariseService } from './summarise/summarise.service.js';
 import { WorkerRunner } from './jobs/worker.runner.js';
 import { loggerParams } from './logging.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -21,12 +24,14 @@ import { StorageModule } from './storage/storage.module.js';
     DbModule,
     StorageModule,
     JobsModule,
+    AiModule,
     LoggerModule.forRootAsync({ useFactory: () => loggerParams(loadEnv()) }),
   ],
   providers: [
     PurgeProcessor,
     ReadinessService,
     SummariseProcessor,
+    SummariseService,
     EmbedProcessor,
     ReaperService,
     WorkerRunner,

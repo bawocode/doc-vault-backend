@@ -1,5 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Min, ValidateIf } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { CATEGORY_COLORS, type CategoryColor } from '../db/schema/index.js';
 
 export class CreateCategoryDto {
@@ -70,4 +83,32 @@ export class CategoryDto {
 
 export class CategoryListDto {
   @ApiProperty({ type: [CategoryDto] }) items!: CategoryDto[];
+}
+
+export class MergeCategoryDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() intoCategoryId!: string;
+}
+
+/** Full order of one parent's children (or of the top level). */
+export class CategoryOrderDto {
+  @ApiProperty({ type: [String], format: 'uuid', minItems: 1, maxItems: 200 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  ids!: string[];
+}
+
+export class TagQueryDto {
+  @ApiProperty({ required: false, maxLength: 40 }) @IsOptional() @IsString() @Length(0, 40) query?: string;
+}
+
+export class TagDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'Documents with this tag' }) documentCount!: number;
+}
+
+export class TagListDto {
+  @ApiProperty({ type: [TagDto] }) items!: TagDto[];
 }

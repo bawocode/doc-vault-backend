@@ -53,10 +53,14 @@ export const envSchema = z
       .positive()
       .default(200 * 1024 * 1024),
 
-    // --- pipeline feature flags (Stage 4/5 turn these on; until then readiness doesn't wait for them)
+    // --- AI (ADR-0009). Only the deterministic fake exists until a provider is chosen (Stage 4 note).
+    AI_PROVIDER: z.enum(['fake']).default('fake'),
+    AI_SUMMARY_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+
+    // --- pipeline feature flags (Stage 5 turns embeddings on; until then readiness doesn't wait for them)
     SUMMARIES_ENABLED: z
       .enum(['true', 'false'])
-      .default('false')
+      .default('true')
       .transform((v) => v === 'true'),
     EMBEDDINGS_ENABLED: z
       .enum(['true', 'false'])
@@ -68,6 +72,14 @@ export const envSchema = z
     MAIL_FROM: z.string().default('DocVault <no-reply@docvault.local>'),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.SUMMARIES_ENABLED && env.AI_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_PROVIDER'],
+        message:
+          'the fake model must not write summaries in production (set a real provider or SUMMARIES_ENABLED=false)',
+      });
+    }
     if (env.NODE_ENV === 'production' && (!env.JWT_PRIVATE_KEYS || !env.JWT_ACTIVE_KID)) {
       ctx.addIssue({
         code: 'custom',

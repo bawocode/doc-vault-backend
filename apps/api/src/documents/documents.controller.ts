@@ -24,7 +24,11 @@ import type { Response } from 'express';
 import { type AuthUser, CurrentUser } from '../auth/auth.guard.js';
 import { DocumentDto } from './document.dto.js';
 import {
+  AddTagDto,
+  BulkActionDto,
+  BulkResponseDto,
   DocumentDetailDto,
+  SuggestionActionDto,
   DocumentFileDto,
   SetCategoriesDto,
   ThumbnailQueryDto,
@@ -37,6 +41,13 @@ import { DocumentsService } from './documents.service.js';
 @Controller('v1/documents')
 export class DocumentsController {
   constructor(private readonly docs: DocumentsService) {}
+
+  @Post('bulk')
+  @HttpCode(200)
+  @ApiOkResponse({ type: BulkResponseDto })
+  async bulk(@CurrentUser() u: AuthUser, @Body() body: BulkActionDto): Promise<BulkResponseDto> {
+    return { results: await this.docs.bulk(u.id, body) };
+  }
 
   @Get(':id')
   @ApiOkResponse({ type: DocumentDetailDto })
@@ -54,8 +65,7 @@ export class DocumentsController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: UpdateDocumentDto,
   ): Promise<DocumentDto> {
-    if (body.title === undefined) return (await this.docs.detail(u.id, id)) as DocumentDto;
-    return this.docs.rename(u.id, id, body.title);
+    return this.docs.update(u.id, id, body);
   }
 
   @Put(':id/categories')
@@ -96,6 +106,37 @@ export class DocumentsController {
   ): Promise<Record<string, never>> {
     await this.docs.delete(u.id, id);
     return {};
+  }
+
+  @Post(':id/tags')
+  @ApiOkResponse({ type: DocumentDto })
+  addTag(
+    @CurrentUser() u: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: AddTagDto,
+  ): Promise<DocumentDto> {
+    return this.docs.addTag(u.id, id, body.name);
+  }
+
+  @Delete(':id/tags/:tagId')
+  @ApiOkResponse({ type: DocumentDto })
+  removeTag(
+    @CurrentUser() u: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('tagId', new ParseUUIDPipe()) tagId: string,
+  ): Promise<DocumentDto> {
+    return this.docs.removeTag(u.id, id, tagId);
+  }
+
+  @Post(':id/suggestion')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentDto })
+  suggestion(
+    @CurrentUser() u: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: SuggestionActionDto,
+  ): Promise<DocumentDto> {
+    return this.docs.resolveSuggestion(u.id, id, body);
   }
 
   @Get(':id/file')

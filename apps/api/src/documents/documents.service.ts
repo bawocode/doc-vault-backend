@@ -2,15 +2,21 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { AppError } from '../common/error-envelope.filter.js';
 import { newId } from '../common/ids.js';
-import { DbService } from '../db/db.service.js';
-import { categories, documentCategories, documents, jobs } from '../db/schema/index.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { categories, documentCategories, documents, documentTags, jobs, tags } from '../db/schema/index.js';
 import { EventsPublisher } from '../events/events.publisher.js';
 import { QUEUES } from '../jobs/queues.js';
 import { QueueService, readJobId } from '../jobs/queue.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { PIPELINE_VERSION } from '../uploads/uploads.service.js';
 import { loadDocumentDto } from './document.mapper.js';
-import type { DocumentFileDto } from './documents.dto.js';
+import type {
+  BulkActionDto,
+  BulkResultDto,
+  DocumentFileDto,
+  SuggestionActionDto,
+  UpdateDocumentDto,
+} from './documents.dto.js';
 import type { DocumentDto } from './document.dto.js';
 import type { DocumentDetailDto } from './documents.dto.js';
 
@@ -51,18 +57,158 @@ export class DocumentsService {
     });
   }
 
-  /** Rename (title is the only user-editable field until Stage 4). Marks it user-edited (CARD-5). */
-  async rename(userId: string, id: string, title: string): Promise<DocumentDto> {
+  /** Inline edits (title, summary, key points). Each edited field is protected from re-processing (CARD-5). */
+  async update(userId: string, id: string, body: UpdateDocumentDto): Promise<DocumentDto> {
+    return this.mutate(userId, id, async (tx, row) => {
+      const set: Partial<typeof documents.$inferInsert> = {};
+      const edited = { ...row.userEdited };
+      if (body.title !== undefined) {
+        set.title = body.title.trim();
+        set.titleSource = 'user';
+        edited.title = true;
+      }
+      if (body.summary !== undefined) {
+        set.summary = body.summary?.trim() || null;
+        edited.summary = true;
+      }
+      if (body.keyPoints !== undefined) {
+        set.keyPoints = body.keyPoints.map((k) =>
+          k.page ? { text: k.text.trim(), page: k.page } : { text: k.text.trim() },
+        );
+        edited.keyPoints = true;
+      }
+      if (Object.keys(set).length === 0) return;
+      await tx
+        .update(documents)
+        .set({ ...set, userEdited: edited })
+        .where(eq(documents.id, id));
+    });
+  }
+
+  /** A user tag: always confirmed; protects the tag list from AI changes (CARD-5). */
+  async addTag(userId: string, id: string, name: string): Promise<DocumentDto> {
+    const clean = name.trim().toLowerCase();
+    if (!clean) throw new AppError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Tag name is empty.');
+    return this.mutate(userId, id, async (tx, row) => {
+      await tx.insert(tags).values({ id: newId(), userId, name: clean }).onConflictDoNothing();
+      const [tag] = await tx
+        .select({ id: tags.id })
+        .from(tags)
+        .where(and(eq(tags.userId, userId), eq(tags.name, clean)));
+      await tx
+        .insert(documentTags)
+        .values({ documentId: id, tagId: tag!.id, userId, source: 'user', confirmed: true })
+        .onConflictDoUpdate({
+          target: [documentTags.documentId, documentTags.tagId],
+          set: { source: 'user', confirmed: true },
+        });
+      await tx
+        .update(documents)
+        .set({ userEdited: { ...row.userEdited, tags: true } })
+        .where(eq(documents.id, id));
+    });
+  }
+
+  async removeTag(userId: string, id: string, tagId: string): Promise<DocumentDto> {
+    return this.mutate(userId, id, async (tx, row) => {
+      await tx
+        .delete(documentTags)
+        .where(and(eq(documentTags.documentId, id), eq(documentTags.tagId, tagId)));
+      await tx
+        .update(documents)
+        .set({ userEdited: { ...row.userEdited, tags: true } })
+        .where(eq(documents.id, id));
+    });
+  }
+
+  /**
+   * The categorise sheet (CAT-7). accept: the suggested category + every suggested tag confirmed.
+   * skip: never re-prompt. change: the chosen categories, and only the suggested tags the user kept.
+   */
+  async resolveSuggestion(userId: string, id: string, body: SuggestionActionDto): Promise<DocumentDto> {
+    return this.mutate(userId, id, async (tx, row) => {
+      if (body.action === 'skip') {
+        await tx.update(documents).set({ suggestionState: 'skipped' }).where(eq(documents.id, id));
+        return;
+      }
+      const categoryIds =
+        body.action === 'accept'
+          ? row.suggestedCategoryId
+            ? [row.suggestedCategoryId]
+            : []
+          : (body.categoryIds ?? []);
+      if (categoryIds.length) {
+        const owned = await tx
+          .select({ id: categories.id })
+          .from(categories)
+          .where(and(eq(categories.userId, userId), inArray(categories.id, categoryIds)));
+        if (owned.length !== new Set(categoryIds).size)
+          throw new AppError(HttpStatus.NOT_FOUND, 'CATEGORY_NOT_FOUND', 'That category no longer exists.');
+        await tx
+          .insert(documentCategories)
+          .values(categoryIds.map((categoryId) => ({ documentId: id, categoryId, userId })))
+          .onConflictDoNothing();
+      }
+      const aiTags = await tx
+        .select({ tagId: documentTags.tagId })
+        .from(documentTags)
+        .where(
+          and(
+            eq(documentTags.documentId, id),
+            eq(documentTags.source, 'ai'),
+            eq(documentTags.confirmed, false),
+          ),
+        );
+      const keep =
+        body.action === 'accept' ? new Set(aiTags.map((t) => t.tagId)) : new Set(body.keepTagIds ?? []);
+      for (const { tagId } of aiTags) {
+        if (keep.has(tagId))
+          await tx
+            .update(documentTags)
+            .set({ confirmed: true })
+            .where(and(eq(documentTags.documentId, id), eq(documentTags.tagId, tagId)));
+        else
+          await tx
+            .delete(documentTags)
+            .where(and(eq(documentTags.documentId, id), eq(documentTags.tagId, tagId)));
+      }
+      await tx.update(documents).set({ suggestionState: 'accepted' }).where(eq(documents.id, id));
+    });
+  }
+
+  /** Select mode (LIB-8): per-document results, so one missing document doesn't fail the rest. */
+  async bulk(userId: string, body: BulkActionDto): Promise<BulkResultDto[]> {
+    const results: BulkResultDto[] = [];
+    for (const id of new Set(body.documentIds)) {
+      try {
+        if (body.action === 'delete') await this.delete(userId, id);
+        else if (body.action === 'setCategories')
+          await this.setCategories(userId, id, body.categoryIds ?? []);
+        else {
+          const current = (await this.detail(userId, id)).categoryIds;
+          await this.setCategories(userId, id, [...new Set([...current, ...(body.categoryIds ?? [])])]);
+        }
+        results.push({ id, ok: true, error: null });
+      } catch (e) {
+        results.push({ id, ok: false, error: e instanceof AppError ? e.code : 'INTERNAL' });
+      }
+    }
+    return results;
+  }
+
+  /** Lock-free edit helper: load (404 if gone), apply, return the fresh card, tell the user's devices. */
+  private async mutate(
+    userId: string,
+    id: string,
+    apply: (tx: Tx, row: typeof documents.$inferSelect) => Promise<void>,
+  ): Promise<DocumentDto> {
     const dto = await this.db.withUserTx(userId, async (tx) => {
       const [row] = await tx
         .select()
         .from(documents)
         .where(and(eq(documents.id, id), eq(documents.userId, userId)));
       if (!row || row.status === 'deleting') throw notFound();
-      await tx
-        .update(documents)
-        .set({ title: title.trim(), titleSource: 'user', userEdited: { ...row.userEdited, title: true } })
-        .where(eq(documents.id, id));
+      await apply(tx, row);
       return loadDocumentDto(tx, userId, id);
     });
     await this.events.publish(userId, { type: 'sync' });

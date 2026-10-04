@@ -89,3 +89,14 @@ Results always include `usage` and a normalised error class: `RateLimited` | `Ti
 ## Alternatives
 
 - **Self-hosted bge-m3 embeddings.** Removes one vendor; adds an inference service; CPU latency risk. Revisit above 10k documents/day.
+
+## Stage 4 implementation notes (2026-10-04)
+
+- **Built:** the provider-neutral layer in `apps/api/src/ai/`: `ChatModel`, normalised `AiError`, a per-provider circuit breaker, `ai_usage` metering (counters only, no content; RLS) and a deterministic `FakeChatModel`. The summarise stage is the first consumer.
+- **Deferred: the Anthropic adapter.** It is deferred until a provider is chosen, because the user is considering self-hosting an open model (from Hugging Face) on the backend. `AI_PROVIDER` accepts only `fake`, and production refuses the fake while summaries are on. Adding a provider means one new `ChatModel` class and a config value.
+- **Self-hosting option** (to decide before live AI; Stage 4 live smoke / Stage 5):
+  - *How:* an open instruct model served by an OpenAI-compatible server (vLLM or TGI on a GPU; llama.cpp / Ollama on CPU), behind an `OpenAICompatibleChatModel` adapter. vLLM can constrain output to the summary JSON Schema.
+  - *Benefits:* documents never leave your infrastructure, which removes the provider data-processing agreement (OQ-8). Cost becomes fixed hosting instead of per-token.
+  - *Costs:* a GPU host for usable latency; CPU inference with a small quantised model is viable for summaries (tens of seconds per document) but not for streaming answers. Grounded answers with exact citations (Stage 6) are where smaller open models fall furthest behind frontier models.
+  - *Embeddings* (Stage 5) are the easiest piece to self-host: a CPU embedding model is practical.
+  - *A free spike is possible:* run a small model locally and compare summary quality and latency on the fixtures against the schema.

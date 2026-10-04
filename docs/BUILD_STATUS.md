@@ -14,8 +14,61 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 1 — Accounts, auth, RLS** | **Verified locally, CI not run** | See below. iOS launch is waiting on CI (Apple-silicon runner). |
 | **Stage 2 — Upload → processed document** | **Verified locally, gaps listed, CI not run** | Branch `stage-2-documents`. See below. |
 | **Stage 3 — Viewer + lexical search (P1 exit)** | **Verified locally (Android); P1 exit criterion met on the emulator; CI not run** | Branches `stage-3-viewer-search` in both repos. See below. |
-| Stage 4 — Summaries, categories, tags | Not started | Next; first stage that needs paid AI (your keys and budget cap) |
+| **Stage 4 — Summaries, categories, tags** | **Verified locally with the fake model (Android); live AI pending a provider decision; CI not run** | Branches `stage-4-summaries`. See below. |
+| Stage 5 — Chunking quality, embeddings, hybrid retrieval | Not started | Needs the provider decision (embeddings can be self-hosted) |
 | Stages 4–12 | Not started | See `implementation-plan.md` |
+
+## Stage 4 record (branches `stage-4-summaries` in both repos)
+
+### What was built
+- **AI layer (backend):** provider-neutral `ChatModel`, `AiError` classes, circuit breaker, deterministic fake, and `ai_usage` metering (migrations 0004/0005 with RLS; no content stored). The real provider adapter is deferred to your decision (ADR-0009 note, including the self-hosted Hugging Face option).
+- **Summarise stage:**
+  - zod-validated structured output with one corrective retry;
+  - writes only fields the user hasn't edited (CARD-5);
+  - AI tags as unconfirmed suggestions, and a category suggestion offered once (CAT-7);
+  - after the job's retries: `failed_retrying`, Ready anyway (keyword-searchable), and a delayed background re-try, up to 6 (CARD-6).
+
+  `SUMMARIES_ENABLED` now defaults on; production refuses the fake model.
+- **Endpoints:** PATCH summary/key points, tag add/remove, suggestion accept/skip/change, bulk actions, category merge and order, tag autocomplete.
+- **Mobile:**
+  - cards with summary, key points and tags, plus the "File this under …?" prompt;
+  - categorise sheet (automatic once per document on first open);
+  - "Move to category…" and Select-mode Move;
+  - Categories tab (tiles, Uncategorised, "Might belong here"), manage screen (reorder, rename, nest, merge, delete);
+  - viewer summary sheet with editing.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| PROC-4 / CARD-6: schema validation, retry, `failed_retrying` but Ready and searchable | **Verified** (fake model) | `summaries.int-spec.ts`: one invalid reply → corrective retry → done (metering shows invalid_output then ok); always invalid → `failed_retrying`, Ready, found by keyword search, delayed re-try job queued |
+| CARD-5: user edits survive re-processing | **Verified** | Edited title/summary/key points and a removed AI tag survive a forced re-run; `userEdited` flags set; emulator edit recorded `{"summary": true}` |
+| CAT-7: suggestion sheet once; accept / skip | **Verified** | Integration: accept files and confirms tags, skip never re-prompts after a re-run, change keeps only the chosen tags. Emulator: the sheet appeared by itself on first open and not after dismiss-and-reopen; Accept → Work + Finance, 5/5 tags confirmed. |
+| Categories: merge, order, depth | **Verified** | Integration: merge moves links, children and suggestions; order is one level; cross-level order is refused. Emulator: create, reorder (server `sort_order` changed), merge. |
+| Metering without content | **Verified** | `ai_usage` columns are counters and labels only (test asserts the column set) |
+| Live smoke on 5 fixtures with cost recorded | **Not done** | Waiting for the provider decision; no paid calls made |
+
+### Verification executed (after the last change)
+
+| Area | Result |
+|---|---|
+| API lint / types / format / unit | clean; **50/50** |
+| API integration | **78/78**, 14 files (adds `summaries.int-spec.ts`, 7 tests) |
+| OpenAPI / contracts | current; 17 REST fixtures valid |
+| Mobile JVM + screenshots | **90/90**; 17 baselines (adds the filled Ready card, light/dark) |
+| Mobile iOS | `compileKotlinIosArm64` success (not run) |
+| Android end-to-end | Existing documents summarised (backfill jobs); cards filled; Review → Accept; Categories grid with live counts; "Might belong here" → Add; New category, reorder, merge; categorise sheet once on first open; summary edit saved as user-edited |
+
+### Bugs found in Stage 4
+1. **Uploads sent the filename-derived title as a user title**, so the summary could never improve it. The app now sends a title only when the user typed one. Documents uploaded earlier keep their user-flagged titles.
+2. **On a one-sentence document, a key point repeated the summary.** The card hides such duplicates, whichever model produced them.
+3. Test-side only: the hard-coded migration list, the search helper's document language, and the HTTP 201 for tag creation.
+
+### Outstanding
+- **Provider decision:** Anthropic, a self-hosted open model, or both. Then the adapter, the live smoke and its cost record.
+- **Not built:** drag-to-reorder in the manage screen (arrows only, which the design allows as the accessible path); dragging cards onto tiles (the move picker is the alternative); the empty-category "Add to Receipts" upload shortcut.
+- **Not run:** iOS (compiled only).
+- **Earlier stages, still open:** CI has never run; the repos still aren't pushed.
 
 ## Stage 3 record (branches `stage-3-viewer-search` in doc-vault-backend and doc-vault-mobile)
 

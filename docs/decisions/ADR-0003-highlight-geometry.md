@@ -64,3 +64,12 @@ The citation quote range is the chunk range, or a narrower sentence range when t
 - **Native text search per platform.** Inconsistent; no text layer on Android before API 35.
 - **Embedding PDFKit `PDFView` / androidx.pdf viewer.** Separate highlight APIs, harder to share state and tests.
 - **Highlights from search alone (no stored geometry).** Fails for OCR pages and for quotes that differ slightly from the page text.
+
+## Stage 3 implementation notes (2026-10-04)
+
+- **Loose character boxes.** Word boxes come from PDFium's loose character boxes (font ascent to descent), not tight glyph boxes. Every word on a line then has the same height, so a highlight reads as one even band. Tight boxes gave uneven heights and IoU 0.75–0.78 against font-metric expectations. OCR pages keep Tesseract's word boxes.
+- **Resolver.** It merges words into one rect per *text* line, splitting at line breaks in the page text, not at box positions. This keeps rotated pages and multi-column layouts correct.
+- **Geometry fixtures.** These are real layout artefacts with independently derived expected boxes (font metrics, Pillow, PDFium text search). They live in `packages/contracts/fixtures/layout/` and are vendored into the mobile repo, where `HighlightGeometryTest` requires IoU ≥ 0.8.
+- **Overlay.** Highlights are drawn with a multiply blend, so the page's text stays fully visible through the `highlight/passage` colour.
+- **Layout download.** The artefact is served with `Content-Encoding: gzip`. The client inflates it itself if the transport didn't.
+- **Not done yet:** tiling for very large pages. Pages render at screen width, capped at 1600 px.

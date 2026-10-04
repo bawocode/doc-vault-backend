@@ -151,6 +151,7 @@ Status: **Phase 2, for approval**
   "relatedLabel": null }
 ```
 
+- `match` is `null` when only the title matched (no passage to show).
 - `highlights` are `[start, end)` offsets into `snippet`.
 - `charRange` is in page-text offsets, used by the viewer highlight (ADR-0003).
 - `kind: "research_note"` hits carry `noteId` instead of `documentId`.

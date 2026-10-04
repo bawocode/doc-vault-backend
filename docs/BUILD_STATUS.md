@@ -13,8 +13,69 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 0 — Foundation and spikes** | **Verified locally, two items open** | iOS simulator launch (needs Apple silicon) and CI execution (no git remote yet). See below. |
 | **Stage 1 — Accounts, auth, RLS** | **Verified locally, CI not run** | See below. iOS launch is waiting on CI (Apple-silicon runner). |
 | **Stage 2 — Upload → processed document** | **Verified locally, gaps listed, CI not run** | Branch `stage-2-documents`. See below. |
-| Stage 3 — Viewer + lexical search | Not started | Next |
+| **Stage 3 — Viewer + lexical search (P1 exit)** | **Verified locally (Android); P1 exit criterion met on the emulator; CI not run** | Branches `stage-3-viewer-search` in both repos. See below. |
+| Stage 4 — Summaries, categories, tags | Not started | Next; first stage that needs paid AI (your keys and budget cap) |
 | Stages 4–12 | Not started | See `implementation-plan.md` |
+
+## Stage 3 record (branches `stage-3-viewer-search` in doc-vault-backend and doc-vault-mobile)
+
+### What was built
+- **API:**
+  - `GET /v1/search/lexical`: Postgres FTS over chunks and titles, using each document's language config; phrase ×1.5 and title boosts; recency tie-break; filters (category, tag, type including scanned, dates) inside the query; snippets with highlight offsets and a page-text `charRange`.
+  - `GET /v1/documents/{id}/file` (signed view, original and layout URLs) and `POST …/opened`.
+- **Worker:** word boxes now use PDFium **loose** character boxes (font ascent to descent), so a highlight is an even band. `scripts/make_layout_fixtures.py` generates highlight-geometry fixtures whose expected boxes come from independent oracles. They ship in `packages/contracts/fixtures/layout/`.
+- **Mobile:**
+  - `HighlightResolver` and find-in-document (folds case, diacritics, whitespace and hyphenated line breaks);
+  - page rendering: Android `PdfRenderer`; iOS PDFKit, compiled only;
+  - 30-day `DocumentCache` (streamed downloads, refetch after a re-read, works offline);
+  - FTS5 `card_fts` (kept in step with every card write; the migration back-fills it) and `page_text_fts`;
+  - `LocalSearch` and `SearchMerge` (no visible row ever moves);
+  - Viewer screen (target page, highlight, origin bar, slider, find, offline and unsupported states) and Search screen (filters, no results, recent searches, offline banner);
+  - Library search bar.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| **G-1 / P1 exit**: 100 documents, distinctive phrase → top 3 within 2 s on a device | **Met on the emulator** | `P1ExitTest` (instrumented) runs the app's real Mode A path (local FTS5 + server keyword search over the network + merge) for 100 documents uploaded through the full pipeline (`scripts/evidence/p1_exit_prepare.py`). **Phrase:** 100/100 at rank 1, p50 23 ms, p95 33 ms, max 47 ms. **Harder two-word pass** (words shared by ~10 documents each): 100/100 at rank 1, p95 23 ms. Compose drawing is outside the timing; a manual UI run showed results within the typing pause. |
+| SRCH-1: local results < 150 ms per keystroke, 5,000 cards | **Met on the emulator** (reference device not available) | `LocalSearchTimingTest`: 51 keystroke prefixes, p50 61.8 ms, p95 80.2 ms, max 94.5 ms |
+| SRCH-2: merge never moves rows | **Verified** | `SearchMergeTest` (5 cases incl. related/keyword overlap, idempotence) |
+| SRCH-3: filters inside the query | **Verified** | `search.int-spec.ts`: with `limit=1`, type/category filters still return the filtered document (a post-ranking filter would return nothing); tag and date filters |
+| SRCH-13: no keyword hit before text is read | **Verified** | `search.int-spec.ts` (unread upload with matching title not returned) |
+| VIEW-1/3: highlight rects, IoU ≥ 0.8 | **Verified** | `HighlightGeometryTest` on the five fixture kinds: single column 0.829, OCR 0.962, rotated / two-column / DOCX 1.000. On the emulator, highlights align with rendered text, and `RotatedPageRenderTest` confirms `/Rotate` is honoured. |
+| VIEW-4: back restores search | **Verified on the emulator** | The query and results were intact after viewer → back. Back-from-citation arrives with Ask (Stage 6). |
+| VIEW-8: DOCX opens on its rendition | **Verified on the emulator** | Tenancy notes (Word) rendered from `rendition.pdf` |
+| OFF-1/3: offline keyword search, calm banner | **Verified on the emulator** | Airplane mode: page-text match from the cache, info banner, and the cached document opened |
+| X-1 for new endpoints | **Verified** | Cross-user 404s on `file`/`opened`; another user's search returns nothing |
+
+### Verification executed (after the last change)
+
+| Area | Result |
+|---|---|
+| API lint / types / format / unit | clean; **41/41** |
+| API integration | **71/71**, 13 files (adds `search.int-spec.ts`, 8 tests) |
+| OpenAPI / contracts | current; 15 REST fixtures and 5 layout fixtures valid |
+| Worker ruff / format / mypy / pytest | clean / clean / clean / **30/30** |
+| Mobile JVM + screenshots | **84/84**; 15 baselines match (adds search results light/dark, no results, offline) |
+| Mobile instrumented (emulator) | `P1ExitTest`, `LocalSearchTimingTest`, `RotatedPageRenderTest` passing |
+| Mobile iOS | `compileKotlinIosArm64` success (not run) |
+
+### Bugs and decisions from Stage 3
+1. **Tight glyph boxes made uneven highlights.** Words without ascenders or descenders were shorter, and single-column IoU was 0.75–0.78. Switched to loose boxes (ADR-0003 note). Documents read before this change keep tight boxes until re-read; their highlights are still correct, just less even.
+2. **Drizzle expands JS arrays into tuples**, which Postgres won't cast to arrays. Lists are now passed as one bound parameter.
+3. **`HashMap.merge` and the zlib binding were JVM- or Android-only.** The iOS compile caught both.
+4. **Thumbnails missing on the search screen.** The loader is now provided app-wide.
+5. **`connectedAndroidTest` uninstalls the app (and its data)** after running. This only affects evidence runs; you need to sign in again afterwards.
+
+### Outstanding (carried)
+- CI has never run; the repos still aren't pushed.
+- iOS viewer and search are compiled but not run.
+- **Not built yet:**
+  - page tiling for very large pages (pages render at screen width, capped at 1600 px);
+  - a performance test for 5,000+ documents on the server (PERF-1, Stage 5).
+- Writing 5,000 cards on first sync takes ~37 s on the emulator. Fine for a background sync; consider batching larger transactions if it matters.
+- Back-from-citation (VIEW-4 second half) arrives with Stage 6.
+- The design's "Summary / Ask about this document" viewer footer buttons arrive with Stages 4 and 6.
 
 ## Stage 2 record (branch `stage-2-documents`)
 

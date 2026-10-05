@@ -5,8 +5,12 @@ import type { SearchQueryDto } from './search.dto.js';
  * Document filters shared by lexical, semantic and hybrid retrieval. They go *inside* each query's
  * candidate set (alias `d` = documents), never after ranking (SRCH-3).
  */
-export function filters(q: SearchQueryDto): SQL {
+/** Ask scopes a conversation to chosen documents (internal: not a search API parameter). */
+export type RetrievalFilters = SearchQueryDto & { documentIds?: string[] };
+
+export function filters(q: RetrievalFilters): SQL {
   const parts: SQL[] = [];
+  if (q.documentIds?.length) parts.push(sql`and d.id = any(${pgArray(q.documentIds)}::uuid[])`);
   if (q.categoryIds?.length) {
     parts.push(sql`and exists (select 1 from document_categories dc where dc.document_id = d.id
       and dc.category_id = any(${pgArray(q.categoryIds)}::uuid[]))`);

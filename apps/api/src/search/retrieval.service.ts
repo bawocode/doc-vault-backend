@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { DbService } from '../db/db.service.js';
-import type { SearchQueryDto } from './search.dto.js';
-import { filters, pgArray } from './sql-filters.js';
+import { filters, pgArray, type RetrievalFilters } from './sql-filters.js';
 import { VectorIndex } from './vector-index.js';
 
 /** Reciprocal-rank-fusion constant (ARCH p.5, ADR-0002). */
@@ -46,7 +45,7 @@ export class RetrievalService {
 
   async retrieve(
     userId: string,
-    q: SearchQueryDto,
+    q: RetrievalFilters,
     topK = 10,
   ): Promise<{ chunks: RetrievedChunk[]; degraded: boolean }> {
     let vector: number[] | null = null;

@@ -10,7 +10,7 @@ import type { Env } from '../config/env.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { REDIS } from '../infra/infra.module.js';
 import type { SearchHitDto, SearchQueryDto } from './search.dto.js';
-import { filters, pgArray } from './sql-filters.js';
+import { filters, pgArray, type RetrievalFilters } from './sql-filters.js';
 
 const QUERY_CACHE_TTL_S = 24 * 3600;
 
@@ -63,7 +63,7 @@ export class VectorIndex {
     tx: Tx,
     userId: string,
     vector: number[],
-    q: SearchQueryDto,
+    q: RetrievalFilters,
     limit: number,
     excludeDocs: string[] = [],
   ): Promise<VectorHit[]> {

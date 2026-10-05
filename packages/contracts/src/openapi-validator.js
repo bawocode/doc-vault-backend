@@ -97,3 +97,12 @@ export function assertQueuePayload(def, data) {
   const validate = queueAjv.compile({ $ref: `queue#/$defs/${def}` });
   if (!validate(data)) throw new Error(`${def}: ${queueAjv.errorsText(validate.errors, { dataVar: 'job.data' })}`);
 }
+
+// --- Ask stream events (schemas/ask-stream.schema.json)
+const askSchema = JSON.parse(readFileSync(new URL('../schemas/ask-stream.schema.json', import.meta.url), 'utf8'));
+const askValidate = queueAjv.compile(askSchema);
+
+/** Throws if one Ask SSE event's data doesn't satisfy ask-stream.schema.json. */
+export function assertAskEvent(data) {
+  if (!askValidate(data)) throw new Error(`ask event: ${queueAjv.errorsText(askValidate.errors, { dataVar: 'event' })}`);
+}

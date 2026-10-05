@@ -72,6 +72,17 @@ export const envSchema = z
         }
       }),
     AI_SUMMARY_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+    // --- Ask (Stage 6)
+    // Whole answer stream. A self-hosted CPU model needs minutes; hosted models, well under one.
+    AI_ANSWER_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
+    // Passages given to the model (data-flows §8–10: top 10, plus earlier cited ones up to 14).
+    ASK_TOP_K: z.coerce.number().int().min(1).max(20).default(10),
+    ASK_MAX_PASSAGES: z.coerce.number().int().min(1).max(30).default(14),
+    // Drop answer sentences that cite nothing (data-flows §8–10 strict mode).
+    ASK_STRICT: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
 
     // --- embeddings (ADR-0009, Stage 5). Changing model or provider means bumping EMBEDDING_VERSION
     // and re-indexing (reindex.cli), so vectors from different models are never compared.

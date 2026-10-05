@@ -46,6 +46,20 @@ export class PurgeProcessor {
     const objectsDeleted = await this.storage.deletePrefix(storageKeys.documentPrefix(userId, documentId));
 
     const rowDeleted = await this.db.withUserTx(userId, async (tx) => {
+      // Saved answers keep their text, but citations of this document lose title, page and quote
+      // (ASK-14, data-flows §11). Done before the delete, which cascades message_sources away.
+      await tx.execute(sql`
+        update messages set citations = (
+          select jsonb_agg(
+            case when e->>'documentId' = ${documentId}
+              then jsonb_build_object('index', e->'index', 'chunkId', e->'chunkId', 'documentId', e->'documentId',
+                'documentTitle', '', 'page', 0, 'quote', '', 'headingPath', '[]'::jsonb, 'charRange', '[0,0]'::jsonb,
+                'deleted', true)
+              else e end
+            order by ord)
+          from jsonb_array_elements(citations) with ordinality as x(e, ord))
+        where citations is not null
+          and id in (select message_id from message_sources where document_id = ${documentId})`);
       const deleted = await tx
         .delete(documents)
         .where(

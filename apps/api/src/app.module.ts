@@ -15,6 +15,7 @@ import { StorageModule } from './storage/storage.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { SearchModule } from './search/search.module.js';
+import { AnswersModule } from './answers/answers.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { SyncModule } from './sync/sync.module.js';
     DocumentsModule,
     SyncModule,
     SearchModule,
+    AnswersModule,
   ],
   controllers: [HealthController],
 })

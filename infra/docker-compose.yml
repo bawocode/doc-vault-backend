@@ -82,6 +82,24 @@ services:
       timeout: 3s
       retries: 30
 
+  # Optional self-hosted open model (ADR-0009; docs/evals/stage4-selfhost-trial.md). CPU llama.cpp
+  # server with an OpenAI-compatible API. Start with: docker compose --profile llm up -d llm
+  # Put the GGUF file in ~/.cache/docvault-models first. Then in .env:
+  # AI_PROVIDER=openai-compatible, AI_BASE_URL=http://localhost:58080, AI_MODEL=qwen3-4b,
+  # AI_EXTRA_BODY={"chat_template_kwargs":{"enable_thinking":false}}
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: ["llm"]
+    command: ["-m", "/models/Qwen3-4B-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-t", "6", "--jinja", "--alias", "qwen3-4b"]
+    ports: ["58080:8080"]
+    volumes:
+      - ${HOME}/.cache/docvault-models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
 volumes:
   pgdata:
   redisdata:

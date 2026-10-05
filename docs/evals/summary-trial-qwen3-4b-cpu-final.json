@@ -1,0 +1,405 @@
+[
+ {
+  "id": "lease",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 46762,
+  "inputTokens": 571,
+  "outputTokens": 260,
+  "factRecall": 0.75,
+  "missedFacts": [
+   "two months"
+  ],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Flat 4B Tenancy",
+   "summary": "Tenancy agreement for Flat 4B in Leeds from 1 September 2026 to 31 August 2027 with monthly rent of £1,250 and a deposit of £1,442.",
+   "keyPoints": [
+    {
+     "text": "The tenancy starts on 1 September 2026 and ends on 31 August 2027.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Rent is £1,250 per month, paid in advance by standing order.",
+     "chunkOrdinals": [
+      2
+     ]
+    },
+    {
+     "text": "A deposit of £1,442 is held in a protection service and returned within ten days of the tenancy ending.",
+     "chunkOrdinals": [
+      3
+     ]
+    }
+   ],
+   "tags": [
+    "tenancy",
+    "rent",
+    "deposit"
+   ],
+   "suggestedCategory": "Personal",
+   "docType": "lease",
+   "exampleQuestions": [
+    "What is the start date of the tenancy?",
+    "How much is the deposit and when is it returned?"
+   ]
+  }
+ },
+ {
+  "id": "payslip",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 39764,
+  "inputTokens": 530,
+  "outputTokens": 257,
+  "factRecall": 0.6666666666666666,
+  "missedFacts": [
+   "meridian analytics"
+  ],
+  "categoryCorrect": false,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Payslip Sep 2026",
+   "summary": "September 2026 pay slip for Ada Okafor showing gross pay of £4,875 and net pay of £3,812.40.",
+   "keyPoints": [
+    {
+     "text": "Pay period for September 2026 ended on 30 September 2026.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "Basic salary was £4,875.00 with no overtime pay.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Total deductions of £1,306.35 included income tax, national insurance, and pension contribution.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "employee",
+    "salary",
+    "deductions",
+    "bank transfer",
+    "pension"
+   ],
+   "suggestedCategory": "Work",
+   "docType": "payslip",
+   "exampleQuestions": [
+    "What was Ada Okafor's gross pay for September 2026?",
+    "How much was deducted from Ada Okafor's salary in September 2026?"
+   ]
+  }
+ },
+ {
+  "id": "insurance",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 41404,
+  "inputTokens": 560,
+  "outputTokens": 258,
+  "factRecall": 0.75,
+  "missedFacts": [
+   "30 days"
+  ],
+  "categoryCorrect": false,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Home insurance policy",
+   "summary": "Home insurance for 14 Harbour Lane, Lekki, Lagos, covering buildings and contents with an annual excess of ₦250,000.",
+   "keyPoints": [
+    {
+     "text": "The policy is valid from 1 September 2026 to 31 August 2027.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "An excess of ₦250,000 applies to each claim, except for glass breakage.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "The policy will renew on 1 September 2027 unless cancelled in writing at least 14 days before that date.",
+     "chunkOrdinals": [
+      3
+     ]
+    }
+   ],
+   "tags": [
+    "home",
+    "insurance",
+    "renewal",
+    "excess",
+    "claim"
+   ],
+   "suggestedCategory": "Finance",
+   "docType": "insurance policy",
+   "exampleQuestions": [
+    "What is the period of cover for this home insurance policy?",
+    "What is the excess amount for claims under this policy?"
+   ]
+  }
+ },
+ {
+  "id": "contract",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 37152,
+  "inputTokens": 476,
+  "outputTokens": 240,
+  "factRecall": 1,
+  "missedFacts": [],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Employment contract",
+   "summary": "Employment contract between Meridian Analytics Ltd and Ada Okafor starting 1 November 2026 with a salary of £58,500 annual, paid monthly.",
+   "keyPoints": [
+    {
+     "text": "Probation period of three months with one-week written notice for termination.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Annual salary of £58,500 paid monthly in arrears on the last working day of each month.",
+     "chunkOrdinals": [
+      2
+     ]
+    },
+    {
+     "text": "After probation, either party may terminate the contract with 30 days written notice.",
+     "chunkOrdinals": [
+      3
+     ]
+    }
+   ],
+   "tags": [
+    "employment",
+    "probation",
+    "salary",
+    "termination"
+   ],
+   "suggestedCategory": "Work",
+   "docType": "employment contract",
+   "exampleQuestions": [
+    "What is the start date of the employment?",
+    "How long is the probation period and what is the notice period for termination during probation?"
+   ]
+  }
+ },
+ {
+  "id": "invoice",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 41280,
+  "inputTokens": 480,
+  "outputTokens": 242,
+  "factRecall": 0.6666666666666666,
+  "missedFacts": [
+   "0042"
+  ],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Invoice for Office Chairs",
+   "summary": "Meridian Analytics Ltd owes Rowan Supplies Ltd £2,160 for 12 ergonomic office chairs with 20% VAT, due by 31 October 2026.",
+   "keyPoints": [
+    {
+     "text": "Meridian Analytics Ltd must pay £2,160 by 31 October 2026.",
+     "chunkOrdinals": [
+      0,
+      1
+     ]
+    },
+    {
+     "text": "The invoice includes 12 chairs at £150 each, totaling £1,800 before VAT.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Late payments incur 2% monthly interest.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "office furniture",
+    "invoice",
+    "vAT",
+    "payment terms"
+   ],
+   "suggestedCategory": "Finance",
+   "docType": "invoice",
+   "exampleQuestions": [
+    "What is the total amount due for the office chairs?",
+    "What is the deadline for paying the invoice?"
+   ]
+  }
+ },
+ {
+  "id": "manual",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 34178,
+  "inputTokens": 464,
+  "outputTokens": 223,
+  "factRecall": 1,
+  "missedFacts": [],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Nova X2 manual",
+   "summary": "Manual for the Nova X2 smartphone covering setup, battery care, software updates, and troubleshooting.",
+   "keyPoints": [
+    {
+     "text": "Fast charging requires a 33 W charger and avoids direct sunlight.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Software updates are installed via Settings › System › Update with a battery above 30 percent.",
+     "chunkOrdinals": [
+      2
+     ]
+    },
+    {
+     "text": "To force a restart, hold Power and Volume Down together for 10 seconds without data loss.",
+     "chunkOrdinals": [
+      3
+     ]
+    }
+   ],
+   "tags": [
+    "smartphone",
+    "manual",
+    "battery",
+    "software",
+    "troubleshooting"
+   ],
+   "suggestedCategory": "Manuals",
+   "docType": "manual",
+   "exampleQuestions": [
+    "How do I perform a forced restart on my Nova X2?",
+    "What is the required charging speed for the Nova X2?"
+   ]
+  }
+ },
+ {
+  "id": "medical",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 35006,
+  "inputTokens": 447,
+  "outputTokens": 221,
+  "factRecall": 1,
+  "missedFacts": [],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Clinic Letter",
+   "summary": "A letter from Westfield Medical Practice confirming a care plan for a patient with a HbA1c result of 52 mmol/mol, including medication and follow-up tests.",
+   "keyPoints": [
+    {
+     "text": "Start metformin 500 mg once daily with the evening meal.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Book a repeat blood test for the week of 23 November 2026.",
+     "chunkOrdinals": [
+      2
+     ]
+    },
+    {
+     "text": "Schedule a review appointment on 3 December 2026.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "medical",
+    "care plan",
+    "blood test"
+   ],
+   "suggestedCategory": "Personal",
+   "docType": "clinic letter",
+   "exampleQuestions": [
+    "What is the care plan for the patient?",
+    "When is the next blood test scheduled?"
+   ]
+  }
+ },
+ {
+  "id": "meeting",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 38122,
+  "inputTokens": 483,
+  "outputTokens": 238,
+  "factRecall": 1,
+  "missedFacts": [],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Atlas Steering Committee Minutes",
+   "summary": "Status update on a software migration project with a launch date of 14 November 2026 and budget under forecast.",
+   "keyPoints": [
+    {
+     "text": "The project is 82% migrated to the new platform, with a launch date delayed to 14 November 2026.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Budget is 6% under forecast at the end of September, with no contingency spent.",
+     "chunkOrdinals": [
+      2
+     ]
+    },
+    {
+     "text": "J. Silva must confirm the revised cut-over plan by 9 October 2026, and R. Park must brief the support team before launch.",
+     "chunkOrdinals": [
+      3
+     ]
+    }
+   ],
+   "tags": [
+    "software",
+    "migration",
+    "launch",
+    "budget",
+    "project"
+   ],
+   "suggestedCategory": "Work",
+   "docType": "minutes",
+   "exampleQuestions": [
+    "What is the current status of the software migration?",
+    "What is the revised launch date for the project?"
+   ]
+  }
+ }
+]

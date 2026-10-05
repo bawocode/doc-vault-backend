@@ -1,0 +1,404 @@
+[
+ {
+  "id": "lease",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 54167,
+  "inputTokens": 469,
+  "outputTokens": 245,
+  "factRecall": 0.75,
+  "missedFacts": [
+   "two months"
+  ],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Flat 4B Tenancy",
+   "summary": "Ada Okafor's tenancy for Flat 4B from 1 September 2026 to 31 August 2027 with a £1,250 monthly rent and a £1,442 deposit.",
+   "keyPoints": [
+    {
+     "text": "Agreement signed on 18 August 2026 for Flat 4B.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "Tenancy runs from 1 September 2026 to 31 August 2027.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Monthly rent is £1,250 payable in advance by standing order.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "tenancy",
+    "rent",
+    "deposit"
+   ],
+   "suggestedCategory": "Personal",
+   "docType": "lease",
+   "exampleQuestions": [
+    "What is the start date of the tenancy?",
+    "How much is the monthly rent?"
+   ]
+  }
+ },
+ {
+  "id": "payslip",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 83734,
+  "inputTokens": 428,
+  "outputTokens": 323,
+  "factRecall": 0.6666666666666666,
+  "missedFacts": [
+   "meridian analytics"
+  ],
+  "categoryCorrect": false,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Payslip Sep 2026",
+   "summary": "Ada Okafor's September 2026 pay details: basic salary £4,875, net pay £3,812.40, and total deductions £1,306.35.",
+   "keyPoints": [
+    {
+     "text": "Employee: Ada Okafor, employee number 00417. Pay period: September 2026. Pay date: 30 September 2026.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "Basic salary £4,875.00. Overtime £0.00. Gross pay £4,875.00.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Income tax £742.60. National Insurance £320.00. Pension contribution 5 percent £243.75. Total deductions £1,306.35.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "work",
+    "finance",
+    "personal"
+   ],
+   "suggestedCategory": "Work",
+   "docType": "payslip",
+   "exampleQuestions": [
+    "What was Ada Okafor's basic salary for September 2026?",
+    "How much was deducted from Ada Okafor's pay in September 2026?"
+   ]
+  }
+ },
+ {
+  "id": "insurance",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 68848,
+  "inputTokens": 458,
+  "outputTokens": 294,
+  "factRecall": 0.5,
+  "missedFacts": [
+   "1 september 2027",
+   "30 days"
+  ],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Home Insurance Policy",
+   "summary": "Chidi Nwosu's home at 14 Harbour Lane, Lekki, Lagos is insured from September 2026 to August 2027 with coverage details.",
+   "keyPoints": [
+    {
+     "text": "Policyholder: Chidi Nwosu. Property insured: 14 Harbour Lane, Lekki, Lagos. Period of cover: 1 September 2026 to 31 August 2027.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "An excess of ₦250,000 applies to each claim under this policy, except claims for glass breakage, where no excess is payable.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Buildings are covered for the rebuild cost. Contents are covered up to ₦40,000,000. Accidental damage is included.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "home",
+    "insurance",
+    "coverage"
+   ],
+   "suggestedCategory": "Personal",
+   "docType": "insurance policy",
+   "exampleQuestions": [
+    "Who is the policyholder of the home insurance policy?",
+    "What is the coverage period for the home insurance policy?"
+   ]
+  }
+ },
+ {
+  "id": "contract",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 54495,
+  "inputTokens": 374,
+  "outputTokens": 211,
+  "factRecall": 0.75,
+  "missedFacts": [
+   "30 days"
+  ],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Employment Contract",
+   "summary": "Ada Okafor's employment with Meridian Analytics Ltd starts on 1 November 2026 as a Senior Data Analyst with an annual salary of £58,500.",
+   "keyPoints": [
+    {
+     "text": "Employment begins on 1 November 2026.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "Probation period is the first three months.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Annual salary is £58,500, paid monthly in arrears.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "work",
+    "employment",
+    "salary"
+   ],
+   "suggestedCategory": "Work",
+   "docType": "employment contract",
+   "exampleQuestions": [
+    "What is Ada Okafor's job title?",
+    "How is the salary paid?"
+   ]
+  }
+ },
+ {
+  "id": "invoice",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 51041,
+  "inputTokens": 378,
+  "outputTokens": 250,
+  "factRecall": 0.6666666666666666,
+  "missedFacts": [
+   "0042"
+  ],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Invoice for Office Chairs",
+   "summary": "Meridian Analytics Ltd is billed £2,160 for twelve ergonomic office chairs with 20% VAT, due by 31 October 2026.",
+   "keyPoints": [
+    {
+     "text": "Invoice to Meridian Analytics Ltd on 1 October 2026, due by 31 October 2026.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "Twelve ergonomic office chairs at £150 each, totaling £1,800 with £360 VAT.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Payment is due within 30 days, with 2% monthly interest for late payments.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "invoice",
+    "office furniture",
+    "vAT",
+    "payment terms"
+   ],
+   "suggestedCategory": "Finance",
+   "docType": "invoice",
+   "exampleQuestions": [
+    "What is the total amount due for the invoice?",
+    "What are the payment terms for this invoice?"
+   ]
+  }
+ },
+ {
+  "id": "manual",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 47022,
+  "inputTokens": 362,
+  "outputTokens": 205,
+  "factRecall": 0.6666666666666666,
+  "missedFacts": [
+   "10 seconds"
+  ],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Nova X2 Owner's Manual",
+   "summary": "Manual for the Nova X2 smartphone covering setup, battery care, software updates, and troubleshooting.",
+   "keyPoints": [
+    {
+     "text": "Manual covers setup, battery care, software updates, and troubleshooting.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "Fast charging requires the supplied 33 W charger.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Updates are installed from Settings › System › Update.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "smartphone",
+    "manual",
+    "battery",
+    "software",
+    "troubleshooting"
+   ],
+   "suggestedCategory": "Manuals",
+   "docType": "manual",
+   "exampleQuestions": [
+    "How do I update the software on my Nova X2?",
+    "What should I do if my Nova X2 stops responding?"
+   ]
+  }
+ },
+ {
+  "id": "medical",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 49863,
+  "inputTokens": 345,
+  "outputTokens": 246,
+  "factRecall": 1,
+  "missedFacts": [],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Care Plan Confirmation",
+   "summary": "Confirmation of care plan for Ms Okafor with Dr Patel, including medication and follow-up appointments.",
+   "keyPoints": [
+    {
+     "text": "Care plan confirmed for Ms Okafor following her appointment with Dr Patel on 28 September 2026.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "Start metformin 500 mg once daily with evening meal due to HbA1c result of 52 mmol/mol.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Repeat blood test scheduled for week of 23 November 2026 and review appointment on 3 December 2026.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "medical",
+    "care",
+    "appointment",
+    "blood test",
+    "medication"
+   ],
+   "suggestedCategory": "Personal",
+   "docType": "medical",
+   "exampleQuestions": [
+    "What is the care plan for Ms Okafor?",
+    "When is the next review appointment scheduled?"
+   ]
+  }
+ },
+ {
+  "id": "meeting",
+  "ok": true,
+  "validFirstTry": true,
+  "attempts": 1,
+  "latencyMs": 51270,
+  "inputTokens": 381,
+  "outputTokens": 245,
+  "factRecall": 1,
+  "missedFacts": [],
+  "categoryCorrect": true,
+  "badOrdinals": 0,
+  "summary": {
+   "title": "Atlas Steering Committee Minutes",
+   "summary": "Steering committee meeting on 2 October 2026 discusses project status and budget updates.",
+   "keyPoints": [
+    {
+     "text": "Meeting held on 2 October 2026 with attendees including K. Mensah, A. Okafor, J. Silva, and R. Park.",
+     "chunkOrdinals": [
+      0
+     ]
+    },
+    {
+     "text": "82 percent of services have migrated to the new platform, with a launch date of 14 November 2026 due to a two-week delay.",
+     "chunkOrdinals": [
+      1
+     ]
+    },
+    {
+     "text": "Budget spend is 6 percent under forecast at the end of September, with the contingency fund remaining untouched.",
+     "chunkOrdinals": [
+      2
+     ]
+    }
+   ],
+   "tags": [
+    "project",
+    "budget",
+    "meeting"
+   ],
+   "suggestedCategory": "Work",
+   "docType": "minutes",
+   "exampleQuestions": [
+    "Who were the attendees of the Atlas Steering Committee meeting?",
+    "What is the current status of the platform migration?"
+   ]
+  }
+ }
+]

@@ -100,3 +100,12 @@ Results always include `usage` and a normalised error class: `RateLimited` | `Ti
   - *Costs:* a GPU host for usable latency; CPU inference with a small quantised model is viable for summaries (tens of seconds per document) but not for streaming answers. Grounded answers with exact citations (Stage 6) are where smaller open models fall furthest behind frontier models.
   - *Embeddings* (Stage 5) are the easiest piece to self-host: a CPU embedding model is practical.
   - *A free spike is possible:* run a small model locally and compare summary quality and latency on the fixtures against the schema.
+
+## Self-hosted trial (2026-10-05)
+
+`OpenAICompatibleChatModel` (`AI_PROVIDER=openai-compatible`) was built and tried with Qwen3-4B (Apache-2.0) on CPU llama.cpp. Full results: `docs/evals/stage4-selfhost-trial.md`.
+
+- **Summaries:** valid JSON every time, ~85 % of key facts on the card, ~40–55 s per document on an Intel CPU, about one factual slip per 8 documents. Viable for background summaries, since the user edits cards and confirms categories.
+- **Ask:** not viable on CPU.
+- **Prompt:** the summary prompt was revised during the trial (key points from the whole document, phrased rather than copied, exact amounts and periods). The revision applies to every provider.
+- **Not yet decided:** the provider for production summaries and for Ask.

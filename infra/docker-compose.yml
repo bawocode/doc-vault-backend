@@ -90,7 +90,11 @@ services:
   llm:
     image: ghcr.io/ggml-org/llama.cpp:server
     profiles: ["llm"]
-    command: ["-m", "/models/Qwen3-4B-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-t", "6", "--jinja", "--alias", "qwen3-4b"]
+    # One slot with the whole 8k context (an Ask prompt with 10–14 passages is ~2–3k tokens; with the
+    # prompt cache off, llama.cpp would otherwise split the context across 4 slots). --cache-ram 0:
+    # the default 8 GiB prompt cache can exhaust Docker's memory (it did for the embed service).
+    command: ["-m", "/models/Qwen3-4B-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-np", "1", "--cache-ram", "0", "-t", "6", "--jinja", "--alias", "qwen3-4b"]
+    mem_limit: 4g
     ports: ["58080:8080"]
     volumes:
       - ${HOME}/.cache/docvault-models:/models:ro

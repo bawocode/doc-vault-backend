@@ -225,9 +225,22 @@ describe(`retrieval eval (${label})`, () => {
       '',
       ...negativeLines,
     );
+    // R-17 gate (agreed 2026-10-05): hybrid document and passage recall@10 ≥ 95 % on golden set v2.
+    // Enforced for real embedding models only; the fake embedder is a plumbing baseline.
+    const gate = metric('all', 'hyb');
+    const gated = Boolean(process.env.EVAL_EMBED_BASE_URL);
+    const pass = gate.docRecall >= 0.95 && gate.passageRecall >= 0.95;
+    lines.push(
+      '',
+      `R-17 gate (hybrid document and passage recall@10 ≥ 95 %): ${gated ? (pass ? '**PASS**' : '**FAIL**') : 'not applied (fake embedder)'} — document ${pct(gate.docRecall)}, passage ${pct(gate.passageRecall)}.`,
+    );
     mkdirSync(OUT, { recursive: true });
     writeFileSync(`${OUT}retrieval-${label}.md`, `${lines.join('\n')}\n`);
     console.log(lines.join('\n'));
     expect(results).toHaveLength(GOLDEN_QUERIES.length);
+    if (gated) {
+      expect(gate.docRecall).toBeGreaterThanOrEqual(0.95);
+      expect(gate.passageRecall).toBeGreaterThanOrEqual(0.95);
+    }
   });
 });

@@ -49,7 +49,7 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| R-17: recall@10 baseline recorded | **Verified**; baseline proposed for your agreement | `docs/evals/retrieval-qwen3-embedding-0.6b.md`. Document recall@10: 100 % for exact-wording and for reworded queries (keyword search alone: 94 % / 5 %). Hybrid passage recall@10: 100 %. MRR: 0.99. Proposed gate: document recall@10 ≥ 95 % and passage recall@10 ≥ 95 % on golden set v2. |
+| R-17: recall@10 baseline recorded | **Verified**; gate agreed 2026-10-05 (≥ 95 % document and passage recall@10, enforced by the eval) | `docs/evals/retrieval-qwen3-embedding-0.6b.md`. Document recall@10: 100 % for exact-wording and for reworded queries (keyword search alone: 94 % / 5 %). Hybrid passage recall@10: 100 %. MRR: 0.99. Proposed gate: document recall@10 ≥ 95 % and passage recall@10 ≥ 95 % on golden set v2. |
 | PERF-1: hybrid p95 < 400 ms on a 5k-document / ~600k-chunk user | **Partly verified** | Semantic leg: worst p95 129 ms with the query embedding cached (`docs/evals/semantic-perf.md`; 825k chunks, 7 users). Not measured: the lexical leg and full hybrid at that scale (synthetic text). A cold query embedding adds 266 / 335 ms on this CPU. |
 | SRCH-2: no reordering when semantic results arrive | **Verified** | `SearchMergeTest` and `SearchViewModelTest` (related rows below the keyword rows; a document appears once). Emulator: a reworded query showed 0 keyword matches, then "Related by meaning" with the lease's "Late fees" passage first. |
 | SRCH-3: filters inside the vector query | **Verified** | `semantic.int-spec.ts`: with limit 1, the filtered document is still found. The benchmark's filtered runs show 100 % recall. |
@@ -91,7 +91,6 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 
 ### Outstanding
 - **Your decisions:**
-  - Agree the R-17 gate (proposed: ≥ 95 % document and passage recall@10 on golden set v2).
   - Embedding hardware for production. The Intel dev CPU embeds about 2.6 s per real chunk (a 100-page document ≈ 9 min in the background), and a cold query costs ~0.3 s. A dedicated query server, or faster CPU or GPU, keeps cold searches under budget.
 - **Not measured:**
   - PERF-1's lexical leg and full hybrid at 600k chunks; needs a realistic-text synthetic corpus.

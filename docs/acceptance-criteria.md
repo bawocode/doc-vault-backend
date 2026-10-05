@@ -49,7 +49,7 @@ Status: **Reviewed (Phase 1) and current.**
 - **SRCH-3** Category, tag, type and date filters are applied inside both the lexical and vector queries (asserted on the query plan or SQL), never after ranking. `[int]`
 - **SRCH-13** A document still processing appears in keyword search only once its text is extracted. It never appears in semantic search before its embeddings exist. `[int]`
 - **PERF-1** Server hybrid search p95 under 400 ms on a synthetic 5,000-document / ~600k-chunk user. `[perf]`
-- **R-17** Retrieval eval: recall@10 ≥ agreed baseline (set at Stage 5) on the golden set. Reported per run. `[eval]`
+- **R-17** Retrieval eval: hybrid document recall@10 ≥ 95 % and passage recall@10 ≥ 95 % on golden set v2 (agreed 2026-10-05; baseline 100 % / 100 % with Qwen3-Embedding-0.6B). Reported per run; `pnpm eval:retrieval` fails below the gate for a real embedding model. `[eval]`
 
 ## Viewer (P1–P2)
 

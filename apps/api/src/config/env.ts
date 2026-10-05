@@ -79,7 +79,11 @@ export const envSchema = z
     EMBED_BASE_URL: url.optional(),
     EMBED_MODEL: z.string().min(1).optional(),
     EMBED_API_KEY: z.string().min(1).optional(),
-    EMBED_QUERY_PREFIX: z.string().optional(),
+    // Env files and secret stores carry the newline as a literal "\n"; the model needs a real one.
+    EMBED_QUERY_PREFIX: z
+      .string()
+      .optional()
+      .transform((v) => v?.replaceAll(String.raw`\n`, '\n')),
     EMBEDDING_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
     EMBED_BATCH: z.coerce.number().int().min(1).max(256).default(32),
     EMBED_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),

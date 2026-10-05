@@ -100,6 +100,21 @@ services:
       timeout: 3s
       retries: 30
 
+  # Self-hosted embedding model (Stage 5): Qwen3-Embedding-0.6B, 1024-d, Apache-2.0.
+  # `docker compose --profile embed up -d embed`. Last-token pooling is what this model expects.
+  embed:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: ["embed"]
+    command: ["-m", "/models/Qwen3-Embedding-0.6B-Q8_0.gguf", "--embedding", "--pooling", "last", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-b", "8192", "-ub", "8192", "-t", "4", "--alias", "qwen3-embedding-0.6b"]
+    ports: ["58081:8080"]
+    volumes:
+      - ${HOME}/.cache/docvault-models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
 volumes:
   pgdata:
   redisdata:

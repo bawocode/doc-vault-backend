@@ -16,6 +16,11 @@ describe('loadEnv', () => {
     expect(env.S3_FORCE_PATH_STYLE).toBe(false);
   });
 
+  it('decodes a literal \\n in the embedding query prefix', () => {
+    const env = loadEnv({ ...valid, EMBED_QUERY_PREFIX: String.raw`Instruct: find it\nQuery: ` });
+    expect(env.EMBED_QUERY_PREFIX).toBe('Instruct: find it\nQuery: ');
+  });
+
   it('fails fast listing every missing variable', () => {
     expect(() => loadEnv({})).toThrow(EnvValidationError);
     try {

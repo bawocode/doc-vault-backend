@@ -77,6 +77,8 @@ export const envSchema = z
     // and re-indexing (reindex.cli), so vectors from different models are never compared.
     EMBED_PROVIDER: z.enum(['fake', 'openai-compatible']).default('fake'),
     EMBED_BASE_URL: url.optional(),
+    // Optional second server (same model) for search queries, so they never wait behind document batches.
+    EMBED_QUERY_BASE_URL: url.optional(),
     EMBED_MODEL: z.string().min(1).optional(),
     EMBED_API_KEY: z.string().min(1).optional(),
     // Env files and secret stores carry the newline as a literal "\n"; the model needs a real one.

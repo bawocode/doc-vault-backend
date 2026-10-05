@@ -105,7 +105,12 @@ services:
   embed:
     image: ghcr.io/ggml-org/llama.cpp:server
     profiles: ["embed"]
-    command: ["-m", "/models/Qwen3-Embedding-0.6B-Q8_0.gguf", "--embedding", "--pooling", "last", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-b", "8192", "-ub", "8192", "-t", "4", "--alias", "qwen3-embedding-0.6b"]
+    # --cache-ram 0: llama.cpp caches prompts in RAM by default (8 GiB), which never helps embeddings
+    # (every chunk is new) and got this container OOM-killed during a reindex. Batches of 2048 tokens:
+    # an embedding input must fit one micro-batch, and chunks are ~500 tokens. 4 slots × 1024 context.
+    # Measured: ~2.8 GiB steady under a reindex (2.2 GiB working memory + the 0.65 GiB model).
+    command: ["-m", "/models/Qwen3-Embedding-0.6B-Q8_0.gguf", "--embedding", "--pooling", "last", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-np", "4", "-b", "2048", "-ub", "2048", "--cache-ram", "0", "-t", "6", "--alias", "qwen3-embedding-0.6b"]
+    mem_limit: 3g
     ports: ["58081:8080"]
     volumes:
       - ${HOME}/.cache/docvault-models:/models:ro

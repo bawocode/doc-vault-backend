@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
-import { EMBEDDER } from '../ai/ai.module.js';
+import { QUERY_EMBEDDER } from '../ai/ai.module.js';
 import { CircuitBreaker } from '../ai/circuit-breaker.js';
 import { type Embedder, toPgVector } from '../ai/embedder.js';
 import { ENV } from '../config/config.module.js';
@@ -39,7 +39,7 @@ export class VectorIndex {
 
   constructor(
     private readonly db: DbService,
-    @Inject(EMBEDDER) private readonly embedder: Embedder,
+    @Inject(QUERY_EMBEDDER) private readonly embedder: Embedder,
     @Inject(REDIS) private readonly redis: Redis,
     @Inject(ENV) private readonly env: Env,
   ) {}

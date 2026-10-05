@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { Redis } from 'ioredis';
 import { Client } from 'pg';
 import request from 'supertest';
-import { EMBEDDER } from '../../src/ai/ai.module.js';
+import { QUERY_EMBEDDER } from '../../src/ai/ai.module.js';
 import type { Embedder } from '../../src/ai/embedder.js';
 import { DbService } from '../../src/db/db.service.js';
 import { VectorIndex } from '../../src/search/vector-index.js';
@@ -182,7 +182,7 @@ describe('semantic search benchmark (PERF-1)', () => {
 
   /** Query vectors near the user's own topics, pre-seeded into the query-embedding cache. */
   async function seedQueries(u: BenchUser, userId: string): Promise<{ q: string; v: number[] }[]> {
-    const embedder = apps.prod.get<Embedder>(EMBEDDER);
+    const embedder = apps.prod.get<Embedder>(QUERY_EMBEDDER);
     const out: { q: string; v: number[] }[] = [];
     for (let i = 0; i < QUERIES; i++) {
       const r = await pg.query<{ v: string }>(

@@ -23,6 +23,7 @@ async function main() {
        where d.status in ('processing','ready') and c.embedding_version is distinct from $1`,
       [env.EMBEDDING_VERSION],
     );
+    const run = Date.now().toString(36);
     for (const r of rows) {
       await queue.add(
         'embed',
@@ -34,7 +35,12 @@ async function main() {
           reason: 'reindex',
         },
         {
-          jobId: `embed.${r.id}.${env.EMBEDDING_VERSION}`,
+          // A per-run id: completed ingest jobs keep `embed.{doc}.{version}` for 24 h, and BullMQ silently
+          // drops a new job whose id is still taken, so reusing it queued almost nothing. Re-embedding is
+          // idempotent, so overlapping with an in-flight ingest job is harmless.
+          jobId: `embed.${r.id}.${env.EMBEDDING_VERSION}.reindex-${run}`,
+          removeOnComplete: { age: 86_400, count: 10_000 },
+          removeOnFail: { age: 7 * 86_400 },
           attempts: 5,
           backoff: { type: 'exponential', delay: 15_000 },
           priority: 10,

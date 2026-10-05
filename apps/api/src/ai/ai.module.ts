@@ -9,6 +9,22 @@ import type { ChatModel } from './types.js';
 
 export const CHAT_MODEL = Symbol('CHAT_MODEL');
 export const EMBEDDER = Symbol('EMBEDDER');
+/**
+ * Embeds search queries. The same embedder unless EMBED_QUERY_BASE_URL points at a second server
+ * running the *same model*: on CPU, an interactive query otherwise queues behind a reindex's batches.
+ */
+export const QUERY_EMBEDDER = Symbol('QUERY_EMBEDDER');
+
+export function queryEmbedder(env: Env, documents: Embedder): Embedder {
+  return env.EMBED_PROVIDER === 'openai-compatible' && env.EMBED_QUERY_BASE_URL
+    ? new OpenAICompatibleEmbedder({
+        baseUrl: env.EMBED_QUERY_BASE_URL,
+        model: env.EMBED_MODEL!,
+        apiKey: env.EMBED_API_KEY,
+        queryPrefix: env.EMBED_QUERY_PREFIX,
+      })
+    : documents;
+}
 
 /**
  * Chooses the configured adapter (ADR-0009). Only the fake exists until a provider is chosen; adding
@@ -31,6 +47,7 @@ export const EMBEDDER = Symbol('EMBEDDER');
             })
           : new FakeEmbedder(),
     },
+    { provide: QUERY_EMBEDDER, inject: [ENV, EMBEDDER], useFactory: queryEmbedder },
     {
       provide: CHAT_MODEL,
       inject: [ENV],
@@ -49,6 +66,6 @@ export const EMBEDDER = Symbol('EMBEDDER');
       },
     },
   ],
-  exports: [CHAT_MODEL, EMBEDDER, AiUsageService],
+  exports: [CHAT_MODEL, EMBEDDER, QUERY_EMBEDDER, AiUsageService],
 })
 export class AiModule {}

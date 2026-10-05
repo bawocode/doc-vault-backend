@@ -43,6 +43,13 @@
       "when": 1791144879613,
       "tag": "0005_ai_security",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791225015806,
+      "tag": "0006_vector_index",
+      "breakpoints": true
     }
   ]
 }

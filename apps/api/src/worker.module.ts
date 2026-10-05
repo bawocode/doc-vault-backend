@@ -9,7 +9,8 @@ import { PurgeProcessor } from './jobs/processors/purge.processor.js';
 import { ReadinessService } from './jobs/processors/readiness.service.js';
 import { ReaperService } from './jobs/processors/reaper.service.js';
 import { AiModule } from './ai/ai.module.js';
-import { EmbedProcessor } from './jobs/processors/stage-placeholders.processor.js';
+import { EmbedProcessor } from './embed/embed.processor.js';
+import { EmbedService } from './embed/embed.service.js';
 import { SummariseProcessor } from './summarise/summarise.processor.js';
 import { SummariseService } from './summarise/summarise.service.js';
 import { WorkerRunner } from './jobs/worker.runner.js';
@@ -33,6 +34,7 @@ import { StorageModule } from './storage/storage.module.js';
     SummariseProcessor,
     SummariseService,
     EmbedProcessor,
+    EmbedService,
     ReaperService,
     WorkerRunner,
   ],

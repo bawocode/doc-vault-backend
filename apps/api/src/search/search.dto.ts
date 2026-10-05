@@ -113,3 +113,23 @@ export class SearchResponseDto {
   @ApiProperty({ type: [SearchHitDto] }) items!: SearchHitDto[];
   @ApiProperty({ description: 'Matching documents before the limit' }) total!: number;
 }
+
+export class SemanticQueryDto extends SearchQueryDto {
+  @ApiProperty({
+    required: false,
+    type: String,
+    description: 'Comma-separated document ids already shown (Mode A tail)',
+  })
+  @IsOptional()
+  @Transform(csv)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  exclude?: string[];
+}
+
+export class SemanticResponseDto {
+  @ApiProperty({ type: [SearchHitDto] }) items!: SearchHitDto[];
+  @ApiProperty({ description: 'True when the embedding service is unavailable (keyword results still work)' })
+  degraded!: boolean;
+}

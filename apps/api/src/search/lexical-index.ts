@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { type SQL, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { DbService } from '../db/db.service.js';
 import type { SearchHitDto, SearchQueryDto } from './search.dto.js';
 import { HL_START, HL_STOP, highlightedWords, locateInPage, parseHeadline } from './snippet.js';
+import { filters, pgArray } from './sql-filters.js';
 
 /** Keyword search engine behind an interface so it can be swapped if the eval justifies it (ADR-0002). */
 export abstract class LexicalIndex {
@@ -97,26 +98,6 @@ export class PostgresLexicalIndex extends LexicalIndex {
   }
 }
 
-function filters(q: SearchQueryDto): SQL {
-  const parts: SQL[] = [];
-  if (q.categoryIds?.length) {
-    parts.push(sql`and exists (select 1 from document_categories dc where dc.document_id = d.id
-      and dc.category_id = any(${pgArray(q.categoryIds)}::uuid[]))`);
-  }
-  if (q.tagIds?.length) {
-    parts.push(sql`and exists (select 1 from document_tags dt where dt.document_id = d.id
-      and dt.tag_id = any(${pgArray(q.tagIds)}::uuid[]))`);
-  }
-  if (q.types?.length) {
-    const fileTypes = q.types.filter((t) => t !== 'scanned');
-    const scanned = q.types.includes('scanned');
-    parts.push(sql`and (d.file_type = any(${pgArray(fileTypes)}) ${scanned ? sql`or d.ocr` : sql``})`);
-  }
-  if (q.addedFrom) parts.push(sql`and d.created_at >= ${q.addedFrom}::timestamptz`);
-  if (q.addedTo) parts.push(sql`and d.created_at < ${q.addedTo}::timestamptz`);
-  return sql.join(parts, sql` `);
-}
-
 function toHit(r: Row): SearchHitDto {
   const base = {
     kind: 'document' as const,
@@ -166,11 +147,5 @@ function toHit(r: Row): SearchHitDto {
     },
   };
 }
-
-/**
- * One bound parameter holding a whole list (Drizzle expands JS arrays into tuples). Values are
- * validated UUIDs, enum values or regconfig names, so the comma can't occur inside one.
- */
-const pgArray = (values: string[]): SQL => sql`string_to_array(${values.join(',')}, ',')`;
 
 const round = (n: number) => Math.round(n * 10_000) / 10_000;

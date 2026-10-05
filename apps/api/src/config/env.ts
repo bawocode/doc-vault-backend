@@ -73,6 +73,22 @@ export const envSchema = z
       }),
     AI_SUMMARY_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
 
+    // --- embeddings (ADR-0009, Stage 5). Changing model or provider means bumping EMBEDDING_VERSION
+    // and re-indexing (reindex.cli), so vectors from different models are never compared.
+    EMBED_PROVIDER: z.enum(['fake', 'openai-compatible']).default('fake'),
+    EMBED_BASE_URL: url.optional(),
+    EMBED_MODEL: z.string().min(1).optional(),
+    EMBED_API_KEY: z.string().min(1).optional(),
+    EMBED_QUERY_PREFIX: z.string().optional(),
+    EMBEDDING_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
+    EMBED_BATCH: z.coerce.number().int().min(1).max(256).default(32),
+    EMBED_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+    // Cosine distance above which a semantic match is too weak to show (tuned with the retrieval eval).
+    SEMANTIC_MAX_DISTANCE: z.coerce.number().min(0).max(2).default(0.75),
+    // Below this many embedded chunks a user's vectors are scanned exactly (perfect recall); above it the
+    // HNSW index is used. Set from the multi-tenant benchmark (ADR-0002).
+    SEMANTIC_EXACT_SCAN_MAX: z.coerce.number().int().min(0).default(20_000),
+
     // --- pipeline feature flags (Stage 5 turns embeddings on; until then readiness doesn't wait for them)
     SUMMARIES_ENABLED: z
       .enum(['true', 'false'])
@@ -80,7 +96,7 @@ export const envSchema = z
       .transform((v) => v === 'true'),
     EMBEDDINGS_ENABLED: z
       .enum(['true', 'false'])
-      .default('false')
+      .default('true')
       .transform((v) => v === 'true'),
 
     // --- mail
@@ -88,6 +104,20 @@ export const envSchema = z
     MAIL_FROM: z.string().default('DocVault <no-reply@docvault.local>'),
   })
   .superRefine((env, ctx) => {
+    if (env.EMBED_PROVIDER === 'openai-compatible' && (!env.EMBED_BASE_URL || !env.EMBED_MODEL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMBED_BASE_URL'],
+        message: 'EMBED_BASE_URL and EMBED_MODEL are required for openai-compatible',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.EMBEDDINGS_ENABLED && env.EMBED_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMBED_PROVIDER'],
+        message: 'the fake embedder must not be used in production',
+      });
+    }
     if (env.AI_PROVIDER === 'openai-compatible' && (!env.AI_BASE_URL || !env.AI_MODEL)) {
       ctx.addIssue({
         code: 'custom',

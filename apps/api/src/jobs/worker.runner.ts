@@ -5,7 +5,7 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { PurgeProcessor } from './processors/purge.processor.js';
 import { ReaperService } from './processors/reaper.service.js';
-import { EmbedProcessor } from './processors/stage-placeholders.processor.js';
+import { EmbedProcessor } from '../embed/embed.processor.js';
 import { SummariseProcessor } from '../summarise/summarise.processor.js';
 import { QUEUE_PREFIX, QUEUES, type QueueName } from './queues.js';
 import { QueueService } from './queue.service.js';
@@ -32,7 +32,7 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     this.consume(QUEUES.ingestSummarise, 8, 'IngestSummarise', (d, job) =>
       this.summarise.process(d as never, job),
     );
-    this.consume(QUEUES.ingestEmbed, 4, 'IngestEmbed', (d) => this.embed.process(d as never));
+    this.consume(QUEUES.ingestEmbed, 4, 'IngestEmbed', (d, job) => this.embed.process(d as never, job));
     this.consume(QUEUES.maintenance, 1, null, () => this.reaper.sweep());
     await this.queues
       .queue(QUEUES.maintenance)

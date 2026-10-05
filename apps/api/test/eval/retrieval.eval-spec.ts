@@ -12,7 +12,12 @@ import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
-import { GOLDEN_DOCS, GOLDEN_QUERIES, type GoldenQuery } from '../../src/ai/eval/retrieval-golden.js';
+import {
+  GOLDEN_DOCS,
+  GOLDEN_NEGATIVES,
+  GOLDEN_QUERIES,
+  type GoldenQuery,
+} from '../../src/ai/eval/retrieval-golden.js';
 import { EmbedService } from '../../src/embed/embed.service.js';
 import { LexicalIndex } from '../../src/search/lexical-index.js';
 import { RetrievalService } from '../../src/search/retrieval.service.js';
@@ -103,8 +108,14 @@ describe(`retrieval eval (${label})`, () => {
     const retrieval = app.get(RetrievalService);
     const byId = new Map([...docIds.entries()].map(([g, d]) => [d, g]));
     const chunkGolden = new Map([...chunkIds.entries()].map(([g, c]) => [c, g]));
-    const results: { q: GoldenQuery; lex: Ranked; sem: Ranked; hyb: Ranked; ms: Record<string, number> }[] =
-      [];
+    const results: {
+      q: GoldenQuery;
+      lex: Ranked;
+      sem: Ranked;
+      semScores: number[];
+      hyb: Ranked;
+      ms: Record<string, number>;
+    }[] = [];
     for (const q of GOLDEN_QUERIES) {
       const t0 = performance.now();
       const lex = await lexical.search(user.userId, { q: q.q, limit: 10 });
@@ -119,6 +130,7 @@ describe(`retrieval eval (${label})`, () => {
           doc: lex.items.map((i) => byId.get(i.documentId)!),
           chunk: lex.items.map((i) => chunkGolden.get(i.match?.chunkId ?? '') ?? ''),
         },
+        semScores: sem.items.map((i) => i.score),
         sem: {
           doc: sem.items.map((i) => byId.get(i.documentId)!),
           chunk: sem.items.map((i) => chunkGolden.get(i.match?.chunkId ?? '') ?? ''),
@@ -180,6 +192,39 @@ describe(`retrieval eval (${label})`, () => {
           `- (${r.q.kind}) "${r.q.q}" → expected ${r.q.doc}; ${rank < 0 ? 'not found' : `rank ${rank + 1}`}; top: ${r.hyb.doc.slice(0, 3).join(', ')}`,
         );
     }
+    // Distance calibration for SEMANTIC_MAX_DISTANCE: the correct document's distance vs. the
+    // nearest match for a query the library cannot answer.
+    const correct = results
+      .map((r) => {
+        const i = r.sem.doc.indexOf(r.q.doc);
+        return i < 0 ? undefined : 1 - r.semScores[i]!;
+      })
+      .filter((d): d is number => d !== undefined)
+      .sort((a, b) => a - b);
+    const negatives: number[] = [];
+    const negativeLines: string[] = [];
+    for (const q of GOLDEN_NEGATIVES) {
+      const sem = await vectors.search(user.userId, { q, limit: 1 }, []);
+      const top = sem.items[0];
+      if (!top) continue;
+      negatives.push(1 - top.score);
+      negativeLines.push(`- "${q}" → ${byId.get(top.documentId)} at ${(1 - top.score).toFixed(3)}`);
+    }
+    negatives.sort((a, b) => a - b);
+    const q = (xs: number[], p: number) => xs[Math.min(xs.length - 1, Math.floor(xs.length * p))]!.toFixed(3);
+    lines.push(
+      '',
+      '## Distance calibration (SEMANTIC_MAX_DISTANCE)',
+      '',
+      '| Set | n | min | p50 | p90 | max |',
+      '|---|---|---|---|---|---|',
+      `| Correct document (golden queries) | ${correct.length} | ${q(correct, 0)} | ${q(correct, 0.5)} | ${q(correct, 0.9)} | ${q(correct, 1)} |`,
+      `| Nearest match, unanswerable queries | ${negatives.length} | ${q(negatives, 0)} | ${q(negatives, 0.5)} | ${q(negatives, 0.9)} | ${q(negatives, 1)} |`,
+      '',
+      'Nearest match per unanswerable query:',
+      '',
+      ...negativeLines,
+    );
     mkdirSync(OUT, { recursive: true });
     writeFileSync(`${OUT}retrieval-${label}.md`, `${lines.join('\n')}\n`);
     console.log(lines.join('\n'));

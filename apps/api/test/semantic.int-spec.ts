@@ -123,6 +123,9 @@ describe('embeddings, semantic search and hybrid retrieval (Stage 5)', () => {
 
   beforeAll(async () => {
     infra = await startInfra({ migrate: true });
+    // The production cut-off (0.62) is tuned for the real model; the fake embedder's hashed vectors sit
+    // further apart, and these tests are about filters and plumbing, not match quality.
+    infra.env = { ...infra.env, SEMANTIC_MAX_DISTANCE: 0.9 };
     app = await createTestApp(infra.env, mailer);
     worker = await createTestWorker(infra.env);
     alice = await signIn(app, mailer, 'alice-sem@example.com');

@@ -149,7 +149,10 @@ describe('summaries, suggestions, tags and categories (Stage 4)', () => {
     ).toBe(true);
     expect(d.suggestion).toMatchObject({ state: 'pending', categoryName: 'Finance' });
 
-    const usage = await pg.query('select * from ai_usage where user_id = $1', [alice.userId]);
+    // Embedding calls are metered too (Stage 5); this test is about the summary call.
+    const usage = await pg.query("select * from ai_usage where user_id = $1 and purpose = 'summarise'", [
+      alice.userId,
+    ]);
     expect(usage.rows).toHaveLength(1);
     expect(usage.rows[0]).toMatchObject({ purpose: 'summarise', provider: 'fake', outcome: 'ok' });
     expect(usage.rows[0].input_tokens).toBeGreaterThan(0);
@@ -177,7 +180,7 @@ describe('summaries, suggestions, tags and categories (Stage 4)', () => {
       (b) => b.status === 'ready',
     );
     const outcomes = await pg.query(
-      "select outcome from ai_usage where user_id = $1 and created_at > now() - interval '1 minute' order by created_at",
+      "select outcome from ai_usage where user_id = $1 and purpose = 'summarise' and created_at > now() - interval '1 minute' order by created_at",
       [alice.userId],
     );
     expect(outcomes.rows.map((r) => r.outcome).slice(-2)).toEqual(['invalid_output', 'ok']);

@@ -87,8 +87,9 @@ export const envSchema = z
     EMBEDDING_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
     EMBED_BATCH: z.coerce.number().int().min(1).max(256).default(32),
     EMBED_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
-    // Cosine distance above which a semantic match is too weak to show (tuned with the retrieval eval).
-    SEMANTIC_MAX_DISTANCE: z.coerce.number().min(0).max(2).default(0.75),
+    // Cosine distance above which a semantic match is too weak to show. 0.62 for Qwen3-Embedding-0.6B:
+    // keeps every correct match in the eval (max 0.58), drops most unanswerable queries. Re-tune per model.
+    SEMANTIC_MAX_DISTANCE: z.coerce.number().min(0).max(2).default(0.62),
     // Below this many embedded chunks a user's vectors are scanned exactly (perfect recall); above it the
     // HNSW index is used. Set from the multi-tenant benchmark (ADR-0002).
     SEMANTIC_EXACT_SCAN_MAX: z.coerce.number().int().min(0).default(20_000),

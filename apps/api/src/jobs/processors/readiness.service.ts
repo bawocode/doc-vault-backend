@@ -8,7 +8,7 @@ import { EventsPublisher } from '../../events/events.publisher.js';
 
 /**
  * The ready rule (data-flows §5), applied atomically by whichever stage finishes last. Stages that
- * are switched off (SUMMARIES_ENABLED / EMBEDDINGS_ENABLED, until Stages 4/5) don't hold a document
+ * are switched off (SUMMARIES_ENABLED / EMBEDDINGS_ENABLED, both on by default since Stage 5) don't hold a document
  * back: text extraction alone makes it Ready and keyword-searchable.
  */
 @Injectable()

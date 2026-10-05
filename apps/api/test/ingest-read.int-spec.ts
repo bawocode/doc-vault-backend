@@ -165,7 +165,7 @@ describe('ingest-read: upload → Python read stage → Ready', () => {
       pageCount: 3,
       language: 'en',
       ocr: false,
-      indexStatus: 'lexical',
+      indexStatus: 'done', // embedded (Stage 5) before Ready
       failure: null,
     });
 

@@ -109,7 +109,7 @@ describe('documents, sync, events, purge, reaper (Stage 2 slice)', () => {
     await infra?.stop();
   });
 
-  it('after the read stage, a document becomes Ready (summaries/embeddings switched off) and syncs', async () => {
+  it('after the read, summarise and embed stages, a document becomes Ready and syncs', async () => {
     const { document } = await uploadFile(app, alice.auth, randomPdfLike(2048));
     expect(document.status).toBe('processing');
     await simulateRead(alice.userId, document.id);
@@ -118,7 +118,7 @@ describe('documents, sync, events, purge, reaper (Stage 2 slice)', () => {
       (r) => r.body.status === 'ready',
     );
     assertMatchesSchema('DocumentDetailDto', ready.body);
-    expect(ready.body).toMatchObject({ stage: 'done', indexStatus: 'lexical', pageCount: 1 });
+    expect(ready.body).toMatchObject({ stage: 'done', indexStatus: 'done', pageCount: 1 });
     expect(ready.body.processing[0]).toMatchObject({ stage: 'read', status: 'queued', attempt: 1 });
   });
 

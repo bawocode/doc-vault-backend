@@ -361,3 +361,22 @@ export const GOLDEN_QUERIES: GoldenQuery[] = [
   { q: 'will my internet bill go up', doc: 'broadband', passage: 1, kind: 'paraphrase' },
   { q: 'who do I phone if the washer breaks', doc: 'warranty', passage: 2, kind: 'paraphrase' },
 ];
+
+/**
+ * Queries with no answer in the golden library: their nearest match sets the floor for
+ * SEMANTIC_MAX_DISTANCE (a "Related by meaning" row that answers nothing is worse than no row).
+ */
+export const GOLDEN_NEGATIVES: string[] = [
+  'jollof rice recipe for twelve people',
+  'boarding pass for my flight to Tokyo',
+  'football match results last weekend',
+  'how to repot a cactus',
+  'guitar chords for a wedding song',
+  'my daughter’s piano exam certificate',
+  'tax return for self-employed freelancers',
+  'wedding guest list and seating plan',
+  'bicycle tyre pressure chart',
+  'dentist appointment reminder',
+  'mortgage offer from the building society',
+  'birth certificate replacement application',
+];

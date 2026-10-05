@@ -109,3 +109,17 @@ Results always include `usage` and a normalised error class: `RateLimited` | `Ti
 - **Ask:** not viable on CPU.
 - **Prompt:** the summary prompt was revised during the trial (key points from the whole document, phrased rather than copied, exact amounts and periods). The revision applies to every provider.
 - **Not yet decided:** the provider for production summaries and for Ask.
+
+## Stage 5: self-hosted embeddings (2026-10-05)
+
+- **Model:** Qwen3-Embedding-0.6B (Apache-2.0, 1024-d, Q8_0 GGUF, 639 MB), served by llama.cpp (`embed` compose service, `--pooling last`) behind `OpenAICompatibleEmbedder` (`EMBED_PROVIDER=openai-compatible`). Documents are embedded as-is. Queries get an instruction prefix (`EMBED_QUERY_PREFIX`), as the model card recommends. This replaces the "embedding provider" vendor in the decision above: the embedding vendor and its data agreement are no longer needed.
+- **Quality** (golden set v2: 66 documents including 50 look-alike distractors, 36 queries; `docs/evals/retrieval-qwen3-embedding-0.6b.md`):
+  - document recall@10 is 100 % for reworded queries, against 5 % for keyword search alone;
+  - hybrid passage recall@10 is 100 %;
+  - one reworded query ranks the right document second.
+- **Latency:** a query embedding takes 266 / 335 ms (p50 / p95) on the Intel dev CPU and is cached per user for 24 h. A GPU or Apple-silicon host would be much faster. Embedding documents is background work.
+- **Cut-off:** `SEMANTIC_MAX_DISTANCE` is 0.62 for this model.
+  - It keeps all 36 correct matches (the furthest is at 0.580).
+  - 7 of 12 unanswerable queries show no "Related" row. The other 5 surface genuinely adjacent documents, for example birth certificate → passport.
+  - The cut-off is model-specific: changing the model means bumping `EMBEDDING_VERSION`, running the reindex CLI, and re-running `pnpm eval:retrieval` to re-tune it.
+- **Cost:** none beyond hosting; the model runs on the API's own infrastructure.

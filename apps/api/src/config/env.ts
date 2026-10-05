@@ -92,7 +92,9 @@ export const envSchema = z
     SEMANTIC_MAX_DISTANCE: z.coerce.number().min(0).max(2).default(0.62),
     // Below this many embedded chunks a user's vectors are scanned exactly (perfect recall); above it the
     // HNSW index is used. Set from the multi-tenant benchmark (ADR-0002).
-    SEMANTIC_EXACT_SCAN_MAX: z.coerce.number().int().min(0).default(20_000),
+    SEMANTIC_EXACT_SCAN_MAX: z.coerce.number().int().min(0).default(50_000),
+    // HNSW candidate list per query (pgvector default 40). Higher = better recall, slower.
+    SEMANTIC_EF_SEARCH: z.coerce.number().int().min(10).max(1000).default(100),
 
     // --- pipeline feature flags (Stage 5 turns embeddings on; until then readiness doesn't wait for them)
     SUMMARIES_ENABLED: z

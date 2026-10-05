@@ -72,10 +72,15 @@ export class VectorIndex {
     const exclude = excludeDocs.length
       ? sql`and c.document_id <> all(${pgArray(excludeDocs)}::uuid[])`
       : sql``;
-    const [{ n }] = (
-      await tx.execute<{ n: number }>(sql`
-      select count(*)::int as n from chunks where user_id = ${userId} and embedding_version = ${version}`)
-    ).rows as [{ n: number }];
+    const [{ n }] =
+      // Bounded: only "above the exact-scan limit or not" matters, and a full count of a large library
+      // cost 830 ms per query (docs/evals/semantic-perf.md).
+      (
+        await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from (
+        select 1 from chunks where user_id = ${userId} and embedding_version = ${version}
+        limit ${this.env.SEMANTIC_EXACT_SCAN_MAX + 1}) s`)
+      ).rows as [{ n: number }];
     const candidates = sql`
       select c.id, c.document_id, c.page_from, c.start_offset, c.page_to, c.end_offset, c.heading_path, c.text, c.embedding
       from chunks c join documents d on d.id = c.document_id
@@ -83,16 +88,27 @@ export class VectorIndex {
         and d.status <> 'deleting' ${filters(q)} ${exclude}`;
     let rows;
     if (n <= this.env.SEMANTIC_EXACT_SCAN_MAX) {
-      // Materialised: the planner can't route this through the global HNSW index, so it's an exact scan.
+      // Exact scan. Materialised so the planner can't route it through the global HNSW index; ranks on
+      // id + vector only, then reads text and positions for the winners.
+      const ids = sql`
+      select c.id, c.embedding
+      from chunks c join documents d on d.id = c.document_id
+      where c.user_id = ${userId} and c.embedding_version = ${version}
+        and d.status <> 'deleting' ${filters(q)} ${exclude}`;
       rows = await tx.execute(sql`
-        with mine as materialized (${candidates})
-        select *, embedding <=> ${v}::halfvec as distance from mine order by distance limit ${limit}`);
+        with mine as materialized (${ids}),
+        top as (select id, embedding <=> ${v}::halfvec as distance from mine order by distance limit ${limit})
+        select c.id, c.document_id, c.page_from, c.start_offset, c.page_to, c.end_offset, c.heading_path, c.text, top.distance
+        from top join chunks c on c.id = top.id order by top.distance`);
     } else {
       await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`);
-      await tx.execute(sql`set local hnsw.ef_search = 100`);
+      await tx.execute(sql.raw(`set local hnsw.ef_search = ${this.env.SEMANTIC_EF_SEARCH}`));
+      // relaxed_order returns neighbours slightly out of order: re-sort them (pgvector's documented pattern).
       rows = await tx.execute(sql`
-        select x.*, x.embedding <=> ${v}::halfvec as distance from (${candidates}) x
-        order by x.embedding <=> ${v}::halfvec limit ${limit}`);
+        with nn as materialized (
+          select x.*, x.embedding <=> ${v}::halfvec as distance from (${candidates}) x
+          order by x.embedding <=> ${v}::halfvec limit ${limit})
+        select * from nn order by distance`);
     }
     return (rows.rows as Record<string, unknown>[]).map((r) => ({
       chunkId: r.id as string,

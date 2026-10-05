@@ -31,6 +31,8 @@ export interface TestInfra {
 export interface StartOptions {
   /** Create roles/extensions like infra/postgres/init and apply all migrations. */
   migrate?: boolean;
+  /** Benchmarks: server settings (`-c name=value`) and /dev/shm size for parallel index builds. */
+  postgres?: { settings?: Record<string, string>; shmBytes?: number };
 }
 
 /**
@@ -105,7 +107,14 @@ export async function waitForStablePostgres(uri: string, timeoutMs = 60_000): Pr
 
 export async function startInfra(opts: StartOptions = {}): Promise<TestInfra> {
   const [postgres, redis, s3] = await Promise.all([
-    new PostgreSqlContainer(IMAGES.postgres).withDatabase('docvault').start(),
+    (() => {
+      let pg = new PostgreSqlContainer(IMAGES.postgres).withDatabase('docvault');
+      const settings = Object.entries(opts.postgres?.settings ?? {});
+      if (settings.length)
+        pg = pg.withCommand(['postgres', ...settings.flatMap(([k, v]) => ['-c', `${k}=${v}`])]);
+      if (opts.postgres?.shmBytes) pg = pg.withSharedMemorySize(opts.postgres.shmBytes);
+      return pg.start();
+    })(),
     new RedisContainer(IMAGES.redis)
       .withCommand(['redis-server', '--maxmemory-policy', 'noeviction'])
       .start(),

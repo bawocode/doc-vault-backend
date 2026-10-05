@@ -29,11 +29,13 @@ describe('migrations (database-design §8)', () => {
       '0004_ai_tables.sql',
       '0005_ai_security.sql',
       '0006_vector_index.sql',
+      '0007_embedding_storage.sql',
     ]);
     expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
 
-    const down = await migrateDown(owner, 7);
+    const down = await migrateDown(owner, 8);
     expect(down.reverted).toEqual([
+      '0007_embedding_storage.sql',
       '0006_vector_index.sql',
       '0005_ai_security.sql',
       '0004_ai_tables.sql',
@@ -47,7 +49,7 @@ describe('migrations (database-design §8)', () => {
     );
     expect(rows[0].n).toBe(0);
 
-    expect((await migrateUp(owner)).applied).toHaveLength(7);
+    expect((await migrateUp(owner)).applied).toHaveLength(8);
     expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
   });
 

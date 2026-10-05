@@ -1,6 +1,6 @@
 # DocVault — Build Status
 
-Last updated: 2026-10-03
+Last updated: 2026-10-05
 
 **Repositories (2026-10-03):** the monorepo was split, with history kept, into [doc-vault-backend](https://github.com/bawocode/doc-vault-backend) (API, workers, contracts, infra, docs: this repo) and [doc-vault-mobile](https://github.com/bawocode/doc-vault-mobile) (the app; `apps/mobile` moved to its root, with API contracts vendored in `contracts/`). Paths such as `apps/mobile/...` in the records below refer to the mobile repo.
 
@@ -15,8 +15,90 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 2 — Upload → processed document** | **Verified locally, gaps listed, CI not run** | Branch `stage-2-documents`. See below. |
 | **Stage 3 — Viewer + lexical search (P1 exit)** | **Verified locally (Android); P1 exit criterion met on the emulator; CI not run** | Branches `stage-3-viewer-search` in both repos. See below. |
 | **Stage 4 — Summaries, categories, tags** | **Verified locally with the fake model (Android); live AI pending a provider decision; CI not run** | Branches `stage-4-summaries`. See below. |
-| Stage 5 — Chunking quality, embeddings, hybrid retrieval | Not started | Needs the provider decision (embeddings can be self-hosted) |
+| **Stage 5 — Chunking quality, embeddings, hybrid retrieval** | **Verified locally with a self-hosted model (Android); PERF-1 semantic leg met, lexical leg at scale not measured; CI not run** | Branches `stage-5-retrieval`. See below. |
 | Stages 4–12 | Not started | See `implementation-plan.md` |
+
+## Stage 5 record (branches `stage-5-retrieval` in both repos)
+
+### What was built
+- **Self-hosted embeddings:**
+  - Qwen3-Embedding-0.6B (Apache-2.0, 1024-d) on llama.cpp: compose service `embed`, port 58081.
+  - Behind `OpenAICompatibleEmbedder` (`EMBED_PROVIDER=openai-compatible`); queries carry an instruction prefix.
+  - No paid service is used.
+- **`ingest-embed` stage:**
+  - embeds stale or missing chunks in batches, with title and heading context, then the document vector; versioned by `EMBEDDING_VERSION`;
+  - after its retries: `lexical_degraded` (still Ready and keyword-searchable), plus a delayed re-embed (up to 6);
+  - reindex CLI for model changes.
+- **Retrieval:**
+  - migration 0006 adds the HNSW index; migration 0007 stores vectors inline;
+  - `GET /v1/search/semantic` (`exclude`, `relatedLabel`, distance cut-off, `degraded`);
+  - exact scan up to 50k chunks per user, HNSW with an iterative filtered scan above;
+  - filters inside both queries (shared `sql-filters`);
+  - `RetrievalService`: RRF k=60 at chunk level, lexical-only fallback;
+  - per-user query-embedding cache (24 h);
+  - optional separate query server (`EMBED_QUERY_BASE_URL`).
+- **Evals:**
+  - `pnpm eval:retrieval`: golden set v2, 66 documents including 50 look-alike distractors, 36 queries, plus 12 unanswerable ones for calibrating the cut-off;
+  - `pnpm perf:semantic`: multi-tenant benchmark.
+- **Mobile:**
+  - the "Related by meaning" tail: asked after a 250 ms pause, excludes rows already shown, appends without moving rows above;
+  - "Finding related…" in the header;
+  - unavailable note when degraded; skipped when offline.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| R-17: recall@10 baseline recorded | **Verified**; baseline proposed for your agreement | `docs/evals/retrieval-qwen3-embedding-0.6b.md`. Document recall@10: 100 % for exact-wording and for reworded queries (keyword search alone: 94 % / 5 %). Hybrid passage recall@10: 100 %. MRR: 0.99. Proposed gate: document recall@10 ≥ 95 % and passage recall@10 ≥ 95 % on golden set v2. |
+| PERF-1: hybrid p95 < 400 ms on a 5k-document / ~600k-chunk user | **Partly verified** | Semantic leg: worst p95 129 ms with the query embedding cached (`docs/evals/semantic-perf.md`; 825k chunks, 7 users). Not measured: the lexical leg and full hybrid at that scale (synthetic text). A cold query embedding adds 266 / 335 ms on this CPU. |
+| SRCH-2: no reordering when semantic results arrive | **Verified** | `SearchMergeTest` and `SearchViewModelTest` (related rows below the keyword rows; a document appears once). Emulator: a reworded query showed 0 keyword matches, then "Related by meaning" with the lease's "Late fees" passage first. |
+| SRCH-3: filters inside the vector query | **Verified** | `semantic.int-spec.ts`: with limit 1, the filtered document is still found. The benchmark's filtered runs show 100 % recall. |
+| SRCH-13: no semantic hits before embeddings exist | **Verified** | `semantic.int-spec.ts` |
+| X-1 on semantic search | **Verified** | `semantic.int-spec.ts` (another user's documents never appear) |
+| Degraded mode | **Verified** | Integration (embedder down → `degraded`, `lexical_degraded`, still keyword-searchable). It also happened for real during the local reindex: the model server was OOM-killed, 73 documents went to `lexical_degraded`, and the delayed retries recovered every one. |
+
+### Verification executed (after the last change)
+
+| Area | Result |
+|---|---|
+| API lint / types / format / unit | clean; **64/64** |
+| API integration | **85/85**, 15 files. `semantic.int-spec.ts` failed once (the HNSW top-1 test) while the machine was saturated; it passed in 5 reruns. See Outstanding. |
+| Python worker | ruff and mypy clean; **30/30** |
+| OpenAPI / contracts | current; all fixtures valid (adds `search-semantic.json`) |
+| Mobile JVM + screenshots | **100/100**; 20 baselines (adds related, related dark, finding related) |
+| Mobile iOS | `compileKotlinIosArm64` success (not run) |
+| Android end-to-end | Local library (104 documents) re-embedded with the real model via the reindex CLI. On the emulator, "penalty for overdue bills" showed no keyword matches; "Related by meaning" listed the lease ("Related: late fees") first. "Open page 2 →" opened the viewer on page 2 of 3. Semantic request with a cold query embedding: 523 ms. |
+| Evals | `eval:retrieval` (fake and Qwen3 reports); `perf:semantic` full run (two runs: before and after the fixes) |
+
+### Bugs found in Stage 5
+1. **The Stage 5 embed change broke 4 Stage 2–4 integration tests.** They assumed embeddings were off. This should have been caught when that commit was made. The expectations are updated: Ready now means embedded, and usage checks filter by purpose.
+2. **Vector search was slow at scale (p95 1,168 ms).** There were four causes:
+   - a full per-query count;
+   - unsorted relaxed-order results, which also cut recall to 76 %;
+   - vectors stored out of line (TOAST);
+   - an exact-scan threshold set too low.
+
+   All four are fixed: worst p95 129 ms, recall 97 %.
+3. **The reindex CLI queued almost nothing.** BullMQ drops a job whose ID a completed job still holds. Each run now uses its own job IDs.
+4. **The embedding server was OOM-killed under load.** llama.cpp's default 8 GiB prompt cache plus 8,192-token batches. Now: cache off, smaller batches, a 3 GB limit, steady at about 2.8 GiB.
+5. **A slow related call showed the "offline" banner on the Search screen.** It now shows the unavailable note.
+6. Smaller fixes: a literal `\n` in `EMBED_QUERY_PREFIX` is now decoded; the benchmark avoids the sign-in rate limit.
+
+### Deviations and decisions
+- **Embeddings are self-hosted** (your request) instead of an embedding vendor: no data agreement and no per-call cost. Recorded in ADR-0009.
+- **Batch size:** `EMBED_BATCH` defaults to 32, not the planned 64; CPU latency per request matters more than throughput here.
+- **`SEMANTIC_MAX_DISTANCE` 0.62, `SEMANTIC_EXACT_SCAN_MAX` 50,000, `SEMANTIC_EF_SEARCH` 100:** all from measurements (ADR-0002 Stage 5 notes).
+
+### Outstanding
+- **Your decisions:**
+  - Agree the R-17 gate (proposed: ≥ 95 % document and passage recall@10 on golden set v2).
+  - Embedding hardware for production. The Intel dev CPU embeds about 2.6 s per real chunk (a 100-page document ≈ 9 min in the background), and a cold query costs ~0.3 s. A dedicated query server, or faster CPU or GPU, keeps cold searches under budget.
+- **Not measured:**
+  - PERF-1's lexical leg and full hybrid at 600k chunks; needs a realistic-text synthetic corpus.
+  - Production-scale tenant dilution: in the benchmark the big user holds 73 % of chunks, which a real deployment won't match.
+- **Intermittent:** `semantic.int-spec.ts` "HNSW plan returns the same top result" failed once under heavy load and passed in 5 reruns. HNSW is approximate on a tiny, order-dependent graph. If it recurs, assert top-3 instead.
+- **Observed once:** on the emulator, the Library search bar was missing after a force-stop relaunch. It came back after reinstalling and wasn't reproduced.
+- **Earlier stages, still open:** CI has never run; the repos still aren't pushed; iOS has never been run.
 
 ## Stage 4 record (branches `stage-4-summaries` in both repos)
 

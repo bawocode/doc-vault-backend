@@ -78,6 +78,8 @@ export const envSchema = z
     // Passages given to the model (data-flows §8–10: top 10, plus earlier cited ones up to 14).
     ASK_TOP_K: z.coerce.number().int().min(1).max(20).default(10),
     ASK_MAX_PASSAGES: z.coerce.number().int().min(1).max(30).default(14),
+    // Cost guard (ADR-0009): questions per user per UTC day; over it, 429 QUOTA_EXCEEDED.
+    ASK_DAILY_LIMIT: z.coerce.number().int().min(1).default(200),
     // Drop answer sentences that cite nothing (data-flows §8–10 strict mode).
     ASK_STRICT: z
       .enum(['true', 'false'])

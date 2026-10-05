@@ -416,6 +416,38 @@ describe('Ask with verified citations (Stage 6)', () => {
     await api().get(`/v1/conversations/${id}`).set(alice.auth).expect(404);
   });
 
+  it('cost guard: over the daily limit, asking is 429 QUOTA_EXCEEDED; a replay still works', async () => {
+    const limited = await createTestApp({ ...infra.env, ASK_DAILY_LIMIT: 1 }, mailer);
+    try {
+      const carol = await signIn(limited, mailer, 'carol-ask@example.com');
+      const conv = await request(limited.getHttpServer())
+        .post('/v1/conversations')
+        .set(carol.auth)
+        .send({ scope: { type: 'all', ids: [] } })
+        .expect(201);
+      const send = (question: string, clientMessageId: string) =>
+        request(limited.getHttpServer())
+          .post(`/v1/conversations/${conv.body.id}/messages`)
+          .set(carol.auth)
+          .send({ question, clientMessageId })
+          .buffer(true)
+          .parse((r, cb) => {
+            let b = '';
+            r.setEncoding('utf8');
+            r.on('data', (c: string) => (b += c));
+            r.on('end', () => cb(null, b));
+          });
+      const first = randomUUID();
+      expect((await send('anything?', first)).status).toBe(200);
+      const over = await send('another?', randomUUID());
+      expect(over.status).toBe(429);
+      expect(JSON.parse(over.body as string).error.code).toBe('QUOTA_EXCEEDED');
+      expect((await send('anything?', first)).status).toBe(200); // replay
+    } finally {
+      await limited.close();
+    }
+  });
+
   it('suggestions: up to three questions from recent Ready documents', async () => {
     const r = await api().get('/v1/ask/suggestions').set(alice.auth).expect(200);
     assertMatchesSchema('AskSuggestionsDto', r.body);

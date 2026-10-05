@@ -157,7 +157,25 @@ describe(`ask eval (${label})`, () => {
     await infra?.stop();
   });
 
+  // A full run outlasts the 15-minute access token: rotate the session the way the app does.
+  let refreshedAt = Date.now();
+  async function fresh(): Promise<void> {
+    if (Date.now() - refreshedAt < 10 * 60_000) return;
+    const r = await request(app.getHttpServer())
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: user.refreshToken })
+      .expect(200);
+    user = {
+      ...user,
+      accessToken: r.body.accessToken,
+      refreshToken: r.body.refreshToken,
+      auth: { Authorization: `Bearer ${r.body.accessToken}` },
+    };
+    refreshedAt = Date.now();
+  }
+
   async function ask(question: string): Promise<Asked> {
+    await fresh();
     const conv = await request(app.getHttpServer())
       .post('/v1/conversations')
       .set(user.auth)

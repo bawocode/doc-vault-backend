@@ -260,6 +260,18 @@ export class AnswersService {
         if (reply) await tx.delete(messages).where(eq(messages.id, reply.id)); // failed before: try again
         question = userMsg.content; // the key is bound to the question first sent with it
       } else {
+        // Cost guard (ADR-0009): a daily soft limit per user. Replays above don't count.
+        const [{ n }] = (
+          await tx.execute<{ n: number }>(sql`
+            select count(*)::int as n from messages
+            where user_id = ${userId} and role = 'user' and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`)
+        ).rows as [{ n: number }];
+        if (n >= this.env.ASK_DAILY_LIMIT)
+          throw new AppError(
+            HttpStatus.TOO_MANY_REQUESTS,
+            'QUOTA_EXCEEDED',
+            `You've asked ${this.env.ASK_DAILY_LIMIT} questions today, the daily limit. Ask again tomorrow; your library and search still work.`,
+          );
         try {
           [userMsg] = await tx
             .insert(messages)

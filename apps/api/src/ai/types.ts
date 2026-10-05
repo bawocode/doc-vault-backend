@@ -26,7 +26,7 @@ export interface ChatMessage {
  * deterministically, and real adapters ignore them.
  */
 export interface ChatRequest<I = unknown> {
-  task: 'summarise';
+  task: 'summarise' | 'answer';
   input: I;
   system: string;
   messages: ChatMessage[];
@@ -50,9 +50,23 @@ export interface ChatResult {
   costMicros: number;
 }
 
+/** Streamed reply: text deltas in order, then one `done` with usage (ADR-0009). */
+export type ChatStreamEvent =
+  | { type: 'delta'; text: string }
+  | {
+      type: 'done';
+      model: string;
+      usage: Usage;
+      latencyMs: number;
+      costMicros: number;
+      firstTokenMs?: number;
+    };
+
 export interface ChatModel {
   readonly provider: string;
   complete(req: ChatRequest, opts: CallOpts): Promise<ChatResult>;
+  /** Answers and report sections. Aborting `opts.signal` stops generation (partial answers, ASK-8). */
+  stream(req: ChatRequest, opts: CallOpts): AsyncIterable<ChatStreamEvent>;
 }
 
 /** Normalised failure classes, so callers decide retry vs. give up without provider knowledge. */

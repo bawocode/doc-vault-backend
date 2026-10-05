@@ -79,3 +79,84 @@ describe('OpenAICompatibleChatModel', () => {
     await expect(down.complete(req, opts)).rejects.toMatchObject({ kind: 'ProviderUnavailable' });
   });
 });
+
+describe('OpenAICompatibleChatModel.stream', () => {
+  const answerReq: ChatRequest = {
+    task: 'answer',
+    input: {},
+    system: 'rules',
+    messages: [{ role: 'user', content: 'q' }],
+    maxOutputTokens: 100,
+  };
+  const opts = { purpose: 'answer' as const, userId: 'u', timeoutMs: 5000 };
+
+  function sseFetch(lines: string[], seen: { body?: Record<string, unknown> } = {}) {
+    return (async (_url: string, init: RequestInit) => {
+      seen.body = JSON.parse(init.body as string) as Record<string, unknown>;
+      const enc = new TextEncoder();
+      // Bytes split mid-line, as a real socket would deliver them.
+      const raw = lines.map((l) => `${l}\n\n`).join('');
+      const chunks = raw.match(/[\s\S]{1,7}/g)!;
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            for (const ch of chunks) c.enqueue(enc.encode(ch));
+            c.close();
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'text/event-stream' } },
+      );
+    }) as unknown as typeof fetch;
+  }
+  const delta = (t: string) =>
+    `data: ${JSON.stringify({ model: 'qwen3-4b', choices: [{ delta: { content: t } }] })}`;
+
+  it('yields deltas in order, then usage; asks for stream usage; strips an empty think block', async () => {
+    const seen: { body?: Record<string, unknown> } = {};
+    const model = new OpenAICompatibleChatModel(
+      { baseUrl: 'http://llm', model: 'qwen3-4b' },
+      sseFetch(
+        [
+          delta('<think>'),
+          delta('\n\n</think>\n\n'),
+          delta('Rent is'),
+          delta(' £1,250 [1].'),
+          `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 120, completion_tokens: 9 } })}`,
+          'data: [DONE]',
+        ],
+        seen,
+      ),
+    );
+    const events = [];
+    for await (const e of model.stream(answerReq, opts)) events.push(e);
+    const text = events.flatMap((e) => (e.type === 'delta' ? [e.text] : [])).join('');
+    expect(text).toBe('Rent is £1,250 [1].');
+    const done = events.at(-1);
+    expect(done).toMatchObject({
+      type: 'done',
+      model: 'qwen3-4b',
+      usage: { inputTokens: 120, outputTokens: 9 },
+    });
+    expect(seen.body).toMatchObject({ stream: true, stream_options: { include_usage: true } });
+  });
+
+  it("passes the caller's abort through untouched (client disconnect)", async () => {
+    const ctrl = new AbortController();
+    const reason = new Error('client went away');
+    const model = new OpenAICompatibleChatModel({ baseUrl: 'http://llm', model: 'm' }, (async () => {
+      ctrl.abort(reason);
+      throw new DOMException('aborted', 'AbortError');
+    }) as unknown as typeof fetch);
+    const it = model.stream(answerReq, { ...opts, signal: ctrl.signal })[Symbol.asyncIterator]();
+    await expect(it.next()).rejects.toBe(reason);
+  });
+
+  it('maps an HTTP 503 to ProviderUnavailable', async () => {
+    const model = new OpenAICompatibleChatModel(
+      { baseUrl: 'http://llm', model: 'm' },
+      fakeFetch(503, { error: 'loading' }).impl,
+    );
+    const it = model.stream(answerReq, opts)[Symbol.asyncIterator]();
+    await expect(it.next()).rejects.toMatchObject({ kind: 'ProviderUnavailable' });
+  });
+});

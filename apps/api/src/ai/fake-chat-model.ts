@@ -1,5 +1,14 @@
 import type { SummariseInput, Summary } from '../summarise/summary.schema.js';
-import { AiError, type CallOpts, type ChatModel, type ChatRequest, type ChatResult } from './types.js';
+import type { AnswerInput } from '../answers/answer.prompt.js';
+import { fakeAnswer, fakeTokens } from './fake-answer.js';
+import {
+  AiError,
+  type CallOpts,
+  type ChatModel,
+  type ChatRequest,
+  type ChatResult,
+  type ChatStreamEvent,
+} from './types.js';
 
 const STOP = new Set(
   (
@@ -67,6 +76,41 @@ export class FakeChatModel implements ChatModel {
       usage: { inputTokens, outputTokens: Math.ceil(text.length / 4) },
       latencyMs: Date.now() - started,
       costMicros: 0,
+    };
+  }
+
+  /**
+   * Answers (task 'answer') as irregular token pieces. Extra question triggers: "[fake:slow]" waits
+   * 150 ms per piece (disconnect tests), "[fake:error]" fails as unavailable after a few pieces.
+   */
+  async *stream(req: ChatRequest, opts: CallOpts): AsyncIterable<ChatStreamEvent> {
+    const started = Date.now();
+    if (req.task !== 'answer')
+      throw new AiError('BadRequest', `fake model cannot stream ${String(req.task)}`);
+    const input = req.input as AnswerInput;
+    const text = fakeAnswer(input);
+    const slow = input.question.includes('[fake:slow]');
+    const fail = input.question.includes('[fake:error]');
+    let firstTokenMs: number | undefined;
+    let i = 0;
+    for (const piece of fakeTokens(text)) {
+      opts.signal?.throwIfAborted();
+      if (fail && i === 8) throw new AiError('ProviderUnavailable', 'fake provider went away mid-answer');
+      if (slow) await new Promise((r) => setTimeout(r, 150));
+      firstTokenMs ??= Date.now() - started;
+      i++;
+      yield { type: 'delta', text: piece };
+    }
+    const inputTokens = Math.ceil(
+      (req.system.length + req.messages.reduce((n, m) => n + m.content.length, 0)) / 4,
+    );
+    yield {
+      type: 'done',
+      model: 'fake-answerer-1',
+      usage: { inputTokens, outputTokens: Math.ceil(text.length / 4) },
+      latencyMs: Date.now() - started,
+      costMicros: 0,
+      firstTokenMs,
     };
   }
 }

@@ -19,7 +19,8 @@
     "migrate": "tsx src/db/migrate.cli.ts up",
     "migrate:down": "tsx src/db/migrate.cli.ts down",
     "migrate:status": "tsx src/db/migrate.cli.ts status",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "eval:retrieval": "vitest run --config vitest.config.eval.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1145.0",

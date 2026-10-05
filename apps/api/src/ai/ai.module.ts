@@ -3,6 +3,7 @@ import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { AiUsageService } from './ai-usage.service.js';
 import { FakeChatModel } from './fake-chat-model.js';
+import { OpenAICompatibleChatModel } from './openai-compatible-chat-model.js';
 import type { ChatModel } from './types.js';
 
 export const CHAT_MODEL = Symbol('CHAT_MODEL');
@@ -22,6 +23,13 @@ export const CHAT_MODEL = Symbol('CHAT_MODEL');
         switch (env.AI_PROVIDER) {
           case 'fake':
             return new FakeChatModel();
+          case 'openai-compatible':
+            return new OpenAICompatibleChatModel({
+              baseUrl: env.AI_BASE_URL!,
+              model: env.AI_MODEL!,
+              apiKey: env.AI_API_KEY,
+              extraBody: env.AI_EXTRA_BODY,
+            });
         }
       },
     },

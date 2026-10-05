@@ -159,6 +159,6 @@ export function applyEnv(env: Env): void {
   for (const [k, v] of Object.entries(env)) {
     if (v === undefined)
       delete process.env[k]; // never write the string "undefined"
-    else process.env[k] = String(v);
+    else process.env[k] = typeof v === 'object' ? JSON.stringify(v) : String(v); // e.g. AI_EXTRA_BODY
   }
 }

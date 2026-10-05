@@ -54,7 +54,23 @@ export const envSchema = z
       .default(200 * 1024 * 1024),
 
     // --- AI (ADR-0009). Only the deterministic fake exists until a provider is chosen (Stage 4 note).
-    AI_PROVIDER: z.enum(['fake']).default('fake'),
+    AI_PROVIDER: z.enum(['fake', 'openai-compatible']).default('fake'),
+    // openai-compatible: a self-hosted open model (llama.cpp / vLLM / TGI / Ollama) or a compatible API.
+    AI_BASE_URL: url.optional(),
+    AI_MODEL: z.string().min(1).optional(),
+    AI_API_KEY: z.string().min(1).optional(),
+    AI_EXTRA_BODY: z
+      .string()
+      .optional()
+      .transform((v, ctx) => {
+        if (!v) return undefined;
+        try {
+          return JSON.parse(v) as Record<string, unknown>;
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+          return z.NEVER;
+        }
+      }),
     AI_SUMMARY_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
 
     // --- pipeline feature flags (Stage 5 turns embeddings on; until then readiness doesn't wait for them)
@@ -72,6 +88,13 @@ export const envSchema = z
     MAIL_FROM: z.string().default('DocVault <no-reply@docvault.local>'),
   })
   .superRefine((env, ctx) => {
+    if (env.AI_PROVIDER === 'openai-compatible' && (!env.AI_BASE_URL || !env.AI_MODEL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_BASE_URL'],
+        message: 'AI_BASE_URL and AI_MODEL are required for openai-compatible',
+      });
+    }
     if (env.NODE_ENV === 'production' && env.SUMMARIES_ENABLED && env.AI_PROVIDER === 'fake') {
       ctx.addIssue({
         code: 'custom',

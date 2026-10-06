@@ -88,7 +88,7 @@ Each item names what it blocks, the options, and my recommendation.
 
 | ID | Question | Recommendation | Need by |
 |---|---|---|---|
-| OQ-5 | Transactional email provider (sign-in codes, export-ready, deletion receipt) | Interface plus Mailpit locally. Choose SES / Postmark / Resend at deploy time. | Stage 9 (local works before that) |
+| OQ-5 | Transactional email provider (sign-in codes, export-ready, deletion receipt) | **Decided 2026-10-06:** a provider adapter behind config, switched off; Mailpit stays locally. The provider is chosen at deploy time. | Deploy |
 | OQ-6 | Plan and storage quota. ARCH has a `plan` field but no tiers. | No billing in v1. `plan='free'`; configurable per-user quota (default: unlimited in dev). UI keeps the `[plan]` placeholders until you decide. | Stage 9 |
 | OQ-7 | Minimum OS | Android 9 (API 28), iOS 16 | Stage 0 |
 | OQ-8 | AI data terms. ARCH requires no-training and zero-retention. | Confirm a ZDR arrangement with Anthropic and equivalent terms with the embedding provider before real user data. Dev uses synthetic fixtures only. | Beta |
@@ -98,8 +98,8 @@ Each item names what it blocks, the options, and my recommendation.
 | OQ-12 | Encryption key model | Bucket-default SSE for MVP. Per-user envelope keys before public launch if OQ-9 = (b). | Deploy |
 | OQ-13 | Strict mode. ARCH: "drop sentences that cite nothing when strict mode is on". Not a user setting in the design. | Server policy, on by default, with exemptions for "Not found" segments and a one-line synthesis sentence when every surrounding sentence is cited. Tuned with the eval. | Stage 6 |
 | OQ-14 | Re-ranker on or off at launch | Off until the eval shows lift within p95 | Stage 6 |
-| OQ-15 | Notification batching window; does Research completion push? | Batch window 60 s after the first Ready in a batch. Research pushes only if "Continue in background" was used. (Design open item D.) | Stage 9 |
-| OQ-16 | Accounts you hold: Apple Developer Program, Google Play Console, Firebase project, a domain for passkeys and universal links | Needed for passkeys, Apple sign-in, push, TestFlight and Play testing. Tell me which exist. | Stage 9 |
+| OQ-15 | Notification batching window; does Research completion push? | **Decided 2026-10-06:** 60 s window after the first Ready in a batch. Research pushes only if "Continue in background" was used. | Stage 9 |
+| OQ-16 | Accounts you hold: Apple Developer Program, Google Play Console, Firebase project, a domain for passkeys and universal links | **2026-10-06:** you'll create a Firebase project, a Google Cloud OAuth client and a domain; the Apple Developer Program comes later. Stage 9 builds everything now and keeps account-dependent parts behind config until the accounts exist. | Stage 9 (wiring), Stage 12 (store testing) |
 | OQ-17 | Landscape behaviour. The HO-2 responsive text is truncated in the export ("Landscape is supported for…"). | Please check the HTML canvas or tell me the intent. Default: portrait-first; landscape supported in the viewer only. | Stage 3 |
 | OQ-19 | Hosting target (AWS / GCP / Fly / Render + managed Postgres with pgvector) | Decide in Phase 2 `deployment-strategy.md`. Local-first until then. | Phase 2 |
 | OQ-20 | "Similar documents" scope (design open item B) | Confirm before Stage 10 | Stage 10 |
@@ -110,3 +110,8 @@ Each item names what it blocks, the options, and my recommendation.
 ## Stage 8 decisions (2026-10-06)
 
 - **Share links:** default expiry 7 days; the user can pick 1, 7 or 30 days; revocable any time. The link opens the file itself (a short-lived download of the original), with no account needed.
+
+## Stage 9 decisions (2026-10-06)
+
+- **Scope:** build the parts that need no accounts now (share target, photos to PDF, camera scan, device registration, notification batching with a fake sender, email adapter). Google sign-in, passkeys and FCM are built and tested behind config, then switched on once the Firebase project, OAuth client and domain exist. Sign in with Apple and APNs wait for the Apple Developer Program.
+- **Secrets:** account files and keys (`google-services.json`, OAuth client IDs, APNs keys) go into local, gitignored files that you place yourself; they are never pasted into chat.

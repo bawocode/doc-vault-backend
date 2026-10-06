@@ -64,13 +64,16 @@ Status: **Phase 2, for approval**
 | POST | `/v1/auth/refresh` | `{refreshToken}` → same token pair | Rotation; reuse → 401 `REFRESH_REUSED` and the token family is revoked | 1 |
 | POST | `/v1/auth/logout` 🔒 | `{refreshToken}` → 204 | Revokes the token family | 1 |
 | POST | `/v1/auth/reauth/start` 🔒 · `/v1/auth/reauth/verify` 🔒 | start → **202** (code emailed; 3 per 15 min); verify `{code}` → `{reauthToken, expiresAt}` (5 min, single use) | Required by `POST /v1/account/delete` and identity removal | 8 |
-| POST | `/v1/auth/passkey/{register,login}/{options,verify}` | WebAuthn JSON | — | 9 |
-| POST | `/v1/auth/apple` · `/v1/auth/google` | `{idToken, nonce, device}` → token pair | — | 9 |
+| GET | `/v1/auth/providers` | → `{methods: ["email", "passkey"?, "google"?, "apple"?]}` | The app shows only methods switched on here | 9 |
+| POST | `/v1/auth/passkey/login/options` · `/login/verify` | options → `{challengeId, options (PublicKeyCredentialRequestOptionsJSON)}`; verify `{challengeId, response (AuthenticationResponseJSON), device}` → token pair | Discoverable credentials (no email typed); challenge single-use, 5 min; user verification required; a sign counter that goes backwards → 401 `PASSKEY_INVALID`. Off (404 `PROVIDER_DISABLED`) until `PASSKEY_RP_ID`/`PASSKEY_ORIGINS` are set. | 9 |
+| POST | `/v1/auth/passkey/register/options` 🔒 · `/register/verify` 🔒 | creation options; verify `{response (RegistrationResponseJSON), label?}` → **201** `{id, label, createdAt, lastUsedAt}` | | 9 |
+| GET · DELETE | `/v1/auth/passkeys` 🔒 · `/v1/auth/passkeys/{id}` 🔒 | `{items}` · 204 | Email code always remains, so removing a passkey never locks anyone out | 9 |
+| POST | `/v1/auth/apple` · `/v1/auth/google` | `{idToken, nonce, device}` → token pair | Token checked against the provider's keys, issuer, our client ids, expiry and nonce (Apple: sha256 of the raw nonce). A verified email that matches an account links to it; unverified → 400 `EMAIL_REQUIRED`. Bad token → 401 `ID_TOKEN_INVALID`. Off until client ids are set. | 9 |
 | GET | `/v1/me` 🔒 | → `{id, email, displayName, plan, storageUsedBytes, storageQuotaBytes, documentCount, researchNoteCount, signInMethods[], settings}` | Profile (SCR-p38) | 1 |
-| PATCH | `/v1/me` 🔒 | `{displayName?, settings?{notifications:{documentReady, researchFinished}}}` | — | 1 |
+| PATCH | `/v1/me` 🔒 | `{displayName?, settings?{notifications:{documentReady, researchFinished, showTitles}}}` | `showTitles` (Stage 9): document titles in notification text, default on | 1 |
 | POST | `/v1/account/delete` 🔒 | `{confirm:"DELETE", reauthToken}` → **202** `{reference}`; no or used token → 403 `REAUTH_REQUIRED` | Account purge job (PRIV-4). Sessions end at once; sign-in during the purge → 403 `ACCOUNT_DELETING`. POST rather than DELETE-with-body, which some proxies drop (Stage 8). | 8 |
-| PUT | `/v1/devices/{deviceId}` 🔒 ↻ | `{platform, pushToken?, appVersion}` | — | 9 |
-| DELETE | `/v1/me/identities/{id}` 🔒 | — | Can't remove the last sign-in method | 9 |
+| PUT | `/v1/devices/{installId}` 🔒 ↻ | `{platform, pushToken? (null clears), appVersion?}` → 204 | Rows are per user (the same install id under another account is a separate row). Logout clears the session device's token. | 9 |
+| DELETE | `/v1/me/identities/{id}` 🔒 | — | Not built: passkeys are removed via `/v1/auth/passkeys/{id}`; Google/Apple unlinking waits for a design need | — |
 
 ### Uploads
 
@@ -202,6 +205,7 @@ Progress is delivered via `/v1/events` `research.progress`.
 | POST | `/v1/documents/{id}/share` 🔒 | `{expiresInDays: 1 \| 7 \| 30}` (the app defaults to 7) → **201** `{id, documentId, documentTitle, expiresAt, active, useCount, createdAt, url}`. The URL (and its token) is returned once; only a SHA-256 of the token is stored. |
 | GET | `/v1/share-links` 🔒 | Active links and those ended in the last 30 days, active first (SCR-p39); revoked links leave the list |
 | DELETE | `/v1/share-links/{id}` 🔒 | Revoke → 204 |
+| GET | `/.well-known/assetlinks.json` · `/.well-known/apple-app-site-association` (public) | Served when `ANDROID_PACKAGE`+`ANDROID_CERT_SHA256` / `APPLE_APP_IDS` are set, for the passkey domain (Stage 9) |
 | GET | `/s/{token}` (public) | Valid → **302** to a 5-minute signed URL (`Content-Disposition: attachment; filename=…`). Unknown, expired, revoked or deleted-document links all → the same plain-text **404**, so a link's state can't be probed. 60 per minute per IP. `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`. No content preview, no metadata. |
 
 Stage 8 note: the share route sits under the document (ownership checked in the path, like the other document actions), expiry is the three choices agreed for Stage 8 rather than 1–30, and `export.progress` events are not emitted yet (the app polls `GET /v1/exports/{id}` every 2 s while an export runs).

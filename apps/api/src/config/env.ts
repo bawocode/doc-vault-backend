@@ -82,6 +82,14 @@ export const envSchema = z
     ASK_MAX_PASSAGES: z.coerce.number().int().min(1).max(30).default(14),
     // Cost guard (ADR-0009): questions per user per UTC day; over it, 429 QUOTA_EXCEEDED.
     ASK_DAILY_LIMIT: z.coerce.number().int().min(1).default(200),
+    // Research (RES-1): passages per sub-question, cap on the union, and reports per user per day.
+    RESEARCH_TOP_K: z.coerce.number().int().min(1).max(20).default(10),
+    RESEARCH_MAX_PASSAGES: z.coerce.number().int().min(1).max(60).default(40),
+    RESEARCH_DAILY_LIMIT: z.coerce.number().int().min(1).default(20),
+    // Similar documents (OQ-20): cosine distance between document vectors above which a document isn't shown.
+    SIMILAR_MAX_DISTANCE: z.coerce.number().min(0).max(2).default(0.45),
+    // Report PDFs (RES-6) and DOCX conversion share one Gotenberg.
+    GOTENBERG_URL: url.default('http://localhost:53000'),
     // Drop answer sentences that cite nothing (data-flows §8–10 strict mode).
     ASK_STRICT: z
       .enum(['true', 'false'])

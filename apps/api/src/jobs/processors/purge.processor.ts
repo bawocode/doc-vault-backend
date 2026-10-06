@@ -1,8 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { DocumentPurge } from '@docvault/contracts';
-import { and, eq, sql } from 'drizzle-orm';
-import { DbService } from '../../db/db.service.js';
-import { documents, uploadSessions, users } from '../../db/schema/index.js';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { DbService, type Tx } from '../../db/db.service.js';
+import {
+  documents,
+  researchNotes,
+  researchRuns,
+  researchSources,
+  type ResearchPart,
+  uploadSessions,
+  users,
+} from '../../db/schema/index.js';
+import { partText } from '../../research/research.writer.js';
 import { EventsPublisher } from '../../events/events.publisher.js';
 import { storageKeys } from '../../storage/keys.js';
 import { StorageService } from '../../storage/storage.service.js';
@@ -60,6 +69,7 @@ export class PurgeProcessor {
           from jsonb_array_elements(citations) with ordinality as x(e, ord))
         where citations is not null
           and id in (select message_id from message_sources where document_id = ${documentId})`);
+      await scrubResearch(tx, documentId);
       const deleted = await tx
         .delete(documents)
         .where(
@@ -80,5 +90,60 @@ export class PurgeProcessor {
     });
     await this.events.publish(userId, { type: 'sync' });
     return { objectsDeleted, rowDeleted };
+  }
+}
+
+/**
+ * Research reports that drew on the document (Stage 10, ASK-14 rule): their text stays, citations of
+ * it become "source deleted", its passages (quoted text) are dropped, and the search text of the
+ * report and any saved note is rebuilt without its title.
+ */
+async function scrubResearch(tx: Tx, documentId: string): Promise<void> {
+  const runs = await tx
+    .select()
+    .from(researchRuns)
+    .where(
+      inArray(
+        researchRuns.id,
+        tx
+          .select({ id: researchSources.researchId })
+          .from(researchSources)
+          .where(eq(researchSources.documentId, documentId)),
+      ),
+    );
+  for (const r of runs) {
+    const scrub = (p: ResearchPart): ResearchPart => ({
+      ...p,
+      citations: p.citations.map((c) =>
+        c.documentId === documentId
+          ? {
+              ...c,
+              documentTitle: '',
+              page: 0,
+              quote: '',
+              headingPath: [],
+              charRange: [0, 0] as [number, number],
+              deleted: true,
+            }
+          : c,
+      ),
+    });
+    const sections = (r.sections ?? []).map(scrub);
+    const synthesis = r.synthesis ? scrub(r.synthesis) : null;
+    const reportText = synthesis
+      ? [partText(synthesis), ...sections.map((s) => `${s.heading}\n${partText(s)}`)]
+          .join('\n\n')
+          .slice(0, 100_000)
+      : r.reportText;
+    await tx
+      .update(researchRuns)
+      .set({
+        sections,
+        synthesis,
+        reportText,
+        passages: (r.passages ?? []).filter((p) => p.documentId !== documentId),
+      })
+      .where(eq(researchRuns.id, r.id));
+    await tx.update(researchNotes).set({ body: reportText }).where(eq(researchNotes.researchId, r.id));
   }
 }

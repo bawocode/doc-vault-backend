@@ -26,7 +26,7 @@ export interface ChatMessage {
  * deterministically, and real adapters ignore them.
  */
 export interface ChatRequest<I = unknown> {
-  task: 'summarise' | 'answer' | 'judge';
+  task: 'summarise' | 'answer' | 'judge' | 'research.decompose';
   input: I;
   system: string;
   messages: ChatMessage[];

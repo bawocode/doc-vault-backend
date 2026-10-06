@@ -18,6 +18,7 @@ import { SearchModule } from './search/search.module.js';
 import { AnswersModule } from './answers/answers.module.js';
 import { PrivacyModule } from './privacy/privacy.module.js';
 import { NotifyModule } from './notify/notify.module.js';
+import { ResearchModule } from './research/research.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
 @Module({
@@ -38,6 +39,7 @@ import { SyncModule } from './sync/sync.module.js';
     AnswersModule,
     PrivacyModule,
     NotifyModule,
+    ResearchModule,
   ],
   controllers: [HealthController],
 })

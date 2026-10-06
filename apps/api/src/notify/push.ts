@@ -148,6 +148,12 @@ export const NotifyCopy = {
     };
   },
   exportReady: { title: 'Your export is ready', body: 'Download it from Profile › Privacy within 7 days.' },
+  researchFinished(question: string, showTitles: boolean): Pick<PushMessage, 'title' | 'body'> {
+    return {
+      title: 'Your research report is ready',
+      body: showTitles ? clip(question) : 'Open DocVault to read it.',
+    };
+  },
 };
 
 const clip = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}…` : s);

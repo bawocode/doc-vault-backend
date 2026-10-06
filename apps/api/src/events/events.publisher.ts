@@ -15,6 +15,23 @@ export type UserEvent =
       pagesDone?: number;
       pagesTotal?: number;
       etaSeconds?: number;
+    }
+  | {
+      type: 'research.progress';
+      researchId: string;
+      status:
+        | 'queued'
+        | 'decomposing'
+        | 'retrieving'
+        | 'writing'
+        | 'verifying'
+        | 'complete'
+        | 'failed'
+        | 'cancelled';
+      subQuestions?: string[];
+      passagesFound?: number;
+      documentsUsed?: { id: string; title: string }[];
+      etaSeconds?: number;
     };
 
 /** Fire-and-forget: events are hints, /v1/sync is the source of truth, so a lost event is harmless. */

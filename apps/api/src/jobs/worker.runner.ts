@@ -7,6 +7,7 @@ import { PurgeProcessor } from './processors/purge.processor.js';
 import { ExportProcessor } from '../privacy/export.processor.js';
 import { AccountPurgeProcessor } from '../privacy/account-purge.processor.js';
 import { NotifyProcessor } from '../notify/notify.processor.js';
+import { ResearchProcessor } from '../research/research.processor.js';
 import { ReaperService } from './processors/reaper.service.js';
 import { EmbedProcessor } from '../embed/embed.processor.js';
 import { SummariseProcessor } from '../summarise/summarise.processor.js';
@@ -31,6 +32,7 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     private readonly exportJob: ExportProcessor,
     private readonly accountPurge: AccountPurgeProcessor,
     private readonly notify: NotifyProcessor,
+    private readonly research: ResearchProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -42,6 +44,8 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     this.consume(QUEUES.export, 1, 'Export', (d, job) => this.exportJob.process(d as never, job));
     this.consume(QUEUES.accountPurge, 2, 'AccountPurge', (d) => this.accountPurge.process(d as never));
     this.consume(QUEUES.notify, 4, 'Notify', (d) => this.notify.process(d as never));
+    // Research is model-bound: 2 at a time keeps a self-hosted model responsive.
+    this.consume(QUEUES.research, 2, 'Research', (d, job) => this.research.process(d as never, job));
     this.consume(QUEUES.maintenance, 1, null, () => this.reaper.sweep());
     await this.queues
       .queue(QUEUES.maintenance)

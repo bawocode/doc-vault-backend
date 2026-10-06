@@ -17,6 +17,10 @@ import { ExportProcessor } from './privacy/export.processor.js';
 import { AccountPurgeProcessor } from './privacy/account-purge.processor.js';
 import { mailerProvider } from './mail/mail.service.js';
 import { NotifyProcessor } from './notify/notify.processor.js';
+import { ResearchProcessor } from './research/research.processor.js';
+import { LexicalIndex, PostgresLexicalIndex } from './search/lexical-index.js';
+import { RetrievalService } from './search/retrieval.service.js';
+import { VectorIndex } from './search/vector-index.js';
 import { PushSenderFactory, pushSenderProvider } from './notify/push.js';
 import { WorkerRunner } from './jobs/worker.runner.js';
 import { loggerParams } from './logging.js';
@@ -45,6 +49,10 @@ import { StorageModule } from './storage/storage.module.js';
     AccountPurgeProcessor,
     mailerProvider,
     NotifyProcessor,
+    ResearchProcessor,
+    RetrievalService,
+    VectorIndex,
+    { provide: LexicalIndex, useClass: PostgresLexicalIndex },
     PushSenderFactory,
     pushSenderProvider,
     WorkerRunner,

@@ -54,6 +54,18 @@ export class FakeChatModel implements ChatModel {
   readonly provider = 'fake';
   async complete(req: ChatRequest, _opts: CallOpts): Promise<ChatResult> {
     const started = Date.now();
+    if (req.task === 'research.decompose') {
+      const text = JSON.stringify({
+        subQuestions: fakeSubQuestions((req.input as { question: string }).question),
+      });
+      return {
+        text,
+        model: 'fake-planner-1',
+        usage: { inputTokens: 50, outputTokens: Math.ceil(text.length / 4) },
+        latencyMs: Date.now() - started,
+        costMicros: 0,
+      };
+    }
     if (req.task !== 'summarise')
       throw new AiError('BadRequest', `fake model has no task ${String(req.task)}`);
     const input = req.input as SummariseInput;
@@ -90,7 +102,10 @@ export class FakeChatModel implements ChatModel {
     const input = req.input as AnswerInput;
     const text = fakeAnswer(input);
     const slow = input.question.includes('[fake:slow]');
-    const fail = input.question.includes('[fake:error]');
+    // "[fake:error-once]": the first stream for this exact question fails, a retry succeeds (RES-4).
+    const failOnce = input.question.includes('[fake:error-once]') && !FAILED_ONCE.has(input.question);
+    if (failOnce) FAILED_ONCE.add(input.question);
+    const fail = input.question.includes('[fake:error]') || failOnce;
     let firstTokenMs: number | undefined;
     let i = 0;
     for (const piece of fakeTokens(text)) {
@@ -113,6 +128,33 @@ export class FakeChatModel implements ChatModel {
       firstTokenMs,
     };
   }
+}
+
+const FAILED_ONCE = new Set<string>();
+
+/**
+ * Deterministic research plan: the question, then two follow-ups about its main topic. Triggers in
+ * the question ("[fake:…]") are carried into every sub-question so they reach the section writer.
+ */
+export function fakeSubQuestions(question: string): string[] {
+  const triggers = question.match(/\[fake:[a-z-]+\]/g) ?? [];
+  const clean = question
+    .replace(/\[fake:[a-z-]+\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const topic =
+    clean
+      .replace(/[?.!]+$/, '')
+      .split(' ')
+      .filter((w) => w.length > 3)
+      .slice(-3)
+      .join(' ') || clean;
+  const tag = triggers.length ? ` ${triggers.join(' ')}` : '';
+  return [
+    `${clean}${tag}`,
+    `What amounts, dates or deadlines apply to ${topic}?${tag}`,
+    `What conditions or exceptions apply to ${topic}?${tag}`,
+  ];
 }
 
 export function summarise(input: SummariseInput): Summary {

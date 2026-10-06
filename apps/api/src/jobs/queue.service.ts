@@ -19,6 +19,8 @@ const DEFAULTS: Partial<
   [QUEUES.export]: { attempts: 6, backoff: { type: 'exponential', delay: 30_000 } },
   [QUEUES.accountPurge]: { attempts: 20, backoff: { type: 'exponential', delay: 30_000 } },
   [QUEUES.notify]: { attempts: 5, backoff: { type: 'exponential', delay: 10_000 } },
+  // Research resumes from its saved step on each retry; transient AI errors get a few tries.
+  [QUEUES.research]: { attempts: 3, backoff: { type: 'exponential', delay: 15_000 } },
 };
 
 /**
@@ -74,6 +76,32 @@ export class QueueService implements OnApplicationShutdown {
       'notify',
       { v: 1, userId, kind: 'documents_ready' },
       { jobId, delay: windowMs },
+    );
+    return jobId;
+  }
+
+  /** `attempt` makes a user's Retry a new job (re-adding a finished id is a no-op). */
+  async enqueueResearch(
+    payload: {
+      v: 1;
+      userId: string;
+      researchId: string;
+      resumeFrom: 'decompose' | 'retrieve' | 'write' | 'verify';
+    },
+    attempt = 1,
+  ): Promise<string> {
+    const jobId = `research.${payload.researchId}.${attempt}`;
+    await this.queue(QUEUES.research).add('research', payload, { jobId });
+    return jobId;
+  }
+
+  /** Only when the user chose "Continue in background" (OQ-15). */
+  async notifyResearchFinished(userId: string, researchId: string): Promise<string> {
+    const jobId = `notify.${userId}.research_finished.${researchId}`;
+    await this.queue(QUEUES.notify).add(
+      'notify',
+      { v: 1, userId, kind: 'research_finished', refId: researchId },
+      { jobId },
     );
     return jobId;
   }

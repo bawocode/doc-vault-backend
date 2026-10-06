@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DbService } from '../db/db.service.js';
-import { devices, documents, exportsTable, users } from '../db/schema/index.js';
+import { devices, documents, exportsTable, researchRuns, users } from '../db/schema/index.js';
 import { NotifyCopy, PUSH_SENDER, type PushMessage, type PushSender } from './push.js';
 
 export interface NotifyJob {
@@ -64,6 +64,16 @@ export class NotifyProcessor {
             n.showTitles !== false,
           ),
           data: ready.length === 1 ? { kind: job.kind, documentId: ready[0]!.id } : { kind: job.kind },
+        };
+      } else if (job.kind === 'research_finished' && job.refId) {
+        const [r] = await tx
+          .select({ status: researchRuns.status, question: researchRuns.question })
+          .from(researchRuns)
+          .where(eq(researchRuns.id, job.refId));
+        if (r?.status !== 'complete' || n.researchFinished === false) return null;
+        message = {
+          ...NotifyCopy.researchFinished(r.question, n.showTitles !== false),
+          data: { kind: job.kind, researchId: job.refId },
         };
       } else if (job.kind === 'export_ready' && job.refId) {
         const [e] = await tx

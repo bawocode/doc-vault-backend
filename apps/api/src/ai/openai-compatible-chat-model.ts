@@ -55,7 +55,11 @@ export class OpenAICompatibleChatModel implements ChatModel {
         ? {
             response_format: {
               type: 'json_schema',
-              json_schema: { name: req.task, schema: req.jsonSchema, strict: true },
+              json_schema: {
+                name: req.task.replace(/[^a-zA-Z0-9_-]/g, '_'),
+                schema: req.jsonSchema,
+                strict: true,
+              },
             },
           }
         : {}),

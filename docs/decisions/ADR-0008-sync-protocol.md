@@ -47,3 +47,17 @@ A naive `updated_at > since` or sequence cursor misses rows from transactions th
 - **Sequence plus a lag window.** Heuristic, can still miss rows.
 - **Logical replication / CDC to clients.** Overkill.
 - **CRDTs.** Unnecessary for single-user data.
+
+## Stage 7 implementation notes (2026-10-06)
+
+- **Outbox:** built on the client, matching the decision.
+  - Rename, summary and category links are queued per (document, field), so a newer edit replaces the older one before anything is sent.
+  - Sending is in receipt order: the server keeps whatever arrives last.
+  - Categories are set-replace.
+  - A document that no longer exists (404) drops its edits; delete wins.
+- **Not offline yet:** tag confirmation and key-point edits still need a connection.
+- **Queued uploads:**
+  - If the upload hasn't started, an offline rename or category change travels with `initiate`: no outbox entry and no extra request.
+  - If it has started, the edit waits in the outbox until the upload completes, then it is sent. One document, no duplicate (OFF-7; verified on the emulator).
+- **Sync:** a sync page re-applies pending outbox fields over the incoming rows, so the screen never flips back to the server's older value.
+- **No server change was needed:** the existing PATCH and PUT endpoints are last-writer-wins by receipt order.

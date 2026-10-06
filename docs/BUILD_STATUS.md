@@ -17,7 +17,66 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 4 — Summaries, categories, tags** | **Verified locally with the fake model (Android); live AI pending a provider decision; CI not run** | Branches `stage-4-summaries`. See below. |
 | **Stage 5 — Chunking quality, embeddings, hybrid retrieval** | **Verified locally with a self-hosted model (Android); PERF-1 semantic leg met, lexical leg at scale not measured; CI not run** | Branches `stage-5-retrieval`. See below. |
 | **Stage 6 — Ask with verified citations (P2 exit)** | **Verified locally (fake model in tests; self-hosted Qwen3-4B passes the G-3 / ASK-6 gates); latency too high on CPU; CI not run** | Branches `stage-6-ask`. See below. |
-| Stages 7–12 | Not started | See `implementation-plan.md` |
+| **Stage 7 — Offline and resilient uploads** | **Verified on the Android emulator (airplane mode, swipe-away, throttled network); iOS background uploads not built; CI not run** | Branches `stage-7-offline`. See below. |
+| Stages 8–12 | Not started | See `implementation-plan.md` |
+
+## Stage 7 record (branches `stage-7-offline`; mobile only, plus ADR-0008 notes)
+
+### What was built
+- **Connectivity:** a `NetworkMonitor` (ConnectivityManager / NWPathMonitor) reports online and unmetered status, so "offline" no longer depends only on failed requests.
+- **Uploads:**
+  - they wait offline, or on mobile data when "Upload on mobile data" is off;
+  - `drain()` runs the queue from a background worker, and a mutex stops the foreground loop and the worker uploading at the same time;
+  - on Android, WorkManager runs it as a **foreground service** (`dataSync`, "Uploading documents" notification) with a network constraint.
+- **Outbox (OFF-7):**
+  - rename, summary and category edits are queued per field (last writer wins), shown on the phone at once, and sent on reconnect or after the upload completes;
+  - an upload that hasn't started carries the edit in `initiate`;
+  - sync re-applies pending edits.
+- **Screens:**
+  - "Waiting to upload" (SCR-p42): progress from saved parts, rename, category, remove from queue, and the mobile-data toggle;
+  - library banner copy (OFF-4), "Back online. Uploads resumed · x of y sending", the "N uploads waiting" row, and "Available offline" on cached cards (OFF-5);
+  - Ask "Connection required", with the last 20 conversations saved and readable offline (p43).
+- **Sign-out (OFF-8):** it asks before discarding waiting uploads or unsent edits, aborts in-flight multipart uploads, and clears the outbox, saved answers and settings.
+- **Schema:** `4.sqm` (`app_setting`, `outbox`, `saved_answer`).
+
+### Acceptance criteria and device evidence (Android emulator, local backend)
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| OFF-1/3: airplane mode — library from SQLite, keyword search from cached text, calm banner | **Verified** | Banner "You're offline. Browsing and keyword search still work."; "interest" → 2 keyword matches on this phone; cached lease shows "Available offline" |
+| OFF-4: banner copy, back-online notice | **Verified** | "…1 upload will start when you reconnect.", "1 upload waiting for connection · View", then "Back online. Uploads resumed · 1 of 1 sending." |
+| OFF-7: rename and categorise a queued upload offline, reconnect → server has the edits, no duplicate | **Verified** | Offline: added "offline-water-bill.pdf", renamed it "Water bill October" and set Finance in the queue. Online: the server has exactly 1 document, `title_source=user`, category Finance. Unit tests cover the in-progress upload and existing-document cases (8 outbox tests). |
+| Saved answers offline (last 20) | **Verified** | Ask offline shows Connection required and the saved conversation; opening it shows the answer with its citation chip |
+| Kill-and-resume | **Partly verified** | **Swipe-away:** a 6.8 MB upload on a throttled UMTS link finished with the app swiped from recents (process kept by WorkManager's foreground service); 1 document on the server. **Hard process kill (`kill -9`) and app updates:** the job is dropped until the next app start, which then resumes from the server's list of completed parts (unit-tested); not shown on device. **iOS:** not built (no background URLSession). |
+| OFF-8: sign-out wipes everything, with confirmation | **Implemented, unit/device-tested in parts** | A device test of the SQL stores includes `clear()`; the confirmation dialog was not exercised on the emulator |
+
+### Verification executed
+
+| Area | Result |
+|---|---|
+| Mobile JVM + screenshots | **135/135**; 30 baselines (adds queue light/dark, Wi-Fi wait, Ask offline) |
+| Mobile device tests (emulator) | `SqlStoresTest` **5/5** against real SQLite (settings, outbox, saved answers, pending-upload edits, clear) |
+| Mobile iOS | `compileKotlinIosArm64` success (not run) |
+| Backend | unchanged this stage |
+
+### Bugs found in Stage 7 (all on the emulator; none caught by unit tests)
+1. **Crash on start:** the new offline store used synchronous SQLDelight calls on an asynchronous driver. Fixed, and a device test now runs the SQL stores.
+2. **New "All documents" Ask conversations failed with 400:** the client omitted `scope.ids`, since defaults aren't encoded. This was broken on your phone build; fixed, with a regression test.
+3. **Uploads on slow networks never finished:** a 120 s request cap was shorter than the ~110 s a 5 MiB part needs at 384 kbit/s, so the part restarted forever. Now there's no cap, only a 60 s inactivity timeout. This was present since Stage 2.
+4. **A background job killed mid-run was dropped until the next app start.** Uploads now run as a foreground service.
+5. **The back-online notice never showed for small files:** they finished before the count was taken.
+
+### Deviations
+- **iOS background uploads:** they run while the app is open; the queue screen says so on iOS. A background `URLSession` with per-part files needs a device to build and verify, and this Intel Mac can't run the iOS simulator.
+- **Notification permission:** not requested. On Android 13+ the upload notification is hidden unless the user allows notifications; the service still runs.
+
+### Outstanding
+- iOS background uploads.
+- A device run of the sign-out confirmation.
+- Upload cards: once the server's `uploading` record syncs, the local card is replaced and reads "Finishing the upload" while parts are still being sent, so the percentage disappears. This dates from Stage 2.
+- **Earlier stages, still open:**
+  - CI has never run; the repos still aren't pushed;
+  - Ask production provider/hardware; the human audit of the Ask eval sample.
 
 ## Stage 6 record (branches `stage-6-ask` in both repos)
 

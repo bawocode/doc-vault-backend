@@ -260,6 +260,9 @@ describe('privacy and your data (Stage 8)', () => {
         [alice.userId],
       );
       expect(index.documents.map((d) => d.id)).toEqual(rows.map((r) => r.id));
+      // Profile's count (PROF-1) is the same set the export contains.
+      const me = await api().get('/v1/me').set(alice.auth).expect(200);
+      expect(me.body.documentCount).toBe(rows.length);
       expect(index.documents.map((d) => d.title)).toEqual(rows.map((r) => r.title));
       const csv = files.get('index.csv')!.toString().replace(/^﻿/, '').trim().split('\r\n');
       expect(csv[0]).toMatch(/^path,title,/);

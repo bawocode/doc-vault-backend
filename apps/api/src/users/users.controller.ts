@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { eq } from 'drizzle-orm';
+import { eq, notInArray, sql } from 'drizzle-orm';
 import { type AuthUser, CurrentUser } from '../auth/auth.guard.js';
 import { AppError } from '../common/error-envelope.filter.js';
 import { DbService, type Tx } from '../db/db.service.js';
-import { authIdentities, users } from '../db/schema/index.js';
+import { authIdentities, documents, users } from '../db/schema/index.js';
 import { mergeSettings } from './settings.js';
 import { MeDto, UpdateMeDto } from './users.dto.js';
 
@@ -44,6 +44,11 @@ async function loadMe(tx: Tx, userId: string): Promise<MeDto> {
     .select({ provider: authIdentities.provider })
     .from(authIdentities)
     .where(eq(authIdentities.userId, userId));
+  // Documents in the library (RLS scopes this to the user); uploads in flight and deletions don't count.
+  const [docs] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(documents)
+    .where(notInArray(documents.status, ['uploading', 'deleting']));
   return {
     id: u.id,
     email: u.email,
@@ -51,8 +56,8 @@ async function loadMe(tx: Tx, userId: string): Promise<MeDto> {
     plan: u.plan,
     storageUsedBytes: u.storageUsedBytes,
     storageQuotaBytes: u.storageQuotaBytes,
-    documentCount: 0,
-    researchNoteCount: 0,
+    documentCount: docs?.n ?? 0,
+    researchNoteCount: 0, // research notes arrive in Stage 10
     signInMethods: [...new Set(identities.map((i) => i.provider))],
     settings: u.settings ?? {},
   };

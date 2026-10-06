@@ -4,3 +4,4 @@ export * from './documents.js';
 export * from './ai.js';
 export * from './ask.js';
 export * from './privacy.js';
+export * from './passkeys.js';

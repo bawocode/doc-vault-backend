@@ -27,7 +27,8 @@ export const users = pgTable(
 );
 
 export interface UserSettings {
-  notifications?: { documentReady?: boolean; researchFinished?: boolean };
+  /** showTitles: document titles in notification text (on by default, security-architecture §11). */
+  notifications?: { documentReady?: boolean; researchFinished?: boolean; showTitles?: boolean };
 }
 
 export const authIdentities = pgTable(
@@ -46,7 +47,7 @@ export const authIdentities = pgTable(
   (t) => [
     unique('auth_identities_provider_subject').on(t.provider, t.subject),
     index('auth_identities_user_idx').on(t.userId),
-    check('auth_identities_provider', sql`${t.provider} IN ('email','apple','google')`),
+    check('auth_identities_provider', sql`${t.provider} IN ('email','apple','google','passkey')`),
   ],
 );
 

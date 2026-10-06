@@ -87,6 +87,8 @@ export const documents = pgTable(
     titleTsv: tsvector('title_tsv').generatedAlwaysAs(sql`to_tsvector(fts_config, title)`),
     lastOpenedAt: ts('last_opened_at'),
     readyAt: ts('ready_at'),
+    /** When a "documents ready" notification covered this document (OQ-15 batching); null = not yet. */
+    readyNotifiedAt: ts('ready_notified_at'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
     changeXid: xid8('change_xid')

@@ -98,7 +98,7 @@ export interface AccountPurge {
   emailHash: string;
 }
 /**
- * Queue notify (Node). jobId = notify.{userId}.{kind}, delayed 60 s to batch (OQ-15)
+ * Queue notify (Node). jobId = notify.{userId}.documents_ready.{windowStart} (delayed NOTIFY_BATCH_MS, OQ-15) or notify.{userId}.export_ready.{exportId}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
  * via the `definition` "Notify".

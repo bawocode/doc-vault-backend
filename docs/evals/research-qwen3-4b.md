@@ -4,16 +4,16 @@ Date: 2026-10-06 · 5 reports (4 answerable, 1 unanswerable)
 
 | Metric | Result |
 |---|---|
-| Cited claims supported by their passage (answerable) | **87 %** (41/47) |
-| Sections answered (answerable) | 13/13 |
+| Cited claims supported by their passage (answerable) | **95 %** (41/43) |
+| Sections answered (answerable) | 12/13 |
 | Reports mentioning an expected fact | 4/4 |
 | Unanswerable topic: unsupported claims made | 0 of 0 claims (overview: not_found) |
-| Report time | median 270 s, max 404 s |
+| Report time | median 255 s, max 369 s |
 
 ## Reports
 
 ### What do I pay and what are my obligations under my flat tenancy?
-complete · 2/2 sections answered · overview complete · 404 s
+complete · 2/2 sections answered · overview complete · 369 s
 
 | Claim | Supported | Judge |
 |---|---|---|
@@ -27,21 +27,19 @@ complete · 2/2 sections answered · overview complete · 404 s
 | My obligations include reporting faults promptly to the landlord for repairs, as the landlord is responsible for the structure and exterior. | **no** | The passage does not mention anything about reporting faults to the landlord or the landlord's responsibility for the structure and exterior. The passage only p |
 | My obligations include reporting faults promptly to the landlord for repairs, as the landlord is responsible for the structure and exterior. | yes | The passage states that the landlord is responsible for the structure and exterior, and that the tenant reports faults promptly, which aligns with the claim tha |
 | My obligations include reporting faults promptly to the landlord for repairs, as the landlord is responsible for the structure and exterior. | yes | The passage states that the landlord is responsible for the structure and exterior, and that the tenant reports faults promptly, which aligns with the claim tha |
-| The specific payments required under the flat tenancy include a monthly rent of £1,250 payable in advance on the first day of each month by standing order | yes | The passage states that the rent is £1,250 per calendar month, payable in advance on the first day of each month by standing order, which matches the claim exac |
+| The specific payments required under the flat tenancy include a rent of £1,250 per calendar month, payable in advance on the first day of each month by standing order | yes | The passage explicitly states that the rent is £1,250 per calendar month, payable in advance on the first day of each month by standing order, which matches the |
 | , and a deposit of £1,442 held in the Deposit Protection Service, which will be returned within ten days of the end of the tenancy, less any agreed deductions. | yes | The passage states that a deposit of £1,442 is held in the Deposit Protection Service and will be returned within ten days of the end of the tenancy, less any a |
-| Other tenancies mentioned in the documents have different rent amounts and payment dates, but these are specific to the Flat 4B tenancy. | **no** | The passage only mentions the rent amount and payment date for the Flat 4B tenancy, but it does not mention other tenancies or their specific rent amounts and p |
-| Other tenancies mentioned in the documents have different rent amounts and payment dates, but these are specific to the Flat 4B tenancy. | **no** | The passage does not mention any tenancies, rent amounts, payment dates, or specific details about Flat 4B. Therefore, it does not state the claim. |
 | The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage directly states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults  |
 | The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage directly states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults  |
 | The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage directly states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults  |
 | The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage directly states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults  |
-| The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults promptly, |
+| The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage directly states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults  |
 | The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | **no** | The passage does not mention anything about the obligations associated with a flat tenancy, including who is responsible for the structure and exterior of the p |
 | The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage directly states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults  |
 | The obligations associated with the flat tenancy include the landlord being responsible for the structure and exterior of the property, while the tenant is responsible for reporting faults promptly. | yes | The passage directly states that the landlord is responsible for the structure and exterior of the property, and the tenant is responsible for reporting faults  |
 
 ### Give me an overview of my home insurance: what it covers, the excess, claims and renewal.
-complete · 4/4 sections answered · overview complete · 319 s
+complete · 4/4 sections answered · overview complete · 332 s
 
 | Claim | Supported | Judge |
 |---|---|---|
@@ -57,34 +55,32 @@ complete · 4/4 sections answered · overview complete · 319 s
 | The policyholder is Chidi Nwosu, insuring property at 14 Harbour Lane, Lekki, Lagos. | yes | The passage explicitly states that the policyholder is Chidi Nwosu and that the property insured is at 14 Harbour Lane, Lekki, Lagos. All the facts in the claim |
 
 ### What are the key terms of my employment contract: pay, probation and notice?
-complete · 3/3 sections answered · overview complete · 206 s
+complete · 3/3 sections answered · overview complete · 222 s
 
 | Claim | Supported | Judge |
 |---|---|---|
 | The probationary period is the first three months of employment, during which either party may end the contract with one week written notice. | yes | The passage states that the probationary period is the first three months of employment and that during this period either party may end the contract with one w |
 | The annual salary is £58,500, paid monthly in arrears on the last working day of each month. | yes | The passage explicitly states that the annual salary is £58,500, paid monthly in arrears on the last working day of each month, which matches the claim exactly. |
 | After the probationary period, either party may end the agreement by giving 30 days written notice. | yes | The passage directly states that after the probationary period, either party may end the agreement by giving 30 days written notice, which matches the claim exa |
-| £58,500 (annual) | yes | The passage explicitly states that the annual salary is £58,500, which matches the claim. |
-| The probation period outlined in the employment contract is three months. | yes | The passage states that the first three months of employment are a probationary period, which directly supports the claim that the probation period outlined in  |
-| The employment contract specifies that after the probationary period, either party may end the agreement by giving 30 days written notice. | yes | The passage directly states that after the probationary period, either party may end the agreement by giving 30 days written notice, which matches the claim exa |
-| The probationary period is the first three months of employment. | yes | The passage states that 'the first three months of employment are a probationary period,' which directly supports the claim that 'the probationary period is the |
+| The employment contract specifies that the annual salary is £58,500, paid monthly in arrears on the last working day of each month. | yes | The passage explicitly states that the annual salary is £58,500, paid monthly in arrears on the last working day of each month, which matches the claim exactly. |
+| The probation period outlined in the employment contract is the first three months of employment. | yes | The passage states that the first three months of employment are a probationary period, which directly supports the claim that the probation period outlined in  |
+| The employment contract states that during probation, either party may end the contract with one week written notice. | yes | The passage explicitly states that during probation, either party may end the contract with one week written notice, which matches the claim exactly. |
+| After the probationary period, either party may end the agreement by giving 30 days written notice. | yes | The passage directly states that after the probationary period, either party may end the agreement by giving 30 days written notice, which matches the claim exa |
 
 ### What do I need to know about my car loan and paying it off early?
-complete · 4/4 sections answered · overview complete · 270 s
+complete · 3/4 sections answered · overview complete · 255 s
 
 | Claim | Supported | Judge |
 |---|---|---|
 | Forty-eight monthly instalments of £289.50 are payable on the 5th of each month | yes | The passage explicitly states that 'Forty-eight monthly instalments of £289.50 are payable on the 5th of each month', which matches the claim exactly. |
-| , and the annual percentage rate is 7.9 percent. You may settle the agreement early at any time | **no** | The passage does not mention the annual percentage rate of 7.9 percent. It only states that you may settle the agreement early at any time and that the settleme |
 | The terms of the car loan include forty-eight monthly instalments of £289.50 payable on the 5th of each month, with an annual percentage rate of 7.9 percent. | yes | The passage states that forty-eight monthly instalments of £289.50 are payable on the 5th of each month, and the annual percentage rate is 7.9 percent, which ma |
-| The loan is a hire purchase agreement between Northway Motor Finance and Ada Okafor for a 2024 Toyota Corolla, registration LS24 KFD. | yes | The passage explicitly states the hire purchase agreement between Northway Motor Finance and Ada Okafor for a 2024 Toyota Corolla with registration LS24 KFD, wh |
+| The loan is a hire purchase agreement between Northway Motor Finance and Ada Okafor for a 2024 Toyota Corolla, registration LS24 KFD. | yes | The passage directly states the hire purchase agreement between Northway Motor Finance and Ada Okafor for a 2024 Toyota Corolla with registration LS24 KFD, whic |
 | Early settlement is allowed at any time, with a settlement figure that includes a rebate of interest. | yes | The passage states that early settlement is allowed at any time and that the settlement figure includes a rebate of interest, which directly supports the claim. |
-| The interest rate on the car loan is 7.9 percent. | yes | The passage states that the annual percentage rate is 7.9 percent, which is the interest rate mentioned in the claim. The claim specifically refers to the inter |
+| The interest rate on the car loan is 7.9 percent. | yes | The passage states that the annual percentage rate is 7.9 percent, which is the interest rate mentioned in the claim. The claim refers to the interest rate on t |
 | The agreement allows early settlement, but a rebate of interest is included in the settlement figure. | yes | The passage states that early settlement is allowed and that the settlement figure includes a rebate of interest, which matches the claim. |
-| The total amount to be paid back on the car loan is £289.50 multiplied by 48 monthly instalments, totaling £13,900.80. | **no** | The passage states that there are 48 monthly instalments of £289.50, but it does not provide the total amount to be paid back on the car loan. The passage also  |
 
 ### What does my mortgage say about early repayment charges and the fixed-rate period?
-complete · 0/1 sections answered · overview not_found · 112 s
+complete · 0/2 sections answered · overview not_found · 142 s
 
 | Claim | Supported | Judge |
 |---|---|---|

@@ -31,7 +31,7 @@ Scope: `doc-vault-backend` (NestJS API, Node workers, Python read worker, Postgr
 
 | Risk | Status | Evidence |
 |---|---|---|
-| API1 Broken object-level authorization | **Controlled** | Three layers: service scoping, Postgres RLS (FORCE) on every user table, composite `(id, user_id)` FKs. **Generated IDOR sweep** over every route with an id (36 operations): another user's ids give 404 or refusal, and nothing of the owner's changes (`hardening.int-spec`). RLS-only checks in `authz.int-spec` (X-2). |
+| API1 Broken object-level authorization | **Controlled** | Three layers: service scoping, Postgres RLS (FORCE) on every user table, composite `(id, user_id)` FKs. **Generated IDOR sweep** over every route with an id: another user's ids give 404 or refusal, and nothing of the owner's changes (`hardening.int-spec`). RLS-only checks in `authz.int-spec` (X-2). |
 | API2 Broken authentication | **Controlled** | EdDSA access JWTs (15 min, algorithm pinned), opaque rotating refresh tokens hashed at rest with family reuse detection, email codes peppered and rate-limited, passkeys (UV required, counter checked), OIDC with nonce/aud/iss checks. Tests: `auth`, `auth-native`. |
 | API3 Broken object property-level authorization | **Controlled** | `whitelist` + `forbidNonWhitelisted` validation on every body; DTOs list what a client may set (no `userId`, status or plan fields). |
 | API4 Unrestricted resource consumption | **Controlled** | Per-user and per-IP limits (S11-2); body size cap (Express default 100 kB for JSON); upload ceilings (200 MB / 2,000 pages); DOCX bomb guards (entry count, total size, expansion ratio, nested archives — fuzz-tested); AI daily quotas (Ask, Research); one active export and research per user. |

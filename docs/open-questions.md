@@ -120,3 +120,10 @@ Each item names what it blocks, the options, and my recommendation.
 
 - **Research model:** the fake model in tests and CI; self-hosted Qwen3-4B locally (free; a report takes minutes on CPU). Quality checked with a small eval like Ask's. The production provider is still the open Ask decision.
 - **Share PDF (RES-6):** rendered server-side by Gotenberg (already in the stack) from the report HTML, with citations as page references and a sources list; originals not attached.
+
+## Stage 11 decisions (2026-10-07)
+
+- **Security review:** a manual OWASP API Top 10 / MASVS-L1 review with automated tests (IDOR sweep, upload fuzzing, headers, rate limits), plus a Claude Security multi-agent scan of both repos.
+- **Monitoring:** self-hosted Prometheus + Grafana + Alertmanager (compose profile, free); dashboards and alert rules as code. The production vendor is chosen with hosting (OQ-19, Stage 12).
+- **Accessibility:** TalkBack and 200 % font on the Android emulator only, plus automated checks. VoiceOver needs an iPhone or Apple-silicon Mac.
+- **Load tests:** k6 baseline on this Intel Mac; the performance budgets are confirmed on staging in Stage 12.

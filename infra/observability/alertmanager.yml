@@ -1,0 +1,7 @@
+# Local: alerts are visible in the Alertmanager UI only. Receivers (email, PagerDuty, Slack) are
+# chosen with the hosting decision in Stage 12.
+route:
+  receiver: local
+  group_by: [alertname]
+receivers:
+  - name: local

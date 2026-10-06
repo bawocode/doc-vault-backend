@@ -46,6 +46,9 @@ export const envSchema = z
     JWT_PRIVATE_KEYS: z.string().optional(),
     JWT_ACTIVE_KID: z.string().optional(),
     ACCESS_TOKEN_TTL_S: z.coerce.number().int().min(60).max(3600).default(900),
+    // Prometheus endpoint on an internal port; unset = no metrics server. Never expose it publicly.
+    METRICS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+    METRICS_HOST: z.string().default('127.0.0.1'),
     REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),
     // A rotated refresh token presented again within this many seconds is a retried request whose
     // response was lost, not theft (0 = strict reuse detection).

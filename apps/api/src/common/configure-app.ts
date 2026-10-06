@@ -2,6 +2,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
 import type { Env } from '../config/env.js';
 import { AppError, ErrorEnvelopeFilter } from './error-envelope.filter.js';
+import { httpDuration, httpRequests, routeLabel } from '../metrics/metrics.js';
 
 function flatten(errors: ValidationError[], parent = ''): { path: string; code: string }[] {
   return errors.flatMap((e) => {
@@ -45,5 +46,19 @@ export function configureApp(app: INestApplication, env: Env): void {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  // Request metrics: latency and status by route template, labelled once the route is known.
+  type Req = { method: string; baseUrl?: string; route?: { path?: unknown } };
+  type Res = { statusCode: number; on(event: 'finish', fn: () => void): void };
+  (http as unknown as { use(fn: (req: Req, res: Res, next: () => void) => void): void }).use(
+    (req, res, next) => {
+      const end = httpDuration.startTimer();
+      res.on('finish', () => {
+        const route = routeLabel(req);
+        end({ method: req.method, route });
+        httpRequests.inc({ method: req.method, route, status: `${Math.floor(res.statusCode / 100)}xx` });
+      });
+      next();
+    },
+  );
   http.set('trust proxy', env.TRUST_PROXY);
 }

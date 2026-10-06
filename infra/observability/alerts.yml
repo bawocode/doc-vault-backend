@@ -1,0 +1,67 @@
+# Alert rules (Stage 11; security-architecture §9). Thresholds are starting points, to be tuned on staging.
+groups:
+  - name: docvault-availability
+    rules:
+      - alert: DocVaultTargetDown
+        expr: up{job=~"docvault-.*"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "{{ $labels.job }} is not reporting metrics" }
+      - alert: DocVaultHighErrorRate
+        expr: |
+          sum(rate(docvault_http_requests_total{status="5xx"}[5m]))
+            / clamp_min(sum(rate(docvault_http_requests_total[5m])), 1e-9) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "More than 2% of API requests are failing with 5xx" }
+      - alert: DocVaultSearchSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(docvault_http_request_duration_seconds_bucket{route=~"/v1/search/.*"}[10m]))) > 0.4
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "Search p95 is over the 400 ms budget (PERF-1)" }
+
+  - name: docvault-background
+    rules:
+      - alert: DocVaultQueueBacklog
+        expr: max by (queue) (docvault_queue_jobs{state="waiting"}) > 100
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "{{ $labels.queue }} has more than 100 waiting jobs" }
+      - alert: DocVaultJobFailures
+        expr: sum by (queue) (increase(docvault_queue_jobs_total{outcome="failed"}[15m])) > 10
+        labels: { severity: ticket }
+        annotations: { summary: "{{ $labels.queue }}: more than 10 failed jobs in 15 minutes" }
+      - alert: DocVaultPurgeFailing
+        expr: sum(increase(docvault_queue_jobs_total{queue=~"document-purge|account-purge",outcome="failed"}[30m])) > 0
+        labels: { severity: page }
+        annotations: { summary: "A deletion job failed: deletion promises (PRIV-3/4) are at risk" }
+
+  - name: docvault-ai
+    rules:
+      - alert: DocVaultAiErrors
+        expr: |
+          sum(rate(docvault_ai_calls_total{outcome="error"}[10m]))
+            / clamp_min(sum(rate(docvault_ai_calls_total[10m])), 1e-9) > 0.2
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "More than 20% of model/embedding calls are failing" }
+      - alert: DocVaultAiCostSpike
+        expr: sum(increase(docvault_ai_cost_micro_usd_total[1h])) > 5000000
+        labels: { severity: page }
+        annotations: { summary: "AI spend above $5 in the last hour" }
+
+  - name: docvault-security
+    rules:
+      - alert: DocVaultRefreshReuseSpike
+        expr: sum(increase(docvault_audit_events_total{action="auth.refresh_reuse"}[15m])) > 5
+        labels: { severity: ticket }
+        annotations: { summary: "Refresh-token reuse detections spiking (possible token theft)" }
+      - alert: DocVaultSignInCodeFailures
+        expr: sum(increase(docvault_audit_events_total{action="auth.code_failed"}[15m])) > 50
+        labels: { severity: ticket }
+        annotations: { summary: "Many failed sign-in codes (possible guessing)" }
+      - alert: DocVaultRateLimitSpike
+        expr: sum(increase(docvault_rate_limited_total[10m])) > 200
+        labels: { severity: ticket }
+        annotations: { summary: "Rate limits refusing many requests" }

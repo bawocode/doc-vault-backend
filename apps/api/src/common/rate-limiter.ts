@@ -1,3 +1,4 @@
+import { rateLimited } from '../metrics/metrics.js';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { REDIS } from '../infra/infra.module.js';
@@ -34,6 +35,8 @@ export class RateLimiter {
     for (const limit of limits) {
       const r = await this.consume(limit);
       if (!r.allowed) {
+        // Bucket family only (e.g. "search", "otp-verify"): never the user id or hashed IP.
+        rateLimited.inc({ bucket: bucketOf(limit.key) });
         throw new AppError(
           HttpStatus.TOO_MANY_REQUESTS,
           'RATE_LIMITED',
@@ -45,4 +48,12 @@ export class RateLimiter {
       }
     }
   }
+}
+
+/** "user:<uuid>:search" → "search"; "otp-verify:ip:<hash>" → "otp-verify". */
+export function bucketOf(key: string): string {
+  const parts = key
+    .split(':')
+    .filter((p) => p !== 'user' && p !== 'ip' && p !== 'email' && !/^[0-9a-f-]{16,}$/i.test(p));
+  return parts[0] ?? 'other';
 }

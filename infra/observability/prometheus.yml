@@ -1,0 +1,18 @@
+# Local monitoring (Stage 11). The API and worker expose /metrics on internal ports
+# (METRICS_PORT=59464 for the API, 59465 for the worker); Prometheus reaches the host through
+# host.docker.internal. In deployment, scrape the services' internal addresses instead (Stage 12).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [/etc/prometheus/alerts.yml]
+
+alerting:
+  alertmanagers:
+    - static_configs: [{ targets: ["alertmanager:9093"] }]
+
+scrape_configs:
+  - job_name: docvault-api
+    static_configs: [{ targets: ["host.docker.internal:59464"], labels: { role: api } }]
+  - job_name: docvault-worker
+    static_configs: [{ targets: ["host.docker.internal:59465"], labels: { role: worker } }]

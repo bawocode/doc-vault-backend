@@ -4,6 +4,7 @@ import type { Env } from '../config/env.js';
 import { hmac } from '../auth/crypto.js';
 import type { Tx } from '../db/db.service.js';
 import { auditEvents } from '../db/schema/index.js';
+import { auditEvents as auditEventsMetric } from '../metrics/metrics.js';
 import { newId } from '../common/ids.js';
 
 export type AuditAction =
@@ -34,6 +35,7 @@ export class AuditService {
     meta: RequestMeta,
     metadata: Record<string, unknown> = {},
   ) {
+    auditEventsMetric.inc({ action });
     await tx.insert(auditEvents).values({
       id: newId(),
       userId,

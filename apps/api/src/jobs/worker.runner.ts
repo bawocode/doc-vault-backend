@@ -13,6 +13,7 @@ import { EmbedProcessor } from '../embed/embed.processor.js';
 import { SummariseProcessor } from '../summarise/summarise.processor.js';
 import { QUEUE_PREFIX, QUEUES, type QueueName } from './queues.js';
 import { QueueService } from './queue.service.js';
+import { queueDepthSource, queueJobDuration, queueJobs } from '../metrics/metrics.js';
 import { assertQueuePayload } from '@docvault/contracts/openapi-validator';
 
 /** Node queue consumers for ROLE=worker (ADR-0005) plus the repeatable maintenance sweep. */
@@ -36,6 +37,18 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    // Queue depth, read when Prometheus scrapes (worker only): backlog and failures per queue.
+    queueDepthSource.read = async () => {
+      const out: { queue: string; state: string; n: number }[] = [];
+      for (const name of Object.values(QUEUES)) {
+        const counts = await this.queues
+          .queue(name)
+          .getJobCounts('waiting', 'delayed', 'active', 'failed')
+          .catch(() => null);
+        if (counts) for (const [state, n] of Object.entries(counts)) out.push({ queue: name, state, n });
+      }
+      return out;
+    };
     this.consume(QUEUES.documentPurge, 4, 'DocumentPurge', (d) => this.purge.process(d as never));
     this.consume(QUEUES.ingestSummarise, 8, 'IngestSummarise', (d, job) =>
       this.summarise.process(d as never, job),
@@ -75,7 +88,15 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
       },
       { connection, prefix: QUEUE_PREFIX, concurrency, lockDuration: 60_000 },
     );
-    worker.on('failed', (job, err) => this.log.warn(`${name} job ${job?.id} failed: ${err.message}`));
+    worker.on('failed', (job, err) => {
+      queueJobs.inc({ queue: name, outcome: 'failed' });
+      this.log.warn(`${name} job ${job?.id} failed: ${err.message}`);
+    });
+    worker.on('completed', (job) => {
+      queueJobs.inc({ queue: name, outcome: 'completed' });
+      if (job.processedOn && job.finishedOn)
+        queueJobDuration.observe({ queue: name }, (job.finishedOn - job.processedOn) / 1000);
+    });
     this.workers.push(worker);
   }
 

@@ -7,6 +7,7 @@ import { configureApp } from './common/configure-app.js';
 import { WorkerModule } from './worker.module.js';
 import { Pool } from 'pg';
 import { migrateUp } from './db/migrate.js';
+import { startMetricsServer } from './metrics/metrics.js';
 
 async function bootstrap(): Promise<void> {
   const env = loadEnv(); // fail fast before any module initialises
@@ -17,6 +18,7 @@ async function bootstrap(): Promise<void> {
       app.useLogger(app.get(Logger));
       configureApp(app, env);
       app.enableShutdownHooks();
+      startMetricsServer(env.METRICS_PORT, env.METRICS_HOST);
       await app.listen(env.PORT);
       return;
     }
@@ -24,6 +26,7 @@ async function bootstrap(): Promise<void> {
       const app = await NestFactory.createApplicationContext(WorkerModule, { bufferLogs: true });
       app.useLogger(app.get(Logger));
       app.enableShutdownHooks();
+      startMetricsServer(env.METRICS_PORT, env.METRICS_HOST);
       return;
     }
     case 'migrate': {

@@ -1,3 +1,4 @@
+import { aiCalls, aiCost, aiDuration } from '../metrics/metrics.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { newId } from '../common/ids.js';
 import { DbService } from '../db/db.service.js';
@@ -22,6 +23,9 @@ export class AiUsageService {
       costMicros?: number;
     },
   ): Promise<void> {
+    aiCalls.inc({ purpose: call.purpose, provider: call.provider, outcome: call.outcome });
+    if (call.latencyMs) aiDuration.observe({ purpose: call.purpose }, call.latencyMs / 1000);
+    if (call.costMicros) aiCost.inc({ purpose: call.purpose }, call.costMicros);
     try {
       await this.db.withUserTx(userId, (tx) =>
         tx.insert(aiUsage).values({

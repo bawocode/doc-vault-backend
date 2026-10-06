@@ -107,6 +107,17 @@ describe('CitationMarkerParser (ASK-3)', () => {
     ]);
   });
 
+  it('a NOT_FOUND: glued onto the previous sentence still becomes a gap', () => {
+    const { events } = parse(
+      'The landlord is Harbour Lettings Ltd [1].NOT_FOUND: The documents do not cover Leeds.',
+    );
+    expect(normalise(events)).toEqual([
+      { type: 'text', delta: 'The landlord is Harbour Lettings Ltd.' },
+      { type: 'cite', index: 1 },
+      { type: 'gap', text: 'The documents do not cover Leeds.' },
+    ]);
+  });
+
   it('does not split on abbreviations, decimals or initials', () => {
     const { events } = parse(
       'Pay by standing order, e.g. on the 1st, approx. 2.5 percent, per J. Silva [1]. Next point [2].',
@@ -134,6 +145,7 @@ describe('CitationMarkerParser (ASK-3)', () => {
       'No source here. Still none. Finally one [5].',
       '[1] Starts with a marker. Ends without [2]',
       'Multi\n\nline [1]\nanswer [2]',
+      'Glued gap [1].NOT_FOUND: Not covered. Nor this. NOW back [2].',
     ];
     for (const text of corpus) {
       it(JSON.stringify(text.slice(0, 40)), () => {

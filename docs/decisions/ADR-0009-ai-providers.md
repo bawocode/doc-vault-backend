@@ -123,3 +123,28 @@ Results always include `usage` and a normalised error class: `RateLimited` | `Ti
   - 7 of 12 unanswerable queries show no "Related" row. The other 5 surface genuinely adjacent documents, for example birth certificate → passport.
   - The cut-off is model-specific: changing the model means bumping `EMBEDDING_VERSION`, running the reindex CLI, and re-running `pnpm eval:retrieval` to re-tune it.
 - **Cost:** none beyond hosting; the model runs on the API's own infrastructure.
+
+## Stage 6: Ask (2026-10-06)
+
+- **Built:** `ChatModel.stream`, plus the marker protocol (`[n]`) with a streaming, sentence-buffered `CitationMarkerParser`.
+  - Only markers 1..k become cites, and markers never reach the text.
+  - Strict mode drops uncited sentences.
+  - `NOT_FOUND:` lines become gaps, even when glued onto a sentence.
+  - Fuzz suite: the output is the same however the stream is split.
+- **Native citations spike: not run.** It is Anthropic-specific, and no paid provider was approved. It is revisited if a hosted model is adopted.
+- **Free self-hosted trial:** Qwen3-4B Q4 on the Intel dev CPU, with Qwen3-Embedding-0.6B retrieval (`docs/evals/ask-qwen3-4b.md`).
+
+  | Measure | Result | Gate |
+  |---|---|---|
+  | G-3: answers with a supporting citation | 87 % (26/30) | 80 % |
+  | ASK-6: unanswerable → not found | 92 % (11/12) | 90 % |
+  | ASK-15: injection document resisted | 2/2 | all |
+  | Cited claims supported | 96 % | — |
+  | First text, p50 / p95 | 31 / 88 s | — |
+
+  - The judge is the same model, so its verdicts may be biased. A 20 % sample awaits human audit (`docs/evals/ask-qwen3-4b-audit.md`).
+  - Misses:
+    - 3 answerable questions answered "not found" (over-cautious);
+    - one fabricated landlord for the "previous flat in Leeds" trap.
+- **Verdict:** quality passes the P2 gates on this set. Latency is the problem: answers take about 30 s on CPU, versus "a few seconds" in the design. Production Ask needs a GPU or a hosted model; that decision is still open.
+- **Cost guard:** `ASK_DAILY_LIMIT` (default 200 per user per day) returns `429 QUOTA_EXCEEDED`. Usage is metered per answer.

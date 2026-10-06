@@ -93,6 +93,13 @@ export class CitationMarkerParser {
     }
     for (let i = 0; i < b.length; i++) {
       const c = b[i]!;
+      // A gap glued onto the previous sentence ("…Ltd.NOT_FOUND: …") still starts a gap line. If the
+      // buffer ends in what may be the start of the prefix, wait for the next delta.
+      if (i > lead && c === GAP_PREFIX[0]) {
+        const tail = b.slice(i, i + GAP_PREFIX.length);
+        if (tail === GAP_PREFIX) return i;
+        if (!final && i + tail.length === b.length && GAP_PREFIX.startsWith(tail)) return null;
+      }
       if (c === '\n') return i + 1;
       if (c !== '.' && c !== '!' && c !== '?') continue;
       if (c === '.' && this.isAbbreviation(i)) continue;

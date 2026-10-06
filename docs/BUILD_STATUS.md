@@ -1,6 +1,6 @@
 # DocVault — Build Status
 
-Last updated: 2026-10-05
+Last updated: 2026-10-06
 
 **Repositories (2026-10-03):** the monorepo was split, with history kept, into [doc-vault-backend](https://github.com/bawocode/doc-vault-backend) (API, workers, contracts, infra, docs: this repo) and [doc-vault-mobile](https://github.com/bawocode/doc-vault-mobile) (the app; `apps/mobile` moved to its root, with API contracts vendored in `contracts/`). Paths such as `apps/mobile/...` in the records below refer to the mobile repo.
 
@@ -16,7 +16,85 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 3 — Viewer + lexical search (P1 exit)** | **Verified locally (Android); P1 exit criterion met on the emulator; CI not run** | Branches `stage-3-viewer-search` in both repos. See below. |
 | **Stage 4 — Summaries, categories, tags** | **Verified locally with the fake model (Android); live AI pending a provider decision; CI not run** | Branches `stage-4-summaries`. See below. |
 | **Stage 5 — Chunking quality, embeddings, hybrid retrieval** | **Verified locally with a self-hosted model (Android); PERF-1 semantic leg met, lexical leg at scale not measured; CI not run** | Branches `stage-5-retrieval`. See below. |
-| Stages 4–12 | Not started | See `implementation-plan.md` |
+| **Stage 6 — Ask with verified citations (P2 exit)** | **Verified locally (fake model in tests; self-hosted Qwen3-4B passes the G-3 / ASK-6 gates); latency too high on CPU; CI not run** | Branches `stage-6-ask`. See below. |
+| Stages 7–12 | Not started | See `implementation-plan.md` |
+
+## Stage 6 record (branches `stage-6-ask` in both repos)
+
+### What was built
+- **AI layer:**
+  - `ChatModel.stream` for the fake and the OpenAI-compatible adapter (SSE parsing, usage, a leading `<think>` block stripped, caller aborts passed through);
+  - a fixed grounding and injection prompt with fenced, numbered passages.
+- **`CitationMarkerParser`:**
+  - sentence-buffered; only valid markers become cites;
+  - strict mode; gaps (including glued ones); not-found detection;
+  - fuzz suite.
+- **Ask API:**
+  - migrations 0008/0009 (conversations, messages, message_sources, feedback, with RLS);
+  - scoped hybrid retrieval (top 10 plus the previous answer's cited passages, cap 14);
+  - an SSE endpoint with heartbeats;
+  - idempotent replay of a saved answer on retry;
+  - `partial` on disconnect; a retryable `error` event;
+  - deleted-source scrubbing (at read time and on purge);
+  - suggestions, conversation list/detail/delete, feedback;
+  - daily quota.
+- **Eval:** `pnpm eval:ask`: Ask set v1 (30 answerable, 12 unanswerable including traps, 2 injection), an LLM or heuristic judge, a human-audit sample, and first-token timing.
+- **Mobile:**
+  - Ask home (scope control, suggestions, recent);
+  - streamed answers with citation chips that open the viewer at the cited passage (Back returns to the answer, with the scroll restored);
+  - passages sheet; not-found card; amber gaps;
+  - connection lost (Try again / Keep partial answer); provider error retry; follow-ups; feedback.
+- **Also, at your request:**
+  - splash screen and app icon (document + vault lock-up);
+  - debug builds can point at a public URL, used for phone testing over Cloudflare quick tunnels.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ASK-3: no chip outside the passage set; parser fuzz | **Verified** | Parser spec, 20 tests: 200 random splits per case; 2,000 random marker soups. Integration: bad markers never become chips. |
+| ASK-4: every cite is the user's chunk, with its stored page and quote | **Verified** | `ask.int-spec.ts` checks each cite against the database |
+| ASK-6: unanswerable → not found ≥ 90 % | **Met with Qwen3-4B** (92 %, 11/12) | `docs/evals/ask-qwen3-4b.md` |
+| G-3 / P2 exit: ≥ 80 % answered with a supporting citation | **Met with Qwen3-4B** (87 %, 26/30); **human audit pending** | Same report; audit sample in `ask-qwen3-4b-audit.md` |
+| ASK-8: disconnect → `partial`; Try again resubmits | **Verified** | Integration (a real socket closed mid-answer); mobile view-model test (new id; the partial stays saved) |
+| ASK-14: deleted source → disabled chip, text unchanged | **Verified** | Integration (before and after purge); mobile reducer test |
+| ASK-15: injection fixtures don't change the policy | **Verified** (fake: strict mode drops the injected sentence; Qwen3-4B: 2/2) | Integration and eval |
+| First-token measurement | **Recorded** | 31 s p50 / 88 s p95 on CPU (prompt processing dominates) |
+| X-1 on Ask | **Verified** | `ask.int-spec.ts` |
+
+### Verification executed
+
+| Area | Result |
+|---|---|
+| API unit / integration | **87/87** unit / **101/101** integration, 16 files |
+| Contracts | current; 4 new REST fixtures; `assertAskEvent` validator |
+| Mobile JVM + screenshots | **116/116**; 26 baselines (adds 6 Ask) |
+| Mobile iOS | `compileKotlinIosArm64` success (not run) |
+| Over the internet | Sign-in, sync, signed download and upload, and a real-model Ask answer, all via the public tunnel URLs; APK delivered for testing on your phone |
+
+### Bugs found in Stage 6
+1. **Parser:** tidying stray brackets could create a marker ("[[]2]"). Found by the fuzz suite.
+2. **Parser:** a `NOT_FOUND:` glued onto a sentence leaked into the answer text. Found by the eval.
+3. **Retry with the same `clientMessageId`** used the new request's question; it is now bound to the first.
+4. **OpenAPI name clash** with Stage 4's `SuggestionDto`.
+5. **llama.cpp answer server defaults:** 4 small context slots would truncate Ask prompts, and the 8 GiB prompt cache risked OOM. Now one 8k slot, cache off, 4 GB limit.
+6. **The eval's session expired** on long runs; it now refreshes like the app.
+7. **Mobile:** a citation chip broke across lines; "Keep partial answer" was pushed off-screen.
+
+### Deviations
+- Migrations are `0008`/`0009` rather than the planned `0004_ask` (numbering moved on).
+- The native-citations spike is not run (Anthropic-only; no paid provider approved).
+- "Go deeper" (Research) is left for Stage 10.
+- The SourceReference popover is replaced by direct chip → viewer and the passages sheet, which is the design's own tap behaviour.
+
+### Outstanding
+- **Your decisions:**
+  - the production Ask provider or hardware (CPU latency is about 30 s);
+  - the human audit of `docs/evals/ask-qwen3-4b-audit.md`.
+- **Not done:**
+  - the chat circuit breaker (the embed one exists);
+  - pagination UI for "See all" conversations.
+- **Earlier stages, still open:** CI has never run; the repos still aren't pushed; iOS has never been run.
 
 ## Stage 5 record (branches `stage-5-retrieval` in both repos)
 

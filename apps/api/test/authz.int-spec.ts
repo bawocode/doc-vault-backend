@@ -82,7 +82,12 @@ describe('authorisation: cross-user isolation', () => {
           if (!op?.security?.some((s) => 'bearer' in s)) continue;
           const url = path.replace(/\{[^}]+\}/g, '00000000-0000-7000-8000-000000000000');
           const res = await http()[method](url).send({});
-          expect([method, url, res.status]).toEqual([method, url, 401]);
+          // On a mismatch, show what answered (a 200 here appeared once in a full run and never alone).
+          const seen =
+            res.status === 401
+              ? 401
+              : `${res.status} ${JSON.stringify(res.body).slice(0, 300)} ${JSON.stringify(res.headers).slice(0, 300)}`;
+          expect([method, url, seen]).toEqual([method, url, 401]);
           checked.push(`${method.toUpperCase()} ${path}`);
         }
       }

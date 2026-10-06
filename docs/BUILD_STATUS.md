@@ -20,7 +20,82 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 7 — Offline and resilient uploads** | **Verified on the Android emulator (airplane mode, swipe-away, throttled network); iOS background uploads not built; CI not run** | Branches `stage-7-offline`. See below. |
 | **Stage 8 — Profile, privacy, data rights** | **Verified on the Android emulator (share, revoke, export, delete-all); app lock not exercised on a device; CI not run** | Branches `stage-8-privacy`. See below. |
 | **Stage 9 — Platform integrations and production auth** | **Built; account-free parts verified on the Android emulator; Google sign-in, passkeys and FCM verified server-side only (waiting for your accounts); iOS parts not built; CI not run** | Branches `stage-9-platform`. See below. |
-| Stages 10–12 | Not started | See `implementation-plan.md` |
+| **Stage 10 — Research mode and Similar documents** | **Verified on the Android emulator with self-hosted Qwen3-4B; research eval 95 % supported citations; CI not run** | Branches `stage-10-research`. See below. |
+| Stages 11–12 | Not started | See `implementation-plan.md` |
+
+## Stage 10 record (branches `stage-10-research` in both repos)
+
+### Decisions (2026-10-06, yours)
+- **OQ-20:** Similar documents as designed: from the viewer's summary sheet, up to 10 of your own documents ranked by document vector, with a cut-off.
+- **Research model:** the fake model in tests and self-hosted Qwen3-4B locally. **Share PDF:** made on the server with Gotenberg.
+
+### What was built
+- **Backend:**
+  - **Research job,** checkpointed:
+    - decompose into 3–6 sub-questions (JSON schema; leaked commentary is filtered out);
+    - retrieve for each sub-question in parallel, then merge round-robin, deduplicated, capped at 40;
+    - write a section per sub-question with the Ask citation checker (strict mode), then an overview and the sources list;
+    - each step is saved before the next, so a retry resumes at the failed step and the next unwritten section;
+    - cancel aborts the running model call and discards the work;
+    - ETA comes from measured section time;
+    - "Continue in background" sends a push when the report is done (OQ-15).
+  - **Numbers guard:** a sentence stating a number that none of its cited passages contains is dropped (found in the eval: the model calculated, and got wrong, a loan total).
+  - **API:**
+    - start (also "Go deeper" from an answer's `messageId`), get, list, cancel, retry, background;
+    - one active report per user and a daily limit;
+    - notes (`research_notes` with full-text search; counted in `/v1/me`);
+    - `GET /v1/research/{id}/pdf` through Gotenberg's LibreOffice route, from escaped, self-contained HTML;
+    - `GET /v1/documents/{id}/similar`.
+  - **Deletion:** deleting a document scrubs report citations, passages, report text and note text (the Ask rule ASK-14).
+  - **Migrations** `0014` and `0015`, with RLS on all three tables.
+- **Mobile:**
+  - "Go deeper" on an answer;
+  - a progress screen with plain steps, ETA, documents used, "Continue in background" and Cancel with confirmation;
+  - the report rendered with the Ask answer views (chips open the viewer), sections that say "Not found", and the sources list;
+  - a failed state that names the step, with Retry and "Quick answer instead";
+  - Save as Research note, a Library entry, notes search, and Share PDF through a FileProvider;
+  - "Similar documents" in the summary sheet opens "Similar to …" with library cards.
+
+### Evidence
+
+| Item | Status | Evidence |
+|---|---|---|
+| RES-1/3: report with sub-questions, cited sections, overview, sources | **Verified** | `research.int-spec` (fake model): every chip points at its part's citation, the sources match `research_sources`. Emulator with Qwen3-4B: "Go deeper" on a bills answer, then the progress screen, then a report with page-cited sections and a sources list, about 6 min (a second report, through the API, took 90 s with a clean 2-question plan). |
+| Quality (real model) | **Measured** | `eval:research`, Qwen3-4B, 5 reports: **95 % of cited claims supported** (41/43), 12/13 sections answered, 4/4 reports hit an expected fact, the unanswerable topic gave an overview of "not found" and no claims; median 255 s. Earlier runs: 94 % and 87 %, which is how the calculated-total problem was found and fixed. `docs/evals/research-qwen3-4b.md` holds every judged claim for audit. |
+| RES-2/4: progress, cancel, retry from the failed step | **Verified (server)** | The spec covers one at a time (409 with the running id), cancel discarding everything, and a failure keeping the plan and section 1 so Retry continues without rewriting it. Emulator: progress screen. Cancel and retry weren't exercised on the emulator. |
+| RES-5: notes | **Verified** | Spec: saved, full-text search finds it, private to the owner, counted in `/v1/me`. Emulator: Save, then a "Research notes · 1 note" entry in the Library, a search for "British Gas" finds it, and it opens the report. |
+| RES-6: Share PDF | **Verified** | Spec: `%PDF-`, attachment filename. Emulator: Share PDF opens the system share sheet with the file; the pulled PDF shows "(Gas Bill Payment, p. 1)" references and the sources list. |
+| SRCH-12: Similar documents | **Verified** | Spec: the closest is your own copy, never itself, another user gets 404. Emulator: Gas Bill, then Summary, then Similar documents, which shows the water bill. The cut-off of 0.45 is set from limited real data (related bills 0.365, unrelated 0.72). |
+| Deleting a cited document | **Verified (server)** | Spec: citations marked deleted, passages and report/note text scrubbed |
+
+### Verification executed
+
+| Area | Result |
+|---|---|
+| Backend unit | **99/99** |
+| Backend integration | **134/134** in one clean run (20 files; adds `research.int-spec`, 8 tests, with a real Gotenberg container). An earlier full run had one anonymous request to `POST /v1/documents/{id}/tags` answer 200 in the route sweep. The route returns 401 on the live API, and the sweep passed 4/4 alone and in the next full run; it now prints the response on any mismatch, so a recurrence will show what answered. |
+| Contracts | `pnpm check` passes (6 new fixtures) |
+| Mobile JVM + screenshots | **180/180**; 48 baselines (adds research progress, report light/dark, failed, notes, similar) |
+| Mobile iOS | `compileKotlinIosSimulatorArm64` passes |
+
+### Bugs found in Stage 10
+1. **Signed out after a lost refresh response** (emulator, over the tunnel): the client retried the refresh, and strict reuse detection revoked the session. This predates Stage 10 and may explain sign-outs on your phone. The server now gives a 30 s retry grace, with tests; a mobile regression test covers late 401s.
+2. **Junk sub-questions:** Qwen3 leaked commentary into the plan ("…due?']}.EOF</think>…"), which became section headings. The parser now keeps only real questions.
+3. **Calculated figures:** the model computed and misstated a loan total. Fixed with the numbers guard and a prompt rule.
+4. **PDF headings:** LibreOffice rendered them in a serif font; fixed.
+
+### Deviations
+- Research notes are a Library entry and their own list, not cards mixed into the document feed, and they aren't in `/v1/sync` (they're online only).
+- `research.progress` events are published, but the app polls every 2 s.
+- The PDF streams from the API rather than through a signed URL.
+
+### Outstanding
+- Cancel and Retry on a device; the research-finished push on a real phone (needs the Firebase setup from Stage 9).
+- Tuning the Similar documents cut-off with more real libraries.
+- Ask uses the same model and could get the same numbers guard (not changed in this stage).
+- The one-off anonymous 200 in the authz route sweep (see Verification): watch for a recurrence.
+- Report time on CPU (about 4–6 min) depends on the production provider decision.
+- **Earlier stages:** CI never run and nothing pushed; the Stage 9 account setup; iOS platform work.
 
 ## Stage 9 record (branches `stage-9-platform` in both repos)
 

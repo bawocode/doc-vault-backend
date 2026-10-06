@@ -5,6 +5,10 @@ import { IsBoolean, IsOptional, IsString, MaxLength, ValidateNested } from 'clas
 export class NotificationSettingsDto {
   @ApiProperty({ required: false }) @IsOptional() @IsBoolean() documentReady?: boolean;
   @ApiProperty({ required: false }) @IsOptional() @IsBoolean() researchFinished?: boolean;
+  @ApiProperty({ required: false, description: 'Document titles in notification text (default on)' })
+  @IsOptional()
+  @IsBoolean()
+  showTitles?: boolean;
 }
 
 export class SettingsDto {

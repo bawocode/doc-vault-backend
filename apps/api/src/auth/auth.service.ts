@@ -290,7 +290,7 @@ export class AuthService {
   async logout(userId: string, token: string, meta: RequestMeta): Promise<void> {
     await this.db.withUserTx(userId, async (tx) => {
       const rows = await tx
-        .select({ familyId: refreshTokens.familyId })
+        .select({ familyId: refreshTokens.familyId, deviceId: refreshTokens.deviceId })
         .from(refreshTokens)
         .where(and(eq(refreshTokens.userId, userId), eq(refreshTokens.tokenHash, sha256(token))));
       const familyId = rows[0]?.familyId;
@@ -299,6 +299,12 @@ export class AuthService {
         .update(refreshTokens)
         .set({ revokedAt: new Date() })
         .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
+      // A signed-out phone must not keep getting this account's notifications.
+      if (rows[0]?.deviceId)
+        await tx
+          .update(devices)
+          .set({ pushToken: null })
+          .where(and(eq(devices.userId, userId), eq(devices.installId, rows[0].deviceId)));
       await this.audit.record(tx, userId, 'auth.logout', meta);
     });
   }

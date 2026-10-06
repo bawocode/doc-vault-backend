@@ -15,6 +15,7 @@ import {
 } from '../db/schema/index.js';
 import type { JobAttempt } from '../jobs/worker.runner.js';
 import { storageKeys } from '../storage/keys.js';
+import { QueueService } from '../jobs/queue.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { safeSegment, Zip, type ZipEntry } from './zip-writer.js';
 
@@ -45,6 +46,7 @@ export class ExportProcessor {
   constructor(
     private readonly db: DbService,
     private readonly storage: StorageService,
+    private readonly queues: QueueService,
   ) {}
 
   async process(data: { userId: string; exportId: string }, attempt: JobAttempt): Promise<void> {
@@ -148,6 +150,7 @@ export class ExportProcessor {
       filesDone: cp.files.length,
       bytesDone: bytesTotal,
     });
+    await this.queues.notifyExportReady(userId, exportId).catch(() => undefined);
   }
 
   /** The file list, fixed at the start so a resumed run writes the same archive. */

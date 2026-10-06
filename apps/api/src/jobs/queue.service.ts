@@ -18,6 +18,7 @@ const DEFAULTS: Partial<
   // Export resumes from its checkpoint on each retry; account purge must finish, so it retries long.
   [QUEUES.export]: { attempts: 6, backoff: { type: 'exponential', delay: 30_000 } },
   [QUEUES.accountPurge]: { attempts: 20, backoff: { type: 'exponential', delay: 30_000 } },
+  [QUEUES.notify]: { attempts: 5, backoff: { type: 'exponential', delay: 10_000 } },
 };
 
 /**
@@ -29,7 +30,7 @@ export class QueueService implements OnApplicationShutdown {
   private readonly connection: Redis;
   private readonly queues = new Map<QueueName, Queue>();
 
-  constructor(@Inject(ENV) env: Env) {
+  constructor(@Inject(ENV) private readonly env: Env) {
     // BullMQ needs its own blocking-friendly connection (no offline-queue fail-fast).
     this.connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
     this.connection.on('error', () => undefined); // reported by readiness; avoid unhandled events
@@ -50,6 +51,41 @@ export class QueueService implements OnApplicationShutdown {
       this.queues.set(name, q);
     }
     return q;
+  }
+
+  /**
+   * "Documents ready" batching (OQ-15): the first document to become ready opens a window (a Redis key
+   * that expires with it) and schedules one notification at its end; documents that become ready inside
+   * the window are picked up by that job. Returns the job id, or null when a window is already open.
+   */
+  async notifyDocumentsReady(userId: string): Promise<string | null> {
+    const windowMs = this.env.NOTIFY_BATCH_MS;
+    const opened = Date.now();
+    const ok = await this.connection.set(
+      `${QUEUE_PREFIX}:notify-window:${userId}`,
+      String(opened),
+      'PX',
+      Math.max(windowMs, 1),
+      'NX',
+    );
+    if (ok !== 'OK') return null;
+    const jobId = `notify.${userId}.documents_ready.${opened}`;
+    await this.queue(QUEUES.notify).add(
+      'notify',
+      { v: 1, userId, kind: 'documents_ready' },
+      { jobId, delay: windowMs },
+    );
+    return jobId;
+  }
+
+  async notifyExportReady(userId: string, exportId: string): Promise<string> {
+    const jobId = `notify.${userId}.export_ready.${exportId}`;
+    await this.queue(QUEUES.notify).add(
+      'notify',
+      { v: 1, userId, kind: 'export_ready', refId: exportId },
+      { jobId },
+    );
+    return jobId;
   }
 
   /** `attempt` makes a user-triggered retry a new job (re-adding a failed job's id would be a no-op). */

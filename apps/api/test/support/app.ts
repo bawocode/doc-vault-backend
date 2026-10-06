@@ -1,3 +1,4 @@
+import { PUSH_SENDER, type PushSender } from '../../src/notify/push.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
@@ -42,6 +43,8 @@ export interface SignedIn {
   email: string;
   accessToken: string;
   refreshToken: string;
+  /** The install id sent at sign-in (the session's device). */
+  deviceId: string;
   auth: { Authorization: string };
 }
 
@@ -53,15 +56,17 @@ export async function signIn(
 ): Promise<SignedIn> {
   const http = request(app.getHttpServer());
   await http.post('/v1/auth/email/start').send({ email }).expect(202);
+  const deviceId = randomUUID();
   const res = await request(app.getHttpServer())
     .post('/v1/auth/email/verify')
-    .send({ email, code: mailer.lastCodeFor(email), device: { id: randomUUID(), platform: 'android' } })
+    .send({ email, code: mailer.lastCodeFor(email), device: { id: deviceId, platform: 'android' } })
     .expect(200);
   return {
     userId: res.body.user.id,
     email,
     accessToken: res.body.accessToken,
     refreshToken: res.body.refreshToken,
+    deviceId,
     auth: { Authorization: `Bearer ${res.body.accessToken}` },
   };
 }
@@ -70,11 +75,14 @@ export async function signIn(
 export async function createTestWorker(
   env: Env,
   mailer: Mailer | null = new CapturingMailer(),
+  push?: PushSender,
 ): Promise<import('@nestjs/common').INestApplicationContext> {
   applyEnv({ ...env, ROLE: 'worker' });
   const { WorkerModule } = await import('../../src/worker.module.js');
-  const builder = Test.createTestingModule({ imports: [WorkerModule] });
-  const ctx = await (mailer ? builder.overrideProvider(MAILER).useValue(mailer) : builder).compile();
+  let builder = Test.createTestingModule({ imports: [WorkerModule] });
+  if (mailer) builder = builder.overrideProvider(MAILER).useValue(mailer);
+  if (push) builder = builder.overrideProvider(PUSH_SENDER).useValue(push);
+  const ctx = await builder.compile();
   const app = ctx.createNestApplication({ logger: process.env.TEST_LOGS ? ['error', 'warn'] : false });
   await app.init();
   applyEnv(env); // restore ROLE=api for anything created afterwards

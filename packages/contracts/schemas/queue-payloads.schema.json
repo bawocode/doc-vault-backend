@@ -195,7 +195,7 @@
       "additionalProperties": false
     },
     "Notify": {
-      "description": "Queue notify (Node). jobId = notify.{userId}.{kind}, delayed 60 s to batch (OQ-15)",
+      "description": "Queue notify (Node). jobId = notify.{userId}.documents_ready.{windowStart} (delayed NOTIFY_BATCH_MS, OQ-15) or notify.{userId}.export_ready.{exportId}",
       "type": "object",
       "required": [
         "v",

@@ -123,6 +123,12 @@ export const envSchema = z
       .default('true')
       .transform((v) => v === 'true'),
 
+    // --- push (Stage 9). `log` records sends locally; `fcm` needs a service-account key file.
+    PUSH_PROVIDER: z.enum(['log', 'fcm']).default('log'),
+    FCM_SERVICE_ACCOUNT_FILE: z.string().optional(),
+    // OQ-15: first Ready in a batch opens a window; one notification covers everything ready by its end.
+    NOTIFY_BATCH_MS: z.coerce.number().int().min(0).max(600_000).default(60_000),
+
     // --- mail (OQ-5: SMTP covers Mailpit locally and SES/Postmark SMTP; `resend` is the HTTP adapter)
     MAIL_TRANSPORT: z.enum(['smtp', 'resend']).default('smtp'),
     SMTP_URL: url.default('smtp://localhost:51025'),
@@ -131,6 +137,13 @@ export const envSchema = z
     RESEND_BASE_URL: url.default('https://api.resend.com'),
   })
   .superRefine((env, ctx) => {
+    if (env.PUSH_PROVIDER === 'fcm' && !env.FCM_SERVICE_ACCOUNT_FILE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FCM_SERVICE_ACCOUNT_FILE'],
+        message: 'required when PUSH_PROVIDER=fcm',
+      });
+    }
     if (env.MAIL_TRANSPORT === 'resend' && !env.RESEND_API_KEY) {
       ctx.addIssue({
         code: 'custom',

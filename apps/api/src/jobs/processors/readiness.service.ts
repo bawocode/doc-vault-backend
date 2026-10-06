@@ -5,6 +5,7 @@ import type { Env } from '../../config/env.js';
 import { DbService } from '../../db/db.service.js';
 import { documents } from '../../db/schema/index.js';
 import { EventsPublisher } from '../../events/events.publisher.js';
+import { QueueService } from '../queue.service.js';
 
 /**
  * The ready rule (data-flows §5), applied atomically by whichever stage finishes last. Stages that
@@ -16,6 +17,7 @@ export class ReadinessService {
   constructor(
     private readonly db: DbService,
     private readonly events: EventsPublisher,
+    private readonly queues: QueueService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -39,7 +41,11 @@ export class ReadinessService {
         .where(eq(documents.id, documentId));
       return true;
     });
-    if (becameReady) await this.events.publish(userId, { type: 'sync' });
+    if (becameReady) {
+      await this.events.publish(userId, { type: 'sync' });
+      // Best effort: a missed notification must never fail the pipeline stage that finished.
+      await this.queues.notifyDocumentsReady(userId).catch(() => undefined);
+    }
     return becameReady;
   }
 }

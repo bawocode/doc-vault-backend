@@ -18,7 +18,10 @@ export const passkeyCredentials = pgTable(
     /** COSE public key. */
     publicKey: bytea('public_key').notNull(),
     signCount: bigint('sign_count', { mode: 'number' }).notNull().default(0),
-    transports: text('transports').array().notNull().default(sql`'{}'::text[]`),
+    transports: text('transports')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** "Passkey on Pixel 8": shown in Profile › Sign-in methods. */
     label: text('label'),
     createdAt: ts('created_at').notNull().defaultNow(),

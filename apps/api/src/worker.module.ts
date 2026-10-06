@@ -16,6 +16,8 @@ import { SummariseService } from './summarise/summarise.service.js';
 import { ExportProcessor } from './privacy/export.processor.js';
 import { AccountPurgeProcessor } from './privacy/account-purge.processor.js';
 import { mailerProvider } from './mail/mail.service.js';
+import { NotifyProcessor } from './notify/notify.processor.js';
+import { PushSenderFactory, pushSenderProvider } from './notify/push.js';
 import { WorkerRunner } from './jobs/worker.runner.js';
 import { loggerParams } from './logging.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -42,6 +44,9 @@ import { StorageModule } from './storage/storage.module.js';
     ExportProcessor,
     AccountPurgeProcessor,
     mailerProvider,
+    NotifyProcessor,
+    PushSenderFactory,
+    pushSenderProvider,
     WorkerRunner,
   ],
 })

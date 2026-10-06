@@ -19,7 +19,99 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 6 — Ask with verified citations (P2 exit)** | **Verified locally (fake model in tests; self-hosted Qwen3-4B passes the G-3 / ASK-6 gates); latency too high on CPU; CI not run** | Branches `stage-6-ask`. See below. |
 | **Stage 7 — Offline and resilient uploads** | **Verified on the Android emulator (airplane mode, swipe-away, throttled network); iOS background uploads not built; CI not run** | Branches `stage-7-offline`. See below. |
 | **Stage 8 — Profile, privacy, data rights** | **Verified on the Android emulator (share, revoke, export, delete-all); app lock not exercised on a device; CI not run** | Branches `stage-8-privacy`. See below. |
-| Stages 9–12 | Not started | See `implementation-plan.md` |
+| **Stage 9 — Platform integrations and production auth** | **Built; account-free parts verified on the Android emulator; Google sign-in, passkeys and FCM verified server-side only (waiting for your accounts); iOS parts not built; CI not run** | Branches `stage-9-platform`. See below. |
+| Stages 10–12 | Not started | See `implementation-plan.md` |
+
+## Stage 9 record (branches `stage-9-platform` in both repos)
+
+### Decisions (2026-10-06, yours)
+- **OQ-5:** an email-provider adapter, switched off; Mailpit stays locally.
+- **OQ-15:** a 60 s batching window.
+- **OQ-16:** you'll create the Firebase project, the Google OAuth client and the domain; the Apple Developer Program comes later.
+- **Scope:** build what needs no accounts now; keep account-dependent parts behind config.
+
+### What was built
+- **Backend:**
+  - **Email:** `MAIL_TRANSPORT=smtp|resend`, with a Resend HTTP adapter (off by default; SES and Postmark already work over SMTP).
+  - **Devices:** `PUT /v1/devices/{installId}`; logout clears that phone's push token.
+  - **Notifications:**
+    - a per-user Redis window plus one delayed notify job, so documents that become ready within 60 s get one "N documents are ready";
+    - `ready_notified_at` marks covered documents, so nothing repeats;
+    - export-ready is notified at once;
+    - an optional `showTitles` setting;
+    - push goes through a log sender by default, or FCM HTTP v1 (service-account key file);
+    - tokens the push service rejects are forgotten.
+  - **Google and Apple sign-in:** one OIDC verifier (provider keys, issuer, client ids, expiry, nonce; Apple's nonce is hashed). A verified email links to an existing account; an unverified one can't create or take over an account.
+  - **Passkeys:**
+    - register, sign in with discoverable credentials, list and remove;
+    - single-use challenges, user verification required, and a sign counter that goes backwards is rejected;
+    - `auth_find_passkey()` is a SECURITY DEFINER function;
+    - `.well-known` association files are served from config.
+  - **Discovery and migrations:** `GET /v1/auth/providers` tells the app which methods are on; migrations `0012` and `0013` cover the passkey table, the notification column and the new provider.
+- **Mobile:**
+  - **Share target:** Android "Share to DocVault" for PDF, Word and images (images become one PDF). Files are copied as they arrive and open in the Add screen.
+  - **Add sheet:** Photos → PDF (a page per photo) and Scan with camera (ML Kit document scanner).
+  - **Notifications:**
+    - push tokens come from FCM when `google-services.json` is present (otherwise the app builds and runs with push off);
+    - the device record is synced (null token when notifications are off);
+    - a notification channel, and the Android 13+ permission is asked after the first upload;
+    - tapping a notification opens the document;
+    - Profile → Notifications screen.
+  - **Sign-in:** Credential Manager "Continue with Google" and "Sign in with a passkey", plus Profile → Sign-in methods (add and remove passkeys). Each shows only when the server lists the method and the build supports it.
+
+### Evidence
+
+| Item | Status | Evidence |
+|---|---|---|
+| Notifications batching, settings, dead tokens, logout, export-ready | **Verified (server)** | `notify.int-spec`, 5 tests: two documents ready in one window gives exactly one push ("2 documents are ready") and no repeat in the next window; titles off hides the title; "Documents ready" off marks documents but sends nothing; a rejected token is cleared; logout clears the token; the export push arrives at once; device rows are per user. The FCM request format, auth and dead-token handling are unit-tested with a fake transport. |
+| Google / Apple sign-in | **Verified (server)** | `auth-native.int-spec`: new account with sample categories; same subject gives the same account; links to an email account by verified email; forged, wrong-audience, wrong-issuer, expired and wrong-nonce tokens all give 401; an unverified email gives 400; Apple's hashed nonce and a later sign-in without email both work. |
+| Passkeys | **Verified (server)** | A software authenticator generating real WebAuthn data: register, then sign in with no email; replaying a challenge gives 401; wrong origin, unknown passkey and counter regression give 401; list and remove are scoped to the owner; a removed passkey stops working. |
+| Android share target | **Verified (emulator)** | Files app → select a PDF and a photo → Share → DocVault → the Add screen shows `share-water.pdf` and "Photos 6 Oct 2026.pdf"; both uploaded; the photo PDF was read by OCR and titled "Gas Bill Payment". |
+| Photos → PDF | **Verified (emulator)** | System photo picker → 2 photos → "Photos 6 Oct 2026.pdf · 2 pages". |
+| Camera scan | **Not verified** | The ML Kit scanner module fails to download on this emulator ("Something went wrong"). Needs a real phone. |
+| Device registration and permission | **Verified (emulator)** | The permission prompt appeared after the first upload; the server device row is `android`, version `0.0.1`, token null (no Firebase config in this build). Notifications settings toggle `showTitles` on the server. |
+| Push delivered to a phone | **Not verified** | Needs your Firebase project and `google-services.json`. |
+| Google / passkey buttons on a phone | **Not verified** | Need the OAuth web client id, the domain and assetlinks. The emulator correctly shows email only, because the server lists only `email`. |
+| iOS share extension, VisionKit, PHPicker, APNs, Sign in with Apple | **Not built** | Need an iPhone or an Apple-silicon Mac, plus the Apple Developer Program. The iOS app compiles with these hidden. |
+
+### Verification executed
+
+| Area | Result |
+|---|---|
+| Backend unit | **94/94** |
+| Backend integration | **125/125 passed**, but not in a single run. One full run had 2 files fail on environment problems (a Docker port-binding timeout, and `uv` not on PATH); both passed on re-run. An earlier full run had the summaries spec error during setup; it passed alone (7/7). |
+| Contracts | `pnpm check` passes; 2 new API fixtures |
+| Mobile JVM + screenshots | **169/169**; 42 baselines (adds onboarding with native sign-in and notifications light/dark) |
+| Mobile iOS | `compileKotlinIosSimulatorArm64` passes |
+
+### Bugs found in Stage 9
+1. **Photo PDFs couldn't be read on the local stack:** the Python worker had been started without the OCR shim (`TESSERACT_CMD`). It was a local setup error, not code, but the user saw "Couldn't read this file". Logged as outstanding: a missing OCR program should show as "try again later", not as a bad file.
+2. The share target ignored unsupported files silently; it now logs them.
+
+### Deviations
+- `DELETE /v1/me/identities/{id}` isn't built; passkeys are removed via `/v1/auth/passkeys/{id}`.
+- iOS capture, push and native sign-in are hidden, not built.
+- The share target opens the Add screen (pick a category, confirm) rather than uploading straight away, matching the iOS Share Extension design.
+
+### What you need to do to switch things on (no secrets in chat)
+1. **Firebase (free):**
+   - create a project and add the Android app `app.docvault`;
+   - put `google-services.json` in `doc-vault-mobile/androidApp/` (gitignored);
+   - create a service-account key and save it on the server, then set `PUSH_PROVIDER=fcm` and `FCM_SERVICE_ACCOUNT_FILE=<path>`.
+2. **Google sign-in (free):**
+   - create a Web OAuth client and an Android OAuth client (package name plus the SHA-256 of the signing key);
+   - build with `-Pdocvault.googleServerClientId=<web client id>`;
+   - set `GOOGLE_CLIENT_IDS=<web client id>` on the server.
+3. **Domain, for passkeys and app links:**
+   - point it at the API;
+   - set `PASSKEY_RP_ID=<domain>`, `PASSKEY_ORIGINS=https://<domain>,android:apk-key-hash:<…>`, `ANDROID_PACKAGE=app.docvault` and `ANDROID_CERT_SHA256=<fingerprint>`.
+
+### Outstanding
+- Everything in the three steps above, then device runs of push, Google sign-in and passkeys.
+- Camera scan on a real phone.
+- The iOS Share Extension, capture, APNs and Sign in with Apple (Apple account plus an Apple-silicon Mac or an iPhone).
+- A missing OCR program should be classed as a temporary failure.
+- **Earlier stages:** CI never run and nothing pushed; Ask production provider.
 
 ## Stage 8 record (branches `stage-8-privacy` in both repos)
 

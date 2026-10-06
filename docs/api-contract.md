@@ -102,7 +102,7 @@ Status: **Phase 2, for approval**
 | GET | `/v1/documents/{id}/file` 🔒 | → `{viewUrl, originalUrl, layoutUrl, expiresAt, viewSizeBytes, layoutVersion}` | Signed GET URLs, 5 min. `viewUrl` = rendition for DOCX, original for PDF. | 3 |
 | GET | `/v1/documents/{id}/thumbnail?size=s\|m\|l` 🔒 | → **302** to a signed URL | Cached on device | 2 |
 | POST | `/v1/documents/{id}/opened` 🔒 | → 204 | Sets `last_opened_at` (recency tie-break, Profile cache) | 3 |
-| GET | `/v1/documents/{id}/similar` 🔒 | → `{items: SearchHit[]}` | Document-vector ranking (P3, OQ-20) | 10 |
+| GET | `/v1/documents/{id}/similar` 🔒 | → `SimilarListDto` (see Research) | Document-vector ranking (P3, OQ-20) | 10 |
 
 **`Document` (card) payload**, also used in sync:
 
@@ -184,15 +184,18 @@ Status: **Phase 2, for approval**
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/v1/research` 🔒 ↻ | `{question, scope, sourceMessageId?}` → **202** `{researchId}` |
-| GET | `/v1/research/{id}` 🔒 | `{status, steps:[{key, label, state, detail}], etaSeconds, documentsUsed[], report?, failedStep?}` |
+| POST | `/v1/research` 🔒 | `{question?, scope?, messageId?}` → **202** `ResearchDto`. `messageId` = "Go deeper" on an answer: question and scope come from its conversation. One active report per user (409 `RESEARCH_IN_PROGRESS` with `details.researchId`); `RESEARCH_DAILY_LIMIT` per day (429 `QUOTA_EXCEEDED`). |
+| GET | `/v1/research` · `/v1/research/{id}` 🔒 | `ResearchDto {id, question, scope, status (queued·decomposing·retrieving·writing·verifying·complete·failed·cancelled), step (running or failed), subQuestions, sectionsDone, passagesFound, documentsUsed, etaSeconds, report?{overview, sections[], sources[{documentId, title, passages}]}, errorCode, background, noteId, createdAt, completedAt}`. Parts use the Ask segment/citation shapes. |
 | POST | `/v1/research/{id}/cancel` 🔒 | Partial work discarded (RES-4) |
-| POST | `/v1/research/{id}/retry` 🔒 | Resumes from the failed step |
-| POST | `/v1/research/{id}/save` 🔒 ↻ | → `ResearchNote` (library card) |
-| GET / DELETE | `/v1/research-notes/{id}` 🔒 | — |
-| POST | `/v1/research-notes/{id}/pdf` 🔒 | → `{url, expiresAt}` (rendered on demand, cached) |
+| POST | `/v1/research/{id}/retry` 🔒 | From `failed` only; resumes at `step`, keeping finished steps and sections |
+| POST | `/v1/research/{id}/background` 🔒 | "Continue in background": notify on completion (OQ-15, `settings.notifications.researchFinished`) |
+| POST | `/v1/research/{id}/note` 🔒 | `{title?}` → **201** `NoteDto` (idempotent per report) |
+| GET | `/v1/research/{id}/pdf` 🔒 | → `application/pdf` attachment, rendered by Gotenberg (LibreOffice route) from self-contained HTML; citations as "(Title, p. N)", sources list, no originals |
+| GET | `/v1/research-notes?q=` 🔒 | `{items: NoteDto[]}`; `q` = full-text search over title and report (RES-5) |
+| DELETE | `/v1/research-notes/{id}` 🔒 | 204 |
+| GET | `/v1/documents/{id}/similar` 🔒 | `{status: ok \| not_indexed, items:[{id, title, similarity}]}`: up to 10 of the user's documents by document-vector cosine distance ≤ `SIMILAR_MAX_DISTANCE` (OQ-20) |
 
-Progress is delivered via `/v1/events` `research.progress`.
+Progress is also published as `/v1/events` `research.progress`; the app polls `GET /v1/research/{id}` every 2 s while a report runs. Stage 10 deviations: research notes are listed via `/v1/research-notes` (not in `/v1/sync`), "save" is `POST …/note`, and the PDF streams directly rather than via a signed URL.
 
 ### Privacy (Stage 8)
 

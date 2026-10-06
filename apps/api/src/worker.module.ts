@@ -15,7 +15,7 @@ import { SummariseProcessor } from './summarise/summarise.processor.js';
 import { SummariseService } from './summarise/summarise.service.js';
 import { ExportProcessor } from './privacy/export.processor.js';
 import { AccountPurgeProcessor } from './privacy/account-purge.processor.js';
-import { MAILER, SmtpMailer } from './mail/mail.service.js';
+import { mailerProvider } from './mail/mail.service.js';
 import { WorkerRunner } from './jobs/worker.runner.js';
 import { loggerParams } from './logging.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -41,7 +41,7 @@ import { StorageModule } from './storage/storage.module.js';
     ReaperService,
     ExportProcessor,
     AccountPurgeProcessor,
-    { provide: MAILER, useClass: SmtpMailer },
+    mailerProvider,
     WorkerRunner,
   ],
 })

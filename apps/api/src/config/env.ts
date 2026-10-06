@@ -123,11 +123,21 @@ export const envSchema = z
       .default('true')
       .transform((v) => v === 'true'),
 
-    // --- mail
+    // --- mail (OQ-5: SMTP covers Mailpit locally and SES/Postmark SMTP; `resend` is the HTTP adapter)
+    MAIL_TRANSPORT: z.enum(['smtp', 'resend']).default('smtp'),
     SMTP_URL: url.default('smtp://localhost:51025'),
     MAIL_FROM: z.string().default('DocVault <no-reply@docvault.local>'),
+    RESEND_API_KEY: z.string().optional(),
+    RESEND_BASE_URL: url.default('https://api.resend.com'),
   })
   .superRefine((env, ctx) => {
+    if (env.MAIL_TRANSPORT === 'resend' && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'required when MAIL_TRANSPORT=resend',
+      });
+    }
     if (env.EMBED_PROVIDER === 'openai-compatible' && (!env.EMBED_BASE_URL || !env.EMBED_MODEL)) {
       ctx.addIssue({
         code: 'custom',

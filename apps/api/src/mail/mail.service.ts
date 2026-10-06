@@ -30,6 +30,41 @@ export class SmtpMailer implements Mailer {
   }
 }
 
+/**
+ * Resend's HTTP API (OQ-5 adapter; off unless MAIL_TRANSPORT=resend). Failures throw with the status
+ * only: the response body can echo the recipient.
+ */
+export class ResendMailer implements Mailer {
+  constructor(
+    private readonly env: Env,
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  async send(mail: OutgoingMail): Promise<void> {
+    const res = await this.fetchImpl(`${this.env.RESEND_BASE_URL.replace(/\/$/, '')}/emails`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: this.env.MAIL_FROM,
+        to: [mail.to],
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`mail provider returned ${res.status}`);
+  }
+}
+
+/** The configured transport (auth module for codes, worker for receipts and export mail). */
+export const mailerProvider = {
+  provide: MAILER,
+  inject: [ENV],
+  useFactory: (env: Env): Mailer =>
+    env.MAIL_TRANSPORT === 'resend' ? new ResendMailer(env) : new SmtpMailer(env),
+};
+
 export function signInCodeMail(to: string, code: string): OutgoingMail {
   // Plain, specific copy (HO-2 copy rules). The code is the subject's first word so it shows in
   // notification previews and iOS/Android one-time-code autofill can pick it up.

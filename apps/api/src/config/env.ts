@@ -135,6 +135,11 @@ export const envSchema = z
     PASSKEY_RP_NAME: z.string().default('DocVault'),
     PASSKEY_ORIGINS: z.string().optional(),
 
+    // App identities for /.well-known association files (empty = not served).
+    ANDROID_PACKAGE: z.string().optional(),
+    ANDROID_CERT_SHA256: z.string().optional(), // comma-separated AA:BB:… fingerprints
+    APPLE_APP_IDS: z.string().optional(), // comma-separated TEAMID.bundle.id
+
     // --- push (Stage 9). `log` records sends locally; `fcm` needs a service-account key file.
     PUSH_PROVIDER: z.enum(['log', 'fcm']).default('log'),
     FCM_SERVICE_ACCOUNT_FILE: z.string().optional(),

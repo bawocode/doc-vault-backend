@@ -71,6 +71,8 @@ describe('native sign-in and passkeys (Stage 9)', () => {
         APPLE_JWKS_URL: url,
         PASSKEY_RP_ID: RP_ID,
         PASSKEY_ORIGINS: `${ORIGIN},android:apk-key-hash:test`,
+        ANDROID_PACKAGE: 'app.docvault',
+        ANDROID_CERT_SHA256: 'AA:BB:CC',
       },
       mailer,
     );
@@ -85,6 +87,17 @@ describe('native sign-in and passkeys (Stage 9)', () => {
   it('lists the methods this server has switched on', async () => {
     const r = await api().get('/v1/auth/providers').expect(200);
     expect(r.body.methods).toEqual(['email', 'passkey', 'google', 'apple']);
+  });
+
+  it('serves Digital Asset Links for passkeys; the Apple file stays off until configured', async () => {
+    const r = await api().get('/.well-known/assetlinks.json').expect(200);
+    expect(r.body[0].target).toEqual({
+      namespace: 'android_app',
+      package_name: 'app.docvault',
+      sha256_cert_fingerprints: ['AA:BB:CC'],
+    });
+    expect(r.body[0].relation).toContain('delegate_permission/common.get_login_creds');
+    await api().get('/.well-known/apple-app-site-association').expect(404);
   });
 
   describe('Google', () => {

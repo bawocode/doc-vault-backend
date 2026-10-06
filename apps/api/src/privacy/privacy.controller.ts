@@ -1,3 +1,4 @@
+import { LIMITS, RateLimit } from '../common/rate-limit.guard.js';
 import {
   Body,
   Controller,
@@ -50,6 +51,7 @@ export class PrivacyController {
     private readonly account: AccountService,
   ) {}
 
+  @RateLimit(LIMITS.shareCreate)
   @Post('documents/:id/share')
   @ApiCreatedResponse({ type: CreatedShareLinkDto })
   share(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateShareLinkDto) {
@@ -69,6 +71,7 @@ export class PrivacyController {
     return this.shares.revoke(u.id, id);
   }
 
+  @RateLimit(LIMITS.exportStart)
   @Post('exports')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiAcceptedResponse({ type: ExportDto })

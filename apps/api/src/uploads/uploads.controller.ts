@@ -1,3 +1,4 @@
+import { LIMITS, RateLimit } from '../common/rate-limit.guard.js';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -19,6 +20,7 @@ export class UploadsController {
   constructor(private readonly uploads: UploadsService) {}
 
   /** 201 with presigned parts for a new upload; 200 for a duplicate (same bytes already in the library). */
+  @RateLimit(LIMITS.uploadInitiate)
   @Post()
   @ApiCreatedResponse({ type: InitiateUploadResponseDto })
   @ApiOkResponse({ type: InitiateUploadResponseDto })

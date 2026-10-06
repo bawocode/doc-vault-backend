@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Stage 2 end to end: upload through the API → the real Python worker (subprocess) reads the file
  * (PDFium, OCR, Gotenberg DOCX rendition, chunking, layout, thumbnails) → Node worker → Ready.
@@ -7,7 +8,7 @@ import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { Queue } from 'bullmq';
 import { ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -278,6 +279,91 @@ describe('ingest-read: upload → Python read stage → Ready', () => {
     expect(await settled(document.id)).toMatchObject({
       status: 'failed',
       failure: { stage: 'read', code: 'UNSUPPORTED_TYPE' },
+    });
+  });
+
+  /**
+   * Upload fuzzing (Stage 11, SEC-6): hostile files fail safely with a specific code, never crash a
+   * worker or leave a half-read document. Built with Python's zipfile (deflate), like real attacks.
+   */
+  describe('hostile files', () => {
+    const zipOf = (spec: string): Buffer => {
+      const dir = mkdtempSync(join(tmpdir(), 'dv-fuzz-'));
+      const out = join(dir, 'f.docx');
+      execFileSync('python3', ['-c', spec, out]);
+      const b = readFileSync(out);
+      rmSync(dir, { recursive: true, force: true });
+      return b;
+    };
+    const DOCX_PARTS = `
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED)
+z.writestr('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+z.writestr('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>')
+`;
+
+    it('a decompression bomb disguised as DOCX is refused before parsing', async () => {
+      const bomb = zipOf(
+        `${DOCX_PARTS}z.writestr('word/media/pad.bin', b'\\0' * (40 * 1024 * 1024))\nz.close()`,
+      );
+      expect(bomb.length).toBeLessThan(200_000); // ~40 MB of zeros compresses to almost nothing
+      const { document } = await uploadFile(app, alice.auth, bomb, {
+        filename: 'bomb.docx',
+        mimeType: DOCX_MIME,
+      });
+      expect(await settled(document.id)).toMatchObject({
+        status: 'failed',
+        failure: { stage: 'read', code: 'DOCX_INVALID' },
+      });
+    });
+
+    it('a DOCX carrying a nested archive is refused', async () => {
+      const nested = zipOf(
+        `${DOCX_PARTS}z.writestr('word/embeddings/inner.zip', b'PK\\x03\\x04' + b'x' * 100)\nz.close()`,
+      );
+      const { document } = await uploadFile(app, alice.auth, nested, {
+        filename: 'nested.docx',
+        mimeType: DOCX_MIME,
+      });
+      expect(await settled(document.id)).toMatchObject({
+        status: 'failed',
+        failure: { stage: 'read', code: 'DOCX_INVALID' },
+      });
+    });
+
+    it('a truncated DOCX fails as invalid, not as a crash', async () => {
+      const whole = zipOf(`${DOCX_PARTS}z.writestr('word/styles.xml', 'x' * 5000)\nz.close()`);
+      const { document } = await uploadFile(
+        app,
+        alice.auth,
+        whole.subarray(0, Math.floor(whole.length / 2)),
+        { filename: 'cut.docx', mimeType: DOCX_MIME },
+      );
+      const d = await settled(document.id);
+      expect(d.status).toBe('failed');
+      expect(['DOCX_INVALID', 'UNSUPPORTED_TYPE', 'FILE_CORRUPT']).toContain(d.failure.code);
+    });
+
+    it('hostile file names: control characters are refused, paths never reach storage or titles', async () => {
+      const nul = await request(app.getHttpServer())
+        .post('/v1/uploads')
+        .set(alice.auth)
+        .send({
+          documentId: randomUUID(),
+          filename: 'pa\u0000ss.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: 1000,
+          sha256: '0'.repeat(64),
+        });
+      expect(nul.status).toBe(400); // was a 500: Postgres text can't store NUL
+      // Fresh bytes: the fixture was uploaded earlier in this file, and a duplicate creates no document.
+      const { document } = await uploadFile(app, alice.auth, randomPdfLike(5000), {
+        filename: '../../etc/<b>passwd.pdf',
+      });
+      const { rows } = await pg.query('select blob_key, title from documents where id = $1', [document.id]);
+      expect(rows[0].blob_key).not.toMatch(/\.\.|<|etc/);
+      expect(rows[0].blob_key).toContain(document.id);
+      expect(rows[0].title).toBe('<b>passwd'); // shown as text by the apps, never as markup
     });
   });
 

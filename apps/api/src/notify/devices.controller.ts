@@ -1,3 +1,4 @@
+import { LIMITS, RateLimit } from '../common/rate-limit.guard.js';
 import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
@@ -36,6 +37,7 @@ export class UpdateDeviceDto {
 export class DevicesController {
   constructor(private readonly db: DbService) {}
 
+  @RateLimit(LIMITS.devices)
   @Put(':installId')
   @HttpCode(204)
   @ApiNoContentResponse()

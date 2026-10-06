@@ -18,9 +18,16 @@ export class InitiateUploadDto {
   @IsUUID()
   documentId!: string;
 
-  @ApiProperty({ maxLength: 255, example: 'Lease Agreement — Flat 4B.pdf' })
+  @ApiProperty({
+    maxLength: 255,
+    example: 'Lease Agreement — Flat 4B.pdf',
+    description: 'No control characters',
+  })
   @IsString()
   @Length(1, 255)
+  // Control characters (NUL above all) are never part of a real file name, and Postgres text can't hold NUL.
+  // eslint-disable-next-line no-control-regex
+  @Matches(/^[^\u0000-\u001f\u007f]+$/, { message: 'filename has control characters' })
   filename!: string;
 
   @ApiProperty({ example: 'application/pdf' })

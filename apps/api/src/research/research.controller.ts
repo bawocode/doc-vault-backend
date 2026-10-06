@@ -1,3 +1,4 @@
+import { LIMITS, RateLimit } from '../common/rate-limit.guard.js';
 import {
   Body,
   Controller,
@@ -32,6 +33,7 @@ export class ResearchController {
   constructor(private readonly research: ResearchService) {}
 
   /** Starts a report (RES-1). One at a time per user; a daily limit applies. */
+  @RateLimit(LIMITS.researchStart)
   @Post('research')
   @HttpCode(202)
   @ApiAcceptedResponse({ type: ResearchDto })
@@ -87,6 +89,7 @@ export class ResearchController {
   }
 
   /** RES-6: the finished report as a PDF (no original documents attached). */
+  @RateLimit(LIMITS.pdf)
   @Get('research/:id/pdf')
   @ApiProduces('application/pdf')
   async pdf(
@@ -120,6 +123,7 @@ export class ResearchController {
   }
 
   /** SRCH-12: "Similar documents" from the viewer summary sheet (OQ-20). */
+  @RateLimit(LIMITS.similar)
   @Get('documents/:id/similar')
   @ApiOkResponse({ type: SimilarListDto })
   similar(

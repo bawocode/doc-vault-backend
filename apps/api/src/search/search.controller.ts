@@ -1,3 +1,4 @@
+import { LIMITS, RateLimit } from '../common/rate-limit.guard.js';
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser } from '../auth/auth.guard.js';
@@ -15,6 +16,7 @@ export class SearchController {
   ) {}
 
   /** Search Mode A, server keyword part (ADR-0002): called on every keystroke, previous call cancelled. */
+  @RateLimit(LIMITS.search)
   @Get('lexical')
   @ApiOkResponse({ type: SearchResponseDto })
   lexicalSearch(@CurrentUser() u: AuthUser, @Query() q: SearchQueryDto): Promise<SearchResponseDto> {
@@ -22,6 +24,7 @@ export class SearchController {
   }
 
   /** Search Mode A, "Related by meaning" tail (ADR-0002): called after a 250 ms pause, excluding rows shown. */
+  @RateLimit(LIMITS.semantic)
   @Get('semantic')
   @ApiOkResponse({ type: SemanticResponseDto })
   semanticSearch(@CurrentUser() u: AuthUser, @Query() q: SemanticQueryDto): Promise<SemanticResponseDto> {

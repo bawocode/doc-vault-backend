@@ -1,3 +1,4 @@
+import { LIMITS, RateLimit } from '../common/rate-limit.guard.js';
 import {
   Body,
   Controller,
@@ -78,6 +79,7 @@ export class ConversationsController {
    * decided before the stream opens; after that, failures arrive as an `error` event. Closing the
    * connection stops generation and saves the partial answer (ASK-8).
    */
+  @RateLimit(LIMITS.ask)
   @Post('conversations/:id/messages')
   @ApiProduces('text/event-stream')
   @ApiOkResponse({

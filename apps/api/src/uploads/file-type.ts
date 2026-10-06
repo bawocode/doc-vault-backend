@@ -15,6 +15,8 @@ export function declaredFileType(filename: string, mimeType: string): FileType {
 
 /** Default card title: the filename without its extension, trimmed to the column limit. */
 export function titleFromFilename(filename: string): string {
-  const base = filename.replace(/\.[A-Za-z0-9]{1,5}$/, '').trim();
-  return (base || filename).slice(0, 200);
+  // The last path segment only: a name like "../../etc/x.pdf" or "C:\\docs\\x.pdf" displays as "x".
+  const name = filename.split(/[\\/]/).pop() ?? filename;
+  const base = name.replace(/\.[A-Za-z0-9]{1,5}$/, '').trim();
+  return (base || name || 'Untitled').slice(0, 200);
 }

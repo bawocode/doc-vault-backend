@@ -1,3 +1,4 @@
+import { Client } from 'pg';
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
@@ -11,6 +12,13 @@ describe('auth: email code, sessions, refresh rotation (ADR-0006)', () => {
   let infra: TestInfra;
   let app: INestApplication;
   let redis: Redis;
+  let pg: Client;
+  /** Moves the user's last rotation outside the retry grace (as if the replay came minutes later). */
+  const ageRotation = (userId: string) =>
+    pg.query(
+      "update refresh_tokens set last_used_at = now() - interval '5 minutes' where user_id = $1 and replaced_by is not null",
+      [userId],
+    );
   const mailer = new CapturingMailer();
   const http = () => request(app.getHttpServer());
 
@@ -18,6 +26,8 @@ describe('auth: email code, sessions, refresh rotation (ADR-0006)', () => {
     infra = await startInfra({ migrate: true });
     app = await createTestApp(infra.env, mailer);
     redis = new Redis(infra.env.REDIS_URL);
+    pg = new Client({ connectionString: infra.postgres.getConnectionUri() });
+    await pg.connect();
   });
   beforeEach(async () => {
     await redis.flushall(); // isolate rate-limit windows and codes between tests
@@ -26,6 +36,7 @@ describe('auth: email code, sessions, refresh rotation (ADR-0006)', () => {
   afterAll(async () => {
     redis?.disconnect();
     await app?.close();
+    await pg?.end();
     await infra?.stop();
   });
 
@@ -123,9 +134,10 @@ describe('auth: email code, sessions, refresh rotation (ADR-0006)', () => {
     expect(r2.body.refreshToken).not.toBe(r1.body.refreshToken);
   });
 
-  it('reusing a rotated refresh token revokes the whole family (theft detection)', async () => {
+  it('reusing a rotated refresh token after the grace window revokes the whole family (theft detection)', async () => {
     const s = await signIn(app, mailer, 'stolen@example.com');
     const legit = await http().post('/v1/auth/refresh').send({ refreshToken: s.refreshToken }).expect(200);
+    await ageRotation(s.userId); // the replay comes after the 30 s retry grace
     const replay = await http().post('/v1/auth/refresh').send({ refreshToken: s.refreshToken });
     expect(replay.status).toBe(401);
     expect(replay.body.error.code).toBe('REFRESH_REUSED');
@@ -134,16 +146,34 @@ describe('auth: email code, sessions, refresh rotation (ADR-0006)', () => {
     expect(after.status).toBe(401);
   });
 
-  it('two concurrent refreshes with the same token: at most one wins, the family ends revoked', async () => {
+  it('a retried refresh within the grace (lost response) gets a new pair in the same session', async () => {
+    // Found on the emulator over a tunnel: the client resent the refresh after its response was
+    // lost; strict reuse detection signed the user out.
+    const s = await signIn(app, mailer, 'retry@example.com');
+    const first = await http().post('/v1/auth/refresh').send({ refreshToken: s.refreshToken }).expect(200);
+    const retry = await http().post('/v1/auth/refresh').send({ refreshToken: s.refreshToken }).expect(200);
+    expect(retry.body.refreshToken).not.toBe(first.body.refreshToken);
+    // Both successors work (the client may have received either), and the session continues.
+    await http().post('/v1/auth/refresh').send({ refreshToken: retry.body.refreshToken }).expect(200);
+    await http().post('/v1/auth/refresh').send({ refreshToken: first.body.refreshToken }).expect(200);
+    const { rows } = await pg.query(
+      "select count(*)::int as n from audit_events where user_id = $1 and action = 'auth.refresh_reuse'",
+      [s.userId],
+    );
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('two concurrent refreshes with the same token both succeed in one session', async () => {
     const s = await signIn(app, mailer, 'racy@example.com');
     const results = await Promise.all(
       [1, 2].map(() => http().post('/v1/auth/refresh').send({ refreshToken: s.refreshToken })),
     );
-    expect(results.filter((r) => r.status === 200).length).toBeLessThanOrEqual(1);
-    for (const r of results.filter((x) => x.status === 200)) {
-      const next = await http().post('/v1/auth/refresh').send({ refreshToken: r.body.refreshToken });
-      expect(next.status).toBe(401); // the losing request triggered reuse detection
-    }
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    const { rows } = await pg.query(
+      'select count(distinct family_id)::int as n from refresh_tokens where user_id = $1',
+      [s.userId],
+    );
+    expect(rows[0].n).toBe(1);
   });
 
   it('logout revokes the session family; other sessions stay signed in', async () => {

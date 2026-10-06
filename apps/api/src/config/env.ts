@@ -47,6 +47,9 @@ export const envSchema = z
     JWT_ACTIVE_KID: z.string().optional(),
     ACCESS_TOKEN_TTL_S: z.coerce.number().int().min(60).max(3600).default(900),
     REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+    // A rotated refresh token presented again within this many seconds is a retried request whose
+    // response was lost, not theft (0 = strict reuse detection).
+    REFRESH_REUSE_GRACE_S: z.coerce.number().int().min(0).max(120).default(30),
 
     // --- documents (OQ-11): server safety ceilings, never shown as product limits
     MAX_UPLOAD_BYTES: z.coerce

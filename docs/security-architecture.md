@@ -50,7 +50,7 @@ flowchart LR
   - Code: 6 digits, stored hashed (HMAC-SHA-256 with a server pepper) in Redis, TTL 10 min, 5 attempts.
   - Start: 3 per 15 min per email; 20 per hour per IP.
   - **Same 202 response whether or not the account exists.**
-- **Access JWT:** EdDSA, 15 min. **Refresh:** opaque 256-bit, hashed at rest, rotation with family reuse detection, 60-day idle expiry.
+- **Access JWT:** EdDSA, 15 min. **Refresh:** opaque 256-bit, hashed at rest, rotation with family reuse detection, 60-day idle expiry. A rotated token presented again within `REFRESH_REUSE_GRACE_S` (30 s) is treated as a retry whose response was lost and gets a new pair in the same family; later reuse revokes the family (Stage 10: found when a lost response over a tunnel signed a user out). Trade-off: a stolen token replayed inside those 30 s gets a session; the window is configurable down to 0.
 - **Key rotation:** JWT signing keys use `kid`; two active keys during rotation; private keys come from the secret manager.
 - **Re-authentication:** required for delete-all and for removing sign-in methods (`auth_time` ≤ 5 min). The biometric check is a client UX gate only.
 - **Passkeys, Apple, Google** (Stage 9): WebAuthn with RP ID = product domain, user verification required; ID-token signature, `aud`, `iss`, `nonce` and expiry checked.

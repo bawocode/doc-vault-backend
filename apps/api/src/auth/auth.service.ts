@@ -302,6 +302,11 @@ export class AuthService {
     });
     if (!found) throw unauthenticated();
     if (found.revoked_at || found.replaced_by) {
+      // A retry of a refresh whose response never arrived (mobile networks, proxies retrying a POST)
+      // presents the just-rotated token again: within a short grace it gets a new pair in the same
+      // session instead of being treated as theft. Anything later, or a revoked family, is reuse.
+      const retried = found.revoked_at ? null : await this.graceRotation(found);
+      if (retried) return this.sessionFor(found, retried);
       await this.revokeFamily(found.user_id, found.family_id, 'auth.refresh_reuse', meta);
       throw unauthenticated('REFRESH_REUSED', 'For your security, please sign in again.');
     }
@@ -348,10 +353,19 @@ export class AuthService {
       };
     });
     if (!rotated) {
-      // Lost the race to a parallel refresh with the same token: that is reuse too.
+      // Lost the race to a parallel refresh with the same token (a retried request): same grace.
+      const retried = await this.graceRotation(found);
+      if (retried) return this.sessionFor(found, retried);
       await this.revokeFamily(found.user_id, found.family_id, 'auth.refresh_reuse', meta);
       throw unauthenticated('REFRESH_REUSED', 'For your security, please sign in again.');
     }
+    return this.sessionFor(found, rotated);
+  }
+
+  private async sessionFor(
+    found: { user_id: string; family_id: string },
+    rotated: { refreshToken: string; authTime: number; amr: string[]; email: string },
+  ): Promise<Session> {
     const access = await this.tokens.signAccess({
       sub: found.user_id,
       sid: found.family_id,
@@ -366,6 +380,48 @@ export class AuthService {
       email: rotated.email,
       isNewUser: false,
     };
+  }
+
+  /**
+   * The token was rotated moments ago and its successor is still live: issue another token in the
+   * same family (the successor stays valid in case the client did get it). Null when outside the
+   * grace window or the family has been revoked.
+   */
+  private async graceRotation(found: {
+    id: string;
+    user_id: string;
+    family_id: string;
+    replaced_by: string | null;
+  }) {
+    if (!found.replaced_by || this.env.REFRESH_REUSE_GRACE_S === 0) return null;
+    return this.db.withUserTx(found.user_id, async (tx) => {
+      const [old] = await tx.select().from(refreshTokens).where(eq(refreshTokens.id, found.id));
+      if (!old?.lastUsedAt || Date.now() - old.lastUsedAt.getTime() > this.env.REFRESH_REUSE_GRACE_S * 1000)
+        return null;
+      const [next] = await tx
+        .select({ revokedAt: refreshTokens.revokedAt })
+        .from(refreshTokens)
+        .where(eq(refreshTokens.id, found.replaced_by!));
+      if (!next || next.revokedAt) return null;
+      const refreshToken = opaqueToken();
+      await tx.insert(refreshTokens).values({
+        id: newId(),
+        userId: found.user_id,
+        familyId: found.family_id,
+        tokenHash: sha256(refreshToken),
+        deviceId: old.deviceId,
+        authTime: old.authTime,
+        amr: old.amr,
+        expiresAt: this.refreshExpiry(),
+      });
+      const [u] = await tx.select({ email: users.email }).from(users).where(eq(users.id, found.user_id));
+      return {
+        refreshToken,
+        authTime: Math.floor(old.authTime.getTime() / 1000),
+        amr: old.amr,
+        email: u?.email ?? '',
+      };
+    });
   }
 
   /** Revokes the session family the refresh token belongs to (must be the caller's own). */

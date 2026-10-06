@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { DbService } from '../db/db.service.js';
 import type { SearchHitDto, SearchQueryDto } from './search.dto.js';
 import { HL_START, HL_STOP, highlightedWords, locateInPage, parseHeadline } from './snippet.js';
-import { filters, pgArray } from './sql-filters.js';
+import { filters } from './sql-filters.js';
 
 /** Keyword search engine behind an interface so it can be swapped if the eval justifies it (ADR-0002). */
 export abstract class LexicalIndex {
@@ -49,30 +49,41 @@ export class PostgresLexicalIndex extends LexicalIndex {
         sql`select distinct fts_config::text as cfg from documents where user_id = ${userId}`,
       );
       const configs = [...new Set(['simple', ...cfgs.rows.map((r) => r.cfg)])];
-      const result = await tx.execute<Row>(sql`
-        with q as (
-          select cfg, websearch_to_tsquery(cfg, ${q.q}) as tsq, phraseto_tsquery(cfg, ${q.q}) as ph
-          from unnest(${pgArray(configs)}::regconfig[]) as cfg
+      // Keyword matches come from search_chunk_hits / search_title_hits (migration 0016): SECURITY
+      // DEFINER functions limited to the caller (app_user_id()), so the GIN indexes work under RLS.
+      // Without them every search scanned all of the user's chunks (Stage 11 load test).
+      const chunkBranches = sql.join(
+        configs.map(
+          (cfg) => sql`
+            select h.document_id, h.chunk_id, h.rank * (case when h.phrase then 1.5 else 1 end) as rank
+            from search_chunk_hits(${cfg}::regconfig, ${q.q}) h`,
         ),
-        docs as (
-          select d.id, d.fts_config, d.title_tsv, d.last_opened_at, d.created_at
+        sql` union all `,
+      );
+      const titleBranches = sql.join(
+        configs.map(
+          (cfg) => sql`select t.document_id, t.rank from search_title_hits(${cfg}::regconfig, ${q.q}) t`,
+        ),
+        sql` union all `,
+      );
+      const result = await tx.execute<Row>(sql`
+        with docs as (
+          select d.id, d.fts_config, d.last_opened_at, d.created_at
           from documents d
           where d.user_id = ${userId} and d.status <> 'deleting' and d.index_status <> 'pending'
             ${filters(q)}
         ),
         chunk_hits as (
-          select distinct on (c.document_id) c.document_id, c.id as chunk_id,
-            ts_rank_cd(c.tsv, q.tsq) * (case when c.tsv @@ q.ph then 1.5 else 1 end) as rank
-          from chunks c
-          join docs on docs.id = c.document_id
-          join q on q.cfg = c.fts_config
-          where c.user_id = ${userId} and numnode(q.tsq) > 0 and c.tsv @@ q.tsq
-          order by c.document_id, rank desc
+          select distinct on (x.document_id) x.document_id, x.chunk_id, x.rank
+          from (${chunkBranches}) x
+          join docs on docs.id = x.document_id
+          order by x.document_id, x.rank desc
         ),
         title_hits as (
-          select docs.id as document_id, ts_rank_cd(docs.title_tsv, q.tsq) as rank
-          from docs join q on q.cfg = docs.fts_config
-          where numnode(q.tsq) > 0 and docs.title_tsv @@ q.tsq
+          select t.document_id, max(t.rank) as rank
+          from (${titleBranches}) t
+          join docs on docs.id = t.document_id
+          group by t.document_id
         ),
         ranked as (
           select coalesce(h.document_id, t.document_id) as document_id, h.chunk_id,

@@ -47,6 +47,8 @@ export const envSchema = z
     JWT_ACTIVE_KID: z.string().optional(),
     ACCESS_TOKEN_TTL_S: z.coerce.number().int().min(60).max(3600).default(900),
     // Prometheus endpoint on an internal port; unset = no metrics server. Never expose it publicly.
+    // Scales every per-user route limit (SEC-5). 1 in production; raised only for single-account load tests.
+    RATE_LIMIT_MULTIPLIER: z.coerce.number().min(1).max(10_000).default(1),
     METRICS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
     METRICS_HOST: z.string().default('127.0.0.1'),
     REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(60),

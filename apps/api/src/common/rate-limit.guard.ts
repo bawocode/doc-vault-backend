@@ -1,4 +1,6 @@
-import { type CanActivate, type ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Inject, Injectable, SetMetadata } from '@nestjs/common';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { RateLimiter } from './rate-limiter.js';
@@ -23,6 +25,7 @@ export class UserRateLimitGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly limiter: RateLimiter,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -35,7 +38,7 @@ export class UserRateLimitGuard implements CanActivate {
     if (!user) return true; // public routes keep their own IP limits
     await this.limiter.enforce({
       key: `user:${user.id}:${limit.name}`,
-      max: limit.max,
+      max: limit.max * this.env.RATE_LIMIT_MULTIPLIER,
       windowSeconds: limit.windowSeconds,
     });
     return true;

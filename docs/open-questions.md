@@ -102,7 +102,7 @@ Each item names what it blocks, the options, and my recommendation.
 | OQ-16 | Accounts you hold: Apple Developer Program, Google Play Console, Firebase project, a domain for passkeys and universal links | **2026-10-06:** you'll create a Firebase project, a Google Cloud OAuth client and a domain; the Apple Developer Program comes later. Stage 9 builds everything now and keeps account-dependent parts behind config until the accounts exist. | Stage 9 (wiring), Stage 12 (store testing) |
 | OQ-17 | Landscape behaviour. The HO-2 responsive text is truncated in the export ("Landscape is supported for…"). | Please check the HTML canvas or tell me the intent. Default: portrait-first; landscape supported in the viewer only. | Stage 3 |
 | OQ-19 | Hosting target (AWS / GCP / Fly / Render + managed Postgres with pgvector) | Decide in Phase 2 `deployment-strategy.md`. Local-first until then. | Phase 2 |
-| OQ-20 | "Similar documents" scope (design open item B) | Confirm before Stage 10 | Stage 10 |
+| OQ-20 | "Similar documents" scope (design open item B) | **Decided 2026-10-06: as designed** — secondary action in the viewer summary sheet; "Similar to …" list (Search-Merged layout), up to 10 of the user's own documents ranked by document embedding, with a similarity cut-off; online only. | Stage 10 |
 | OQ-21 | Outside-knowledge answers | **Off in v1** (decided by sources, HO-5 A); recorded for completeness | — |
 | OQ-23 | **PDF extraction library licence.** ARCH names **PyMuPDF**, which is **AGPL-3.0** unless a commercial licence is bought from Artifex. Using AGPL code in a hosted service creates source-disclosure obligations that are risky for a proprietary product. | **Recommend `pypdfium2`** (Apache-2.0 / BSD-3, built on PDFium) for text, character boxes, outline and rendering, behind a `PdfBackend` interface. Cost: some extra work for heading detection, since PyMuPDF exposes font spans more conveniently. Alternatives: buy a PyMuPDF commercial licence, or accept AGPL after legal review. See ADR-0010. | Stage 2 |
 | OQ-24 | **FTS5 on Android.** ARCH requires SQLite FTS5 for offline search. iOS system SQLite includes it. Android's framework SQLite is not guaranteed to. | Stage 0 spike: SQLDelight with a bundled, current SQLite build on Android. Fallback: FTS4, which has a weaker ranking function. See ADR-0011. | Stage 0 |
@@ -115,3 +115,8 @@ Each item names what it blocks, the options, and my recommendation.
 
 - **Scope:** build the parts that need no accounts now (share target, photos to PDF, camera scan, device registration, notification batching with a fake sender, email adapter). Google sign-in, passkeys and FCM are built and tested behind config, then switched on once the Firebase project, OAuth client and domain exist. Sign in with Apple and APNs wait for the Apple Developer Program.
 - **Secrets:** account files and keys (`google-services.json`, OAuth client IDs, APNs keys) go into local, gitignored files that you place yourself; they are never pasted into chat.
+
+## Stage 10 decisions (2026-10-06)
+
+- **Research model:** the fake model in tests and CI; self-hosted Qwen3-4B locally (free; a report takes minutes on CPU). Quality checked with a small eval like Ask's. The production provider is still the open Ask decision.
+- **Share PDF (RES-6):** rendered server-side by Gotenberg (already in the stack) from the report HTML, with citations as page references and a sources list; originals not attached.

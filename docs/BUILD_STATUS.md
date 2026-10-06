@@ -18,7 +18,59 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 5 — Chunking quality, embeddings, hybrid retrieval** | **Verified locally with a self-hosted model (Android); PERF-1 semantic leg met, lexical leg at scale not measured; CI not run** | Branches `stage-5-retrieval`. See below. |
 | **Stage 6 — Ask with verified citations (P2 exit)** | **Verified locally (fake model in tests; self-hosted Qwen3-4B passes the G-3 / ASK-6 gates); latency too high on CPU; CI not run** | Branches `stage-6-ask`. See below. |
 | **Stage 7 — Offline and resilient uploads** | **Verified on the Android emulator (airplane mode, swipe-away, throttled network); iOS background uploads not built; CI not run** | Branches `stage-7-offline`. See below. |
-| Stages 8–12 | Not started | See `implementation-plan.md` |
+| **Stage 8 — Profile, privacy, data rights** | **Verified on the Android emulator (share, revoke, export, delete-all); app lock not exercised on a device; CI not run** | Branches `stage-8-privacy`. See below. |
+| Stages 9–12 | Not started | See `implementation-plan.md` |
+
+## Stage 8 record (branches `stage-8-privacy` in both repos)
+
+### Decisions (2026-10-06, yours)
+- **OQ-9:** database backups kept 30 days; every deletion surface says copies in encrypted backups are removed within 30 days.
+- **Share links:** 1, 7 or 30 days (7 by default), revocable; a link opens the file itself as a short-lived download.
+
+### What was built
+- **Backend:**
+  - migrations `0010`/`0011`: `share_links`, `exports`, `deletion_receipts`, `users.deleting_at`, RLS policies, and two narrow SECURITY DEFINER functions (`share_resolve`, `audit_anonymise`);
+  - share links: `POST /v1/documents/{id}/share`, list, revoke; public `GET /s/{token}` → 302 to a 5-minute signed download, one plain 404 for unknown/expired/revoked links, 60/min per IP, only the token's SHA-256 stored;
+  - export: a streaming ZIP64 written to S3 multipart, checkpointed per file so a retry resumes; category folders, `index.json`, `index.csv` (formula-escaped), `conversations.json`, README; 7-day link; cancel and resume; the reaper expires ZIPs and aborts abandoned uploads, and prunes feedback after 90 days;
+  - delete-all: re-auth by emailed code (single-use 5-minute token) → `POST /v1/account/delete` → sessions revoked at once, sign-in refused during the purge → `account-purge` job (S3 prefix, anonymised audit, all rows) → receipt row (reference, HMAC of the email, counts) and receipt email.
+- **Mobile:** Profile (SCR-p38), Privacy (p39), Export with progress/download/resume (p41), Shared links with revoke, "Share link…" on cards with the system share sheet, Delete all (p40: consequences, export first, tick box, typed DELETE, device check, emailed code) and the completion screen (p41), app lock (AUTH-9: BiometricPrompt / LocalAuthentication; locks at start and after 30 s in the background), offline-documents size and clear.
+
+### Acceptance criteria and evidence
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| PRIV-5 / SEC-3: links expire, can be revoked, only the file | **Verified** | `privacy.int-spec`: the downloaded bytes equal the original; use count; revoked/expired/unknown/malformed → the same 404 text; another user gets 404; a deleted document's link stops. Emulator: Share link → 7 days → system share sheet with the tunnel URL; DB row has a 32-byte hash and a 7-day expiry; Revoke → list empty, `revoked_at` set. |
+| PRIV-2: export ZIP, resumable, 7-day link | **Verified** | Spec: category folders, `index.json` matches the DB, CSV, conversations, every original byte-identical, `unzip -t` and Python `zipfile` pass; a crash mid-export resumes from the checkpoint without re-sending earlier parts. Emulator: 7 documents → "Your export is ready · 6.8 MB · link works until 13 Oct 2026"; the ZIP passes `unzip -t`. |
+| PRIV-4: delete all, receipt, reference | **Verified** | Spec: wrong confirm 400, no or reused token 403, refresh fails at once, zero rows in every table with a `user_id` column, zero S3 objects, receipt completed, email has the reference and "30 days", the same email can sign up fresh. Emulator: form gating, code from the local mail catcher, completion screen "Reference DV-LTK5-2026", user row gone, receipt `documents_deleted = 7`, receipt email received, Done → welcome screen. |
+| PROF-1 / PRIV-1 screens | **Verified (Android)** | Emulator run, plus 9 screenshot baselines (light and dark) |
+| AUTH-9 app lock | **Implemented, unit-tested only** | `AppLockTest` (4). The emulator has no screen lock and changing the phone's security settings is yours to do, so the prompt has not been seen running. |
+
+### Verification executed
+
+| Area | Result |
+|---|---|
+| Backend unit | **89/89** |
+| Backend integration | **111/111** (17 files; adds `privacy.int-spec`, 10 tests) |
+| Contracts | `pnpm check` passes (6 new API fixtures) |
+| Mobile JVM + screenshots | **158** tests; 39 baselines. One Stage 2 test (`UploadQueueTest.duplicateBytesAreLinkedWithoutUploading`) timed out once under load and passed 3/3 on re-run. |
+| Mobile iOS | `compileKotlinIosSimulatorArm64` success (LocalAuthentication, share sheet; not run) |
+
+### Bugs found in Stage 8
+1. **Purge failed at the audit trail:** an UPDATE policy can't null `user_id`, because the new row must also pass the worker's SELECT policy. Replaced with `audit_anonymise()`.
+2. **Purge failed deleting the user:** cascaded document and category deletes fire tombstone triggers that reference the user being deleted, and the composite suggested-category FK would SET NULL `user_id`. The purge now deletes documents and categories first.
+3. **Profile showed 0 documents** (emulator): `/v1/me` had returned a Stage 1 placeholder since Stage 1. Fixed and asserted.
+
+### Deviations
+- API shapes differ from the planned contract (now updated): `POST /v1/account/delete` instead of `DELETE /v1/me`, share links created under the document, the export start returns the export, and `/s/` answers 404 instead of a 410 page.
+- No push notification when an export is ready (Stage 9); the app polls while the screen is open.
+- No "Read the full privacy policy" link: there is no policy URL yet.
+- Profile "Notifications" and "Help and feedback" rows are not shown (Stage 9 / no help destination yet).
+
+### Outstanding
+- App lock on a real device (your phone: Profile → Lock with screen lock).
+- Opening a share link in a browser on the device (Chrome on the emulator wanted its terms accepted first); the server path is covered byte-for-byte by the spec.
+- Category `documentCount` in `toCategoryDto` is also a placeholder 0 (the app counts locally, so nothing visible); worth fixing with the next categories change.
+- **Earlier stages:** CI never run and nothing pushed; Ask production provider; iOS background uploads.
 
 ## Stage 7 record (branches `stage-7-offline`; mobile only, plus ADR-0008 notes)
 

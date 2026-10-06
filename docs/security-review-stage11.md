@@ -12,6 +12,8 @@ Scope: `doc-vault-backend` (NestJS API, Node workers, Python read worker, Postgr
 | S11-4 | **A NUL byte in an upload filename caused a 500** (Postgres text can't hold NUL), and path segments in names reached titles. | Low | Control characters are refused (400); titles take the last path segment only. Storage keys never used names. | `ingest-read.int-spec` (hostile file names) |
 | S10-1 | **A lost refresh response signed the user out** (strict reuse detection; found during Stage 10). | Medium (availability) | A 30 s retry grace for a just-rotated token; reuse after that still revokes the family. | `auth.int-spec` |
 
+**Reviewed change: keyword search runs through SECURITY DEFINER functions** (`search_chunk_hits`, `search_title_hits`, migration 0016; added for performance, see `perf/README.md`). They bypass RLS as `docvault_auth`, which can read only the search columns: ids, `user_id`, `fts_config` and the tsvectors. Each function takes the user only from `app_user_id()`, never a parameter. It returns nothing when no user is set, and only that user's rows otherwise. `search_path` is pinned, and only `docvault_app` and `docvault_worker` can execute them. Checked by the search integration suite (cross-user isolation) and by hand (another user's context gets 0 rows; no context gets 0 rows).
+
 ## Requires action at deployment (Stage 12)
 
 | # | Item | Why | Action |

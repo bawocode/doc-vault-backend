@@ -13,7 +13,9 @@ export type AuditAction =
   | 'auth.refresh_reuse'
   | 'auth.logout'
   | 'auth.reauth'
-  | 'account.delete_requested';
+  | 'account.delete_requested'
+  | 'auth.passkey_added'
+  | 'auth.passkey_removed';
 
 export interface RequestMeta {
   ip?: string;

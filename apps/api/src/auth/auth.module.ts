@@ -7,6 +7,9 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { OtpService } from './otp.service.js';
+import { AuthMethods } from './auth.providers.js';
+import { OidcVerifier } from './oidc.js';
+import { PasskeyService } from './passkey.service.js';
 import { TokenService } from './token.service.js';
 
 @Module({
@@ -17,6 +20,9 @@ import { TokenService } from './token.service.js';
     TokenService,
     RateLimiter,
     AuditService,
+    OidcVerifier,
+    PasskeyService,
+    AuthMethods,
     mailerProvider,
     { provide: APP_GUARD, useClass: AuthGuard }, // deny by default; @Public() opts out
   ],

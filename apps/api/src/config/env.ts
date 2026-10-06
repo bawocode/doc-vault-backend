@@ -123,6 +123,18 @@ export const envSchema = z
       .default('true')
       .transform((v) => v === 'true'),
 
+    // --- native sign-in (Stage 9). Comma-separated OAuth client ids; empty = that provider is off.
+    GOOGLE_CLIENT_IDS: z.string().optional(),
+    GOOGLE_JWKS_URL: url.default('https://www.googleapis.com/oauth2/v3/certs'),
+    APPLE_CLIENT_IDS: z.string().optional(),
+    APPLE_JWKS_URL: url.default('https://appleid.apple.com/auth/keys'),
+
+    // Passkeys: the relying-party domain (serves assetlinks.json / apple-app-site-association) and the
+    // allowed origins (https://<domain>, android:apk-key-hash:<sha256 of the signing cert>). Empty = off.
+    PASSKEY_RP_ID: z.string().optional(),
+    PASSKEY_RP_NAME: z.string().default('DocVault'),
+    PASSKEY_ORIGINS: z.string().optional(),
+
     // --- push (Stage 9). `log` records sends locally; `fcm` needs a service-account key file.
     PUSH_PROVIDER: z.enum(['log', 'fcm']).default('log'),
     FCM_SERVICE_ACCOUNT_FILE: z.string().optional(),

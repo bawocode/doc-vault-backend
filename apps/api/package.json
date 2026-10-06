@@ -31,6 +31,7 @@
     "@nestjs/core": "^12.1.2",
     "@nestjs/platform-express": "^12.1.2",
     "@nestjs/swagger": "^12.0.2",
+    "@simplewebauthn/server": "^14.0.3",
     "bullmq": "^6.3.11",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
@@ -48,6 +49,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@docvault/contracts": "workspace:*",
     "@nestjs/cli": "^12.0.8",
     "@nestjs/schematics": "^12.0.6",
     "@nestjs/testing": "^12.1.2",
@@ -68,8 +70,7 @@
     "testcontainers": "^12.2.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
-    "vitest": "^5.0.3",
-    "@docvault/contracts": "workspace:*"
+    "vitest": "^5.0.3"
   },
   "type": "module"
 }

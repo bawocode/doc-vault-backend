@@ -1,3 +1,4 @@
+import type { VerifiedIdentity } from './oidc.js';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { AuditService, type RequestMeta } from '../audit/audit.service.js';
@@ -32,6 +33,13 @@ export interface Session {
 
 const unauthenticated = (code = 'UNAUTHENTICATED', message = 'Please sign in again.') =>
   new AppError(HttpStatus.UNAUTHORIZED, code, message);
+
+const deleting = () =>
+  new AppError(
+    HttpStatus.FORBIDDEN,
+    'ACCOUNT_DELETING',
+    'This account is being deleted. You can create a new one in a few minutes.',
+  );
 
 @Injectable()
 export class AuthService {
@@ -97,33 +105,101 @@ export class AuthService {
     return { ...session, email, isNewUser };
   }
 
-  private async findOrCreateUser(
-    email: string,
+  /** Native and passkey sign-in attempts per IP (the providers verify the person; this bounds abuse). */
+  async limitNativeSignIn(meta: RequestMeta): Promise<void> {
+    await this.limiter.enforce({
+      key: `native-sign-in:ip:${sha256(meta.ip ?? 'unknown').toString('hex')}`,
+      max: 30,
+      windowSeconds: 15 * 60,
+    });
+  }
+
+  /**
+   * Native sign-in (Google / Apple, Stage 9). The provider's subject is the identity; a verified email
+   * that already belongs to an account links to it (the provider vouched for the address).
+   */
+  async signInWithProvider(
+    identity: VerifiedIdentity,
+    device: DeviceInfo,
     meta: RequestMeta,
-  ): Promise<{ userId: string; isNewUser: boolean }> {
-    const existing = await this.lookupIdentity(email);
+  ): Promise<Session> {
+    const { userId, isNewUser, email } = await this.findOrCreateUser(identity.email, meta, {
+      provider: identity.provider,
+      subject: identity.subject,
+    });
+    const session = await this.issueSession(userId, device, Math.floor(Date.now() / 1000), [
+      identity.provider,
+    ]);
+    return { ...session, email, isNewUser };
+  }
+
+  /** Passkey sign-in: the credential already identifies the user (verified by PasskeyService). */
+  async signInWithPasskey(userId: string, device: DeviceInfo, meta: RequestMeta): Promise<Session> {
+    const email = await this.db.withUserTx(userId, async (tx) => {
+      const [u] = await tx
+        .select({ email: users.email, deletingAt: users.deletingAt })
+        .from(users)
+        .where(eq(users.id, userId));
+      if (!u)
+        throw new AppError(
+          HttpStatus.UNAUTHORIZED,
+          'PASSKEY_INVALID',
+          "That passkey isn't linked to an account.",
+        );
+      if (u.deletingAt) throw deleting();
+      await this.audit.record(tx, userId, 'auth.sign_in', meta, { method: 'passkey' });
+      return u.email;
+    });
+    const session = await this.issueSession(userId, device, Math.floor(Date.now() / 1000), ['hwk', 'user']);
+    return { ...session, email, isNewUser: false };
+  }
+
+  private async findOrCreateUser(
+    email: string | null,
+    meta: RequestMeta,
+    link?: { provider: 'google' | 'apple'; subject: string },
+  ): Promise<{ userId: string; isNewUser: boolean; email: string }> {
+    const method = link?.provider ?? 'email_code';
+    const byLink = link ? await this.lookupIdentity(link.provider, link.subject) : null;
+    const existing = byLink ?? (email ? await this.lookupIdentity('email', email) : null);
     if (existing) {
-      await this.db.withUserTx(existing, async (tx) => {
-        // Delete-all in progress (PRIV-4): sessions were revoked; a new code must not let anyone back in.
+      const accountEmail = await this.db.withUserTx(existing, async (tx) => {
+        // Delete-all in progress (PRIV-4): sessions were revoked; a new sign-in must not let anyone back in.
         const [u] = await tx
-          .select({ deletingAt: users.deletingAt })
+          .select({ email: users.email, deletingAt: users.deletingAt })
           .from(users)
           .where(eq(users.id, existing));
-        if (u?.deletingAt)
-          throw new AppError(
-            HttpStatus.FORBIDDEN,
-            'ACCOUNT_DELETING',
-            'This account is being deleted. You can create a new one in a few minutes.',
-          );
+        if (u?.deletingAt) throw deleting();
+        if (link && !byLink) {
+          await tx
+            .insert(authIdentities)
+            .values({ id: newId(), userId: existing, provider: link.provider, subject: link.subject, email })
+            .onConflictDoNothing();
+        }
         await tx
           .update(authIdentities)
           .set({ lastUsedAt: new Date() })
-          .where(and(eq(authIdentities.provider, 'email'), eq(authIdentities.subject, email)));
-        await this.audit.record(tx, existing, 'auth.sign_in', meta, { method: 'email_code' });
+          .where(
+            and(
+              eq(authIdentities.provider, link?.provider ?? 'email'),
+              eq(authIdentities.subject, link?.subject ?? email!),
+            ),
+          );
+        await this.audit.record(tx, existing, 'auth.sign_in', meta, {
+          method,
+          ...(link && !byLink ? { linked: true } : {}),
+        });
+        return u?.email ?? email ?? '';
       });
-      return { userId: existing, isNewUser: false };
+      return { userId: existing, isNewUser: false, email: accountEmail };
     }
 
+    if (!email)
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        'EMAIL_REQUIRED',
+        'We need your email address to create an account. Try again and share your email.',
+      );
     const userId = newId();
     try {
       // The new user's id is the RLS context, so the user can only ever create rows for itself.
@@ -132,26 +208,32 @@ export class AuthService {
         await tx
           .insert(authIdentities)
           .values({ id: newId(), userId, provider: 'email', subject: email, email });
+        if (link)
+          await tx
+            .insert(authIdentities)
+            .values({ id: newId(), userId, provider: link.provider, subject: link.subject, email });
         await tx
           .insert(categories)
           .values(SAMPLE_CATEGORIES.map((c, i) => ({ id: newId(), userId, ...c, sortOrder: i })));
-        await this.audit.record(tx, userId, 'auth.sign_up', meta, { method: 'email_code' });
+        await this.audit.record(tx, userId, 'auth.sign_up', meta, { method });
       });
-      return { userId, isNewUser: true };
+      return { userId, isNewUser: true, email };
     } catch (e) {
-      // Two verifications for the same new email raced; the other one created the account.
+      // Two sign-ins for the same new account raced; the other one created it.
       if (pgCode(e) === PG.uniqueViolation) {
-        const winner = await this.lookupIdentity(email);
-        if (winner) return { userId: winner, isNewUser: false };
+        const winner =
+          (link && (await this.lookupIdentity(link.provider, link.subject))) ||
+          (await this.lookupIdentity('email', email));
+        if (winner) return { userId: winner, isNewUser: false, email };
       }
       throw e;
     }
   }
 
-  private lookupIdentity(email: string): Promise<string | null> {
+  private lookupIdentity(provider: string, subject: string): Promise<string | null> {
     return this.db.withAnonymousTx(async (tx) => {
       const r = await tx.execute<{ user_id: string | null }>(
-        sql`select auth_find_identity('email', ${email}) as user_id`,
+        sql`select auth_find_identity(${provider}, ${subject}) as user_id`,
       );
       return r.rows[0]?.user_id ?? null;
     });

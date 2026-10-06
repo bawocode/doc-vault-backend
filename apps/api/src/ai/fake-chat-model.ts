@@ -150,10 +150,12 @@ export function fakeSubQuestions(question: string): string[] {
       .slice(-3)
       .join(' ') || clean;
   const tag = triggers.length ? ` ${triggers.join(' ')}` : '';
+  const base = clean.replace(/[?.!]+$/, '');
+  // Triggers go before the "?", where the plan parser keeps them.
   return [
-    `${clean}${tag}`,
-    `What amounts, dates or deadlines apply to ${topic}?${tag}`,
-    `What conditions or exceptions apply to ${topic}?${tag}`,
+    `${base}${tag}?`,
+    `What amounts, dates or deadlines apply to ${topic}${tag}?`,
+    `What conditions or exceptions apply to ${topic}${tag}?`,
   ];
 }
 

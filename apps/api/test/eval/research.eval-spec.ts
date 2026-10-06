@@ -154,8 +154,8 @@ describe(`research eval (${label})`, () => {
   });
 
   let refreshedAt = Date.now();
-  async function fresh() {
-    if (Date.now() - refreshedAt < 10 * 60_000) return;
+  async function fresh(force = false) {
+    if (!force && Date.now() - refreshedAt < 10 * 60_000) return;
     const r = await request(app.getHttpServer())
       .post('/v1/auth/refresh')
       .send({ refreshToken: user.refreshToken })
@@ -245,9 +245,13 @@ describe(`research eval (${label})`, () => {
         for (;;) {
           await new Promise((res) => setTimeout(res, 3000));
           await fresh();
-          r = (
-            await request(app.getHttpServer()).get(`/v1/research/${start.body.id}`).set(user.auth).expect(200)
-          ).body;
+          let res = await request(app.getHttpServer()).get(`/v1/research/${start.body.id}`).set(user.auth);
+          if (res.status === 401) {
+            await fresh(true); // a long run outlives the access token
+            res = await request(app.getHttpServer()).get(`/v1/research/${start.body.id}`).set(user.auth);
+          }
+          expect(res.status).toBe(200);
+          r = res.body;
           if (['complete', 'failed', 'cancelled'].includes(r.status)) break;
         }
         const parts = r.report ? [r.report.overview, ...r.report.sections] : [];

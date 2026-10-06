@@ -117,12 +117,13 @@ export function parseSubQuestions(text: string, question: string): string[] {
       .slice(0, mark + 1)
       .replace(/\s+/g, ' ')
       .trim();
+    const probe = t.replace(/\s*\[fake:[a-z-]+\]/g, ''); // test-model triggers aren't markup
     const looksLikeQuestion =
-      t.length >= 8 &&
-      t.length <= 200 &&
-      /^[\p{L}\p{N}"'(]/u.test(t) &&
-      !/[<>{}[\]]|EOF|sub-question/i.test(t) &&
-      t.split(' ').length >= 3;
+      probe.length >= 8 &&
+      probe.length <= 200 &&
+      /^[\p{L}\p{N}"'(]/u.test(probe) &&
+      !/[<>{}[\]]|EOF|sub-question/i.test(probe) &&
+      probe.split(' ').length >= 3;
     const key = t.toLowerCase();
     if (looksLikeQuestion && !seen.has(key)) {
       seen.add(key);

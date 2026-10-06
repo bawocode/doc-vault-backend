@@ -1,5 +1,5 @@
 import { parseSubQuestions } from './research.prompt.js';
-import { partText, unionPassages } from './research.writer.js';
+import { dropUngroundedNumbers, partText, unionPassages } from './research.writer.js';
 import { renderReportHtml } from './report-html.js';
 import type { ResearchDto } from './research.dto.js';
 
@@ -29,9 +29,9 @@ describe('research helpers', () => {
     expect(
       parseSubQuestions('{"subQuestions":["What is the rent?","what is the rent?","When is it due?"]}', 'Q'),
     ).toEqual(['What is the rent?', 'When is it due?']);
-    expect(parseSubQuestions('```json\n{"subQuestions":["What is A?","When is B due?","Who pays C?"]}\n```', 'Q')).toHaveLength(
-      3,
-    );
+    expect(
+      parseSubQuestions('```json\n{"subQuestions":["What is A?","When is B due?","Who pays C?"]}\n```', 'Q'),
+    ).toHaveLength(3);
     expect(parseSubQuestions('not json', 'The question')).toEqual(['The question']);
     expect(parseSubQuestions('{"subQuestions":[1,2]}', 'The question')).toEqual(['The question']);
     // Seen with Qwen3-4B on the emulator: commentary leaked into the strings.
@@ -80,6 +80,30 @@ describe('research helpers', () => {
       ],
     };
     expect(partText(part)).toBe('Rent is £1,250. (Lease, p. 3) Gone. (source deleted)');
+  });
+
+  it('drops a sentence whose numbers its passages do not contain (no computed totals)', () => {
+    const passages = [
+      {
+        ...chunk('a'),
+        n: 1,
+        for: [0],
+        text: 'There are 48 monthly instalments of £289.50. The APR is 7.9%.',
+      },
+    ];
+    const segments = [
+      { type: 'text' as const, text: 'You pay £289.50 a month for 48 months.' },
+      { type: 'cite' as const, index: 1 },
+      { type: 'text' as const, text: ' The total is £13,900.80.' },
+      { type: 'cite' as const, index: 1 },
+      { type: 'text' as const, text: ' The rate is 7.9 percent.' },
+      { type: 'cite' as const, index: 1 },
+    ];
+    dropUngroundedNumbers(segments, new Map(), passages);
+    expect(segments.filter((s) => s.type === 'text').map((s) => (s as { text: string }).text)).toEqual([
+      'You pay £289.50 a month for 48 months.',
+      ' The rate is 7.9 percent.',
+    ]);
   });
 
   it('escapes everything that came from documents or the model in the PDF HTML', () => {

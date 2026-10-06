@@ -78,6 +78,9 @@ export async function writePart(
     }
   }
   handle(parser.end());
+  dropUngroundedNumbers(segments, citations, passages);
+  for (const n of citations.keys())
+    if (!segments.some((s) => s.type === 'cite' && s.index === n)) citations.delete(n);
   const answered = segments.some((s) => s.type === 'text') && citations.size > 0;
   if (parser.notFound || !answered)
     return { part: { heading, status: 'not_found', segments: [], citations: [] }, usage, model: modelName };
@@ -131,4 +134,46 @@ export function unionPassages(
     }
   }
   return order;
+}
+
+/** Numbers as written: "1,250", "13,900.80", "7.9", "30" (a trailing full stop is not part of it). */
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
+const normal = (n: string) => n.replace(/,/g, '').replace(/\.0+$/, '');
+
+/**
+ * Drops a sentence (its text and the chips that follow it) when it states a number that none of its
+ * cited passages contains: small models compute totals and get them wrong ("£289.50 × 48 =
+ * £13,900.80", Qwen3-4B research eval). Figures must be quoted, never derived (Stage 10).
+ */
+export function dropUngroundedNumbers(
+  segments: StoredSegment[],
+  citations: Map<number, StoredCitation>,
+  passages: ResearchPassage[],
+): void {
+  const textOf = new Map(passages.map((p) => [p.n, p.text]));
+  const units: { start: number; end: number }[] = [];
+  let i = 0;
+  while (i < segments.length) {
+    if (segments[i]!.type !== 'text') {
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < segments.length && segments[j]!.type === 'cite') j++;
+    units.push({ start: i, end: j });
+    i = j;
+  }
+  const drop = new Set<number>();
+  for (const u of units) {
+    const text = (segments[u.start] as { text: string }).text;
+    const cited = segments.slice(u.start + 1, u.end).map((s) => (s.type === 'cite' ? s.index : 0));
+    if (cited.length === 0) continue;
+    const source = cited.map((n) => textOf.get(n) ?? citations.get(n)?.quote ?? '').join(' ');
+    const have = new Set((source.match(NUMBER) ?? []).map(normal));
+    const stated = (text.match(NUMBER) ?? []).map(normal);
+    if (stated.some((n) => !have.has(n))) for (let k = u.start; k < u.end; k++) drop.add(k);
+  }
+  if (drop.size === 0) return;
+  const kept = segments.filter((_, k) => !drop.has(k));
+  segments.splice(0, segments.length, ...kept);
 }

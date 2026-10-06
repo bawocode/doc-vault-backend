@@ -1,3 +1,4 @@
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { Global, Inject, Logger, Module, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { S3Client } from '@aws-sdk/client-s3';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -31,6 +32,14 @@ export function createS3Client(env: Env): S3Client {
     // Whole-file integrity is enforced by the worker's SHA-256 check instead (data-flows §1).
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
+    // A partitioned S3 must fail fast, not hang requests (Stage 11 chaos test): 3 s to connect,
+    // 6 s of socket inactivity (an error, not just a warning). Transfers keep the socket busy.
+    requestHandler: new NodeHttpHandler({
+      connectionTimeout: 3_000,
+      requestTimeout: 6_000,
+      throwOnRequestTimeout: true,
+    }),
+    maxAttempts: 2,
     credentials:
       env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY
         ? { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY }
@@ -56,7 +65,13 @@ function guardPool(pool: Pool): Pool {
  * its own connections with the blocking-friendly settings it requires.
  */
 export function createRedis(env: Env): Redis {
-  const redis = new Redis(env.REDIS_URL, { enableOfflineQueue: false, maxRetriesPerRequest: 1 });
+  // commandTimeout: a partitioned Redis (connected, silent) fails a command in 2 s instead of hanging
+  // the request (Stage 11 chaos test); callers fail open (rate limits) or answer 503 (sign-in codes).
+  const redis = new Redis(env.REDIS_URL, {
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 1,
+    commandTimeout: 2_000,
+  });
   let lastLogged = 0;
   // Without a listener ioredis emits unhandled 'error' events on every reconnect attempt.
   redis.on('error', (err: Error) => {

@@ -189,6 +189,9 @@ importers:
       '@simplewebauthn/server':
         specifier: ^14.0.3
         version: 14.0.3
+      '@smithy/node-http-handler':
+        specifier: 4.12.1
+        version: 4.12.1
       bullmq:
         specifier: ^6.3.11
         version: 6.3.11(ioredis@6.0.0(supports-color@8.1.1))(pg@8.23.1)

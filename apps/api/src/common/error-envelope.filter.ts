@@ -49,6 +49,14 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       body = { code: DEFAULT_CODES[status] ?? `HTTP_${status}`, message: this.safeMessage(exception) };
+    } else if (isDependencyFailure(exception)) {
+      // Redis/S3/database unreachable or timing out: a temporary condition the client may retry.
+      this.logger.warn({ err: exception, path: req.path }, 'Dependency unavailable');
+      status = HttpStatus.SERVICE_UNAVAILABLE;
+      body = {
+        code: 'DEPENDENCY_UNAVAILABLE',
+        message: 'This is unavailable right now. Try again in a moment.',
+      };
     } else {
       // Unknown errors: log the detail server-side, return nothing internal to the client.
       this.logger.error({ err: exception, path: req.path }, 'Unhandled error');
@@ -67,4 +75,32 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
     }
     return e.message;
   }
+}
+
+/**
+ * Network-level failures of a dependency (S3 SDK timeouts/connection errors, ioredis timeouts and
+ * closed connections, Postgres connection loss). Logic errors are never matched.
+ */
+export function isDependencyFailure(e: unknown): boolean {
+  if (!(e instanceof Error)) return false;
+  const err = e as Error & { code?: string; $metadata?: { httpStatusCode?: number } };
+  if (['TimeoutError', 'MaxRetriesPerRequestError'].includes(err.name)) return true;
+  if (
+    [
+      'ECONNREFUSED',
+      'ECONNRESET',
+      'ETIMEDOUT',
+      'EHOSTUNREACH',
+      'ENOTFOUND',
+      'EPIPE',
+      '57P01',
+      '08006',
+      '08001',
+    ].includes(err.code ?? '')
+  )
+    return true;
+  if (err.$metadata && err.$metadata.httpStatusCode === undefined) return true; // SDK call never got a response
+  return /Command timed out|Connection is closed|socket hang up|timeout exceeded when trying to connect/i.test(
+    err.message,
+  );
 }

@@ -26,7 +26,7 @@ export class RateLimiter {
       const ttl = Number(res?.[2]?.[1] ?? limit.windowSeconds);
       return { allowed: count <= limit.max, retryAfterSeconds: Math.max(ttl, 1) };
     } catch {
-      return { allowed: true, retryAfterSeconds: 0 };
+      return { allowed: true, retryAfterSeconds: -1 }; // -1: Redis unavailable
     }
   }
 
@@ -34,6 +34,7 @@ export class RateLimiter {
   async enforce(...limits: Limit[]): Promise<void> {
     for (const limit of limits) {
       const r = await this.consume(limit);
+      if (r.retryAfterSeconds === -1) return; // fail open once, not once per limit (Redis down)
       if (!r.allowed) {
         // Bucket family only (e.g. "search", "otp-verify"): never the user id or hashed IP.
         rateLimited.inc({ bucket: bucketOf(limit.key) });

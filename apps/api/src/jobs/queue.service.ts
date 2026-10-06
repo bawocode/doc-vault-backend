@@ -34,7 +34,9 @@ export class QueueService implements OnApplicationShutdown {
 
   constructor(@Inject(ENV) private readonly env: Env) {
     // BullMQ needs its own blocking-friendly connection (no offline-queue fail-fast).
-    this.connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+    // Producer-only connection (no blocking commands), so a command timeout is safe: enqueueing
+    // during a Redis partition fails in 5 s instead of hanging the request.
+    this.connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, commandTimeout: 5_000 });
     this.connection.on('error', () => undefined); // reported by readiness; avoid unhandled events
   }
 

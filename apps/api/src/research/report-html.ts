@@ -48,6 +48,7 @@ export function renderReportHtml(r: ResearchDto): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(r.question)}</title>
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #1b1f2a; font-size: 11pt; line-height: 1.5; }
+  h1, h2 { font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   h1 { font-size: 18pt; margin: 0 0 4pt; }
   .meta { color: #5b6170; font-size: 9pt; margin-bottom: 18pt; }
   h2 { font-size: 13pt; margin: 18pt 0 6pt; }

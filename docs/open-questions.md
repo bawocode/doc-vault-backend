@@ -92,7 +92,7 @@ Each item names what it blocks, the options, and my recommendation.
 | OQ-6 | Plan and storage quota. ARCH has a `plan` field but no tiers. | No billing in v1. `plan='free'`; configurable per-user quota (default: unlimited in dev). UI keeps the `[plan]` placeholders until you decide. | Stage 9 |
 | OQ-7 | Minimum OS | Android 9 (API 28), iOS 16 | Stage 0 |
 | OQ-8 | AI data terms. ARCH requires no-training and zero-retention. | Confirm a ZDR arrangement with Anthropic and equivalent terms with the embedding provider before real user data. Dev uses synthetic fixtures only. | Beta |
-| OQ-9 | Backups vs "nothing is kept". | Either (a) state "removed from backups within 30 days" in the copy and set backup retention to 30 days, or (b) crypto-shredding with per-user data keys. Recommend **(a) for v1**, with (b) tracked. Needs your product and legal call. | Stage 8 (deletion copy) |
+| OQ-9 | Backups vs "nothing is kept". | **Decided 2026-10-06: (a)** — database backups kept 30 days; Privacy and Delete-all copy say "removed from backups within 30 days". Crypto-shredding (b) stays tracked for later. Legal review of the wording still advised. | Stage 8 (deletion copy) |
 | OQ-10 | Dedupe and summary reuse scope | **Per user only** (C-9) | Stage 2 |
 | OQ-11 | Server safety ceilings (never shown as UI limits) | 200 MB / 2,000 pages per file, configurable | Stage 2 |
 | OQ-12 | Encryption key model | Bucket-default SSE for MVP. Per-user envelope keys before public launch if OQ-9 = (b). | Deploy |
@@ -106,3 +106,7 @@ Each item names what it blocks, the options, and my recommendation.
 | OQ-21 | Outside-knowledge answers | **Off in v1** (decided by sources, HO-5 A); recorded for completeness | — |
 | OQ-23 | **PDF extraction library licence.** ARCH names **PyMuPDF**, which is **AGPL-3.0** unless a commercial licence is bought from Artifex. Using AGPL code in a hosted service creates source-disclosure obligations that are risky for a proprietary product. | **Recommend `pypdfium2`** (Apache-2.0 / BSD-3, built on PDFium) for text, character boxes, outline and rendering, behind a `PdfBackend` interface. Cost: some extra work for heading detection, since PyMuPDF exposes font spans more conveniently. Alternatives: buy a PyMuPDF commercial licence, or accept AGPL after legal review. See ADR-0010. | Stage 2 |
 | OQ-24 | **FTS5 on Android.** ARCH requires SQLite FTS5 for offline search. iOS system SQLite includes it. Android's framework SQLite is not guaranteed to. | Stage 0 spike: SQLDelight with a bundled, current SQLite build on Android. Fallback: FTS4, which has a weaker ranking function. See ADR-0011. | Stage 0 |
+
+## Stage 8 decisions (2026-10-06)
+
+- **Share links:** default expiry 7 days; the user can pick 1, 7 or 30 days; revocable any time. The link opens the file itself (a short-lived download of the original), with no account needed.

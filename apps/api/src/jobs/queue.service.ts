@@ -15,6 +15,9 @@ const DEFAULTS: Partial<
 > = {
   [QUEUES.ingestRead]: { attempts: 3, backoff: { type: 'exponential', delay: 10_000 } },
   [QUEUES.documentPurge]: { attempts: 10, backoff: { type: 'exponential', delay: 30_000 } },
+  // Export resumes from its checkpoint on each retry; account purge must finish, so it retries long.
+  [QUEUES.export]: { attempts: 6, backoff: { type: 'exponential', delay: 30_000 } },
+  [QUEUES.accountPurge]: { attempts: 20, backoff: { type: 'exponential', delay: 30_000 } },
 };
 
 /**
@@ -59,6 +62,24 @@ export class QueueService implements OnApplicationShutdown {
   async enqueuePurge(payload: DocumentPurge): Promise<string> {
     const jobId = `purge.${payload.documentId}`;
     await this.queue(QUEUES.documentPurge).add('purge', payload, { jobId });
+    return jobId;
+  }
+
+  /** `run` makes a user's Resume a new job: re-adding a finished job's id would be a no-op. */
+  async enqueueExport(payload: { v: 1; userId: string; exportId: string }, run = 1): Promise<string> {
+    const jobId = `export.${payload.exportId}.${run}`;
+    await this.queue(QUEUES.export).add('export', payload, { jobId });
+    return jobId;
+  }
+
+  async enqueueAccountPurge(payload: {
+    v: 1;
+    userId: string;
+    reference: string;
+    emailHash: string;
+  }): Promise<string> {
+    const jobId = `account-purge.${payload.userId}`;
+    await this.queue(QUEUES.accountPurge).add('account-purge', payload, { jobId });
     return jobId;
   }
 

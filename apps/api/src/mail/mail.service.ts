@@ -40,3 +40,24 @@ export function signInCodeMail(to: string, code: string): OutgoingMail {
     html: `<p>Your DocVault sign-in code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If you didn't ask for it, you can ignore this email.</p>`,
   };
 }
+
+/** Re-authentication before deleting everything (PRIV-4). */
+export function confirmDeletionCodeMail(to: string, code: string): OutgoingMail {
+  return {
+    to,
+    subject: `${code} is your code to delete your DocVault account`,
+    text: `Someone (we hope you) asked to delete your DocVault account and all its documents.\n\nYour code is ${code}. It expires in 10 minutes.\n\nIf this wasn't you, don't share the code, and sign in to check your account.`,
+    html: `<p>Someone (we hope you) asked to delete your DocVault account and all its documents.</p><p>Your code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If this wasn't you, don't share the code, and sign in to check your account.</p>`,
+  };
+}
+
+/** Sent when the account purge finishes (PRIV-4, SCR-p41). Mentions the 30-day backup window (OQ-9). */
+export function deletionReceiptMail(to: string, reference: string, documents: number): OutgoingMail {
+  const what = documents === 1 ? '1 document' : `${documents} documents`;
+  return {
+    to,
+    subject: `Your DocVault account has been deleted (${reference})`,
+    text: `Your DocVault account and all its data have been deleted: ${what}, their summaries, tags and categories, your Ask conversations and any shared links.\n\nReference: ${reference}\n\nCopies in our encrypted backups are removed within 30 days. Original files elsewhere (Files, email, other apps) were not touched.\n\nThis is the last email you'll get from us.`,
+    html: `<p>Your DocVault account and all its data have been deleted: ${what}, their summaries, tags and categories, your Ask conversations and any shared links.</p><p><strong>Reference: ${reference}</strong></p><p>Copies in our encrypted backups are removed within 30 days. Original files elsewhere (Files, email, other apps) were not touched.</p><p>This is the last email you'll get from us.</p>`,
+  };
+}

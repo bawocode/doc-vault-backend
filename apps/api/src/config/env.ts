@@ -24,6 +24,8 @@ export const envSchema = z
     // Host the *phone* reaches S3 on, used only to sign URLs (SigV4 signs the host). Local dev:
     // the API talks to localhost, the Android emulator needs 10.0.2.2. Unset = S3_ENDPOINT.
     S3_PUBLIC_ENDPOINT: url.optional(),
+    // Base of public links (share links: <PUBLIC_BASE_URL>/s/<token>). The API's own public address.
+    PUBLIC_BASE_URL: url.default('http://localhost:3000'),
     S3_REGION: z.string().min(1),
     S3_BUCKET: z.string().min(3),
     S3_ACCESS_KEY_ID: z.string().min(1).optional(),

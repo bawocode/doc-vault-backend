@@ -4,6 +4,8 @@ import { Redis } from 'ioredis';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { PurgeProcessor } from './processors/purge.processor.js';
+import { ExportProcessor } from '../privacy/export.processor.js';
+import { AccountPurgeProcessor } from '../privacy/account-purge.processor.js';
 import { ReaperService } from './processors/reaper.service.js';
 import { EmbedProcessor } from '../embed/embed.processor.js';
 import { SummariseProcessor } from '../summarise/summarise.processor.js';
@@ -25,6 +27,8 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     private readonly summarise: SummariseProcessor,
     private readonly embed: EmbedProcessor,
     private readonly reaper: ReaperService,
+    private readonly exportJob: ExportProcessor,
+    private readonly accountPurge: AccountPurgeProcessor,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -33,6 +37,8 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
       this.summarise.process(d as never, job),
     );
     this.consume(QUEUES.ingestEmbed, 4, 'IngestEmbed', (d, job) => this.embed.process(d as never, job));
+    this.consume(QUEUES.export, 1, 'Export', (d, job) => this.exportJob.process(d as never, job));
+    this.consume(QUEUES.accountPurge, 2, 'AccountPurge', (d) => this.accountPurge.process(d as never));
     this.consume(QUEUES.maintenance, 1, null, () => this.reaper.sweep());
     await this.queues
       .queue(QUEUES.maintenance)

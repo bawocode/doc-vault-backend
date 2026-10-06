@@ -71,6 +71,20 @@
       "when": 1791240257791,
       "tag": "0009_ask_security",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791296308718,
+      "tag": "0010_privacy_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791296345545,
+      "tag": "0011_privacy_security",
+      "breakpoints": true
     }
   ]
 }

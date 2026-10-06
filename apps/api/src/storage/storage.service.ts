@@ -2,6 +2,7 @@ import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -111,6 +112,53 @@ export class StorageService {
           : {}),
       }),
       { expiresIn: VIEW_URL_TTL_S },
+    );
+  }
+
+  /** Server-side read of an object as a stream (export); null if it doesn't exist. */
+  async getStream(key: string): Promise<AsyncIterable<Uint8Array> | null> {
+    try {
+      const r = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return (r.Body as AsyncIterable<Uint8Array> | undefined) ?? null;
+    } catch (e) {
+      if ((e as { name?: string }).name === 'NoSuchKey') return null;
+      throw e;
+    }
+  }
+
+  /** Server-side multipart part (export ZIP); returns the part's ETag. */
+  async uploadPart(key: string, uploadId: string, partNumber: number, body: Buffer): Promise<string> {
+    const r = await this.s3.send(
+      new UploadPartCommand({
+        Bucket: this.bucket,
+        Key: key,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+        Body: body,
+      }),
+    );
+    return r.ETag ?? '';
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  /** A download link for an export, valid as long as the export (S3 caps presigned URLs at 7 days). */
+  presignDownload(key: string, filename: string, expiresAt: Date): Promise<string> {
+    const seconds = Math.max(
+      60,
+      Math.min(7 * 24 * 3600, Math.floor((expiresAt.getTime() - Date.now()) / 1000)),
+    );
+    return getSignedUrl(
+      this.signer,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ResponseCacheControl: 'private, no-store',
+        ResponseContentDisposition: `attachment; filename="${filename.replace(/["\\\r\n]/g, '_')}"`,
+      }),
+      { expiresIn: seconds },
     );
   }
 

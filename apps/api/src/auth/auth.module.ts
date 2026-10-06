@@ -20,6 +20,6 @@ import { TokenService } from './token.service.js';
     { provide: MAILER, useClass: SmtpMailer },
     { provide: APP_GUARD, useClass: AuthGuard }, // deny by default; @Public() opts out
   ],
-  exports: [TokenService, RateLimiter, AuditService],
+  exports: [TokenService, RateLimiter, AuditService, OtpService, MAILER],
 })
 export class AuthModule {}

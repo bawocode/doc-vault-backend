@@ -7,7 +7,13 @@ import { auditEvents } from '../db/schema/index.js';
 import { newId } from '../common/ids.js';
 
 export type AuditAction =
-  'auth.sign_in' | 'auth.sign_up' | 'auth.code_failed' | 'auth.refresh_reuse' | 'auth.logout';
+  | 'auth.sign_in'
+  | 'auth.sign_up'
+  | 'auth.code_failed'
+  | 'auth.refresh_reuse'
+  | 'auth.logout'
+  | 'auth.reauth'
+  | 'account.delete_requested';
 
 export interface RequestMeta {
   ip?: string;

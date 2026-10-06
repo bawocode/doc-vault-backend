@@ -63,12 +63,12 @@ Status: **Phase 2, for approval**
 | POST | `/v1/auth/email/verify` | `{email, code, device:{id, platform, appVersion}}` → `{accessToken, accessTokenExpiresAt, refreshToken, user, isNewUser}` | Creates the account and seeds the 4 sample categories on first verify. 400 `CODE_INVALID` with attempts remaining; 410 `CODE_EXPIRED`. | 1 |
 | POST | `/v1/auth/refresh` | `{refreshToken}` → same token pair | Rotation; reuse → 401 `REFRESH_REUSED` and the token family is revoked | 1 |
 | POST | `/v1/auth/logout` 🔒 | `{refreshToken}` → 204 | Revokes the token family | 1 |
-| POST | `/v1/auth/reauth/start` 🔒 · `/v1/auth/reauth/verify` 🔒 | email code → `{reauthToken (5 min)}` | Required by `DELETE /v1/me` and identity removal | 8 |
+| POST | `/v1/auth/reauth/start` 🔒 · `/v1/auth/reauth/verify` 🔒 | start → **202** (code emailed; 3 per 15 min); verify `{code}` → `{reauthToken, expiresAt}` (5 min, single use) | Required by `POST /v1/account/delete` and identity removal | 8 |
 | POST | `/v1/auth/passkey/{register,login}/{options,verify}` | WebAuthn JSON | — | 9 |
 | POST | `/v1/auth/apple` · `/v1/auth/google` | `{idToken, nonce, device}` → token pair | — | 9 |
 | GET | `/v1/me` 🔒 | → `{id, email, displayName, plan, storageUsedBytes, storageQuotaBytes, documentCount, researchNoteCount, signInMethods[], settings}` | Profile (SCR-p38) | 1 |
 | PATCH | `/v1/me` 🔒 | `{displayName?, settings?{notifications:{documentReady, researchFinished}}}` | — | 1 |
-| DELETE | `/v1/me` 🔒 | `{confirmation:"DELETE", reauthToken}` → **202** `{reference}` | Account purge job (PRIV-4) | 8 |
+| POST | `/v1/account/delete` 🔒 | `{confirm:"DELETE", reauthToken}` → **202** `{reference}`; no or used token → 403 `REAUTH_REQUIRED` | Account purge job (PRIV-4). Sessions end at once; sign-in during the purge → 403 `ACCOUNT_DELETING`. POST rather than DELETE-with-body, which some proxies drop (Stage 8). | 8 |
 | PUT | `/v1/devices/{deviceId}` 🔒 ↻ | `{platform, pushToken?, appVersion}` | — | 9 |
 | DELETE | `/v1/me/identities/{id}` 🔒 | — | Can't remove the last sign-in method | 9 |
 
@@ -195,13 +195,16 @@ Progress is delivered via `/v1/events` `research.progress`.
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/v1/exports` 🔒 ↻ | → **202** `{exportId}`; one active export per user |
-| GET | `/v1/exports/{id}` 🔒 | `{status, progress:{phase, filesDone, filesTotal, bytesDone, bytesTotal, etaSeconds}, downloadUrl?, expiresAt?}` |
-| POST | `/v1/exports/{id}/cancel` · `/resume` 🔒 | — |
-| POST | `/v1/share-links` 🔒 | `{documentId, expiresInDays (1–30, default 7)}` → `{id, url, expiresAt}`. The token is shown once. |
-| GET | `/v1/share-links` 🔒 | Active links (SCR-p39) |
-| DELETE | `/v1/share-links/{id}` 🔒 | Revoke |
-| GET | `/s/{token}` (public) | Valid → **302** to a 5-minute signed URL (with `Content-Disposition: attachment; filename=…`). Expired or revoked → 410 HTML page. Rate limited per IP. No content preview, no metadata leakage. |
+| POST | `/v1/exports` 🔒 ↻ | → **202** `ExportDto`; while one is queued or running, returns that one (one active export per user) |
+| GET | `/v1/exports` 🔒 | The 5 most recent `{items: ExportDto[]}` |
+| GET | `/v1/exports/{id}` 🔒 | `ExportDto {id, status (queued·running·ready·failed·cancelled·expired), progress:{phase, filesDone, filesTotal, bytesDone, bytesTotal}, downloadUrl (while ready; valid until expiresAt, 7 days), sizeBytes, expiresAt, errorCode}` |
+| POST | `/v1/exports/{id}/cancel` · `/resume` 🔒 | → `ExportDto`. Resume only from `failed`; it continues from the checkpoint. |
+| POST | `/v1/documents/{id}/share` 🔒 | `{expiresInDays: 1 \| 7 \| 30}` (the app defaults to 7) → **201** `{id, documentId, documentTitle, expiresAt, active, useCount, createdAt, url}`. The URL (and its token) is returned once; only a SHA-256 of the token is stored. |
+| GET | `/v1/share-links` 🔒 | Active links and those ended in the last 30 days, active first (SCR-p39); revoked links leave the list |
+| DELETE | `/v1/share-links/{id}` 🔒 | Revoke → 204 |
+| GET | `/s/{token}` (public) | Valid → **302** to a 5-minute signed URL (`Content-Disposition: attachment; filename=…`). Unknown, expired, revoked or deleted-document links all → the same plain-text **404**, so a link's state can't be probed. 60 per minute per IP. `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`. No content preview, no metadata. |
+
+Stage 8 note: the share route sits under the document (ownership checked in the path, like the other document actions), expiry is the three choices agreed for Stage 8 rather than 1–30, and `export.progress` events are not emitted yet (the app polls `GET /v1/exports/{id}` every 2 s while an export runs).
 
 ## 3. Contract testing
 

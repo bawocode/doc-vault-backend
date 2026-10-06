@@ -72,6 +72,10 @@ Three independent layers, all required:
 - No cross-user caching of summaries (OQ-10).
 - Answer context is assembled only from rows returned under that transaction.
 
+**Narrow RLS exceptions (Stage 8), each a SECURITY DEFINER function owned by `docvault_auth`, `search_path` pinned, EXECUTE granted to one role:**
+- `share_resolve(hash)` (app role): the public `/s/{token}` route runs before any user is known. It returns only the link row for an exact token hash; the document is then read under the owner's RLS.
+- `audit_anonymise()` (worker role): nulls `user_id` on the *current* `app.user_id`'s audit events during the account purge. An UPDATE policy can't do this, because the anonymised row would also have to pass the worker's SELECT policy.
+
 **Workers:** set `app.user_id` from the payload. The payload's `userId` is cross-checked against the document row under RLS, so a forged payload finds nothing.
 
 **Test gate (X-1):** a generated suite enumerates every route and resource type and asserts 404 / zero results for user B against user A's IDs. CI-blocking.
@@ -159,15 +163,15 @@ Three independent layers, all required:
 |---|---|---|
 | Document and all artefacts | Until the user deletes | `document-purge` within one job run, target < 5 min (PRIV-3). Residue test. |
 | Citations to a deleted document | Answer text kept; quote, title and page scrubbed | Purge via `message_sources` (HO-5 #6) |
-| Account | Until delete-all | `account-purge`: S3 prefix, all rows, sessions; `audit_events.user_id` nulled; receipt row (hash only); receipt email |
+| Account | Until delete-all | Re-auth by emailed code (single-use 5-minute token) + typed DELETE + device check in the app. `account-purge`: open multipart uploads aborted, S3 prefix deleted, `audit_events.user_id` nulled, documents and categories then the user row deleted (cascades to every table); sessions revoked at request time; receipt row (reference, HMAC of the email, counts); receipt email. Verified by `privacy.int-spec.ts`: zero rows in every table with a `user_id` column, zero objects. |
 | Feedback | 90 days | Maintenance prune; also purged with the document |
 | Logs | 30 days | Platform retention |
-| Exports | 7 days | S3 lifecycle |
+| Exports | 7 days | Maintenance sweep deletes the ZIP at expiry; abandoned multipart uploads aborted after a day |
 | Tombstones | 90 days | Maintenance prune |
-| **Database backups / PITR** | **30 days (pending OQ-9)** | Expire naturally. Privacy copy must say deleted data leaves backups within 30 days. Crypto-shredding is the later option. |
+| **Database backups / PITR** | **30 days (OQ-9 decided, Stage 8)** | Expire naturally. Privacy copy must say deleted data leaves backups within 30 days. Crypto-shredding is the later option. |
 | On device | Cards indefinitely; files and text 30 days after last open | LRU eviction; full wipe on sign-out and account deletion |
 
-**Copy change needed (OQ-9):** SCR-p41 "Nothing is kept on our servers" → "Nothing is kept on our servers. Backups are cleared within 30 days." Your call before Stage 8.
+**Copy (OQ-9, decided):** the Privacy facts, the delete-all screen, the completion screen and the receipt email all say copies in encrypted backups are removed within 30 days.
 
 ## 11. Mobile device security
 

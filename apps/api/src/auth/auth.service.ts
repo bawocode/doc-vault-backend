@@ -104,6 +104,17 @@ export class AuthService {
     const existing = await this.lookupIdentity(email);
     if (existing) {
       await this.db.withUserTx(existing, async (tx) => {
+        // Delete-all in progress (PRIV-4): sessions were revoked; a new code must not let anyone back in.
+        const [u] = await tx
+          .select({ deletingAt: users.deletingAt })
+          .from(users)
+          .where(eq(users.id, existing));
+        if (u?.deletingAt)
+          throw new AppError(
+            HttpStatus.FORBIDDEN,
+            'ACCOUNT_DELETING',
+            'This account is being deleted. You can create a new one in a few minutes.',
+          );
         await tx
           .update(authIdentities)
           .set({ lastUsedAt: new Date() })

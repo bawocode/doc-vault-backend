@@ -32,11 +32,15 @@ describe('migrations (database-design §8)', () => {
       '0007_embedding_storage.sql',
       '0008_ask_tables.sql',
       '0009_ask_security.sql',
+      '0010_privacy_tables.sql',
+      '0011_privacy_security.sql',
     ]);
     expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
 
-    const down = await migrateDown(owner, 10);
+    const down = await migrateDown(owner, 12);
     expect(down.reverted).toEqual([
+      '0011_privacy_security.sql',
+      '0010_privacy_tables.sql',
       '0009_ask_security.sql',
       '0008_ask_tables.sql',
       '0007_embedding_storage.sql',
@@ -53,7 +57,7 @@ describe('migrations (database-design §8)', () => {
     );
     expect(rows[0].n).toBe(0);
 
-    expect((await migrateUp(owner)).applied).toHaveLength(10);
+    expect((await migrateUp(owner)).applied).toHaveLength(12);
     expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
   });
 

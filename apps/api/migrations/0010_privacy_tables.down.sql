@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS share_links;
+DROP TABLE IF EXISTS exports;
+DROP TABLE IF EXISTS deletion_receipts;
+ALTER TABLE users DROP COLUMN IF EXISTS deleting_at;

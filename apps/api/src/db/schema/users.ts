@@ -14,6 +14,8 @@ export const users = pgTable(
     storageUsedBytes: bigint('storage_used_bytes', { mode: 'number' }).notNull().default(0),
     storageQuotaBytes: bigint('storage_quota_bytes', { mode: 'number' }),
     settings: jsonb('settings').$type<UserSettings>().notNull().default({}),
+    /** Set when delete-all starts (PRIV-4): signing in is refused while the purge runs. */
+    deletingAt: ts('deleting_at'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },

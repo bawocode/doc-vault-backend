@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../../infra/infra.module.js';
 import { MAINT_DB } from '../../infra/infra.module.js';
-import { documents, jobs, uploadSessions } from '../../db/schema/index.js';
+import { documents, exportsTable, feedback, jobs, uploadSessions } from '../../db/schema/index.js';
 import { EventsPublisher } from '../../events/events.publisher.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { QUEUES } from '../queues.js';
@@ -12,6 +12,7 @@ export const STAGE_DEADLINE_MS = { read: 20 * 60_000, summarise: 15 * 60_000 };
 const LOST_AFTER_MS = 2 * 60_000;
 
 export interface ReaperReport {
+  expiredExports: number;
   requeuedRead: number;
   requeuedSummarise: number;
   timedOut: number;
@@ -42,6 +43,7 @@ export class ReaperService {
       timedOut: 0,
       expiredUploads: 0,
       requeuedPurge: 0,
+      expiredExports: 0,
     };
     const db = this.maint;
     if (!db) {
@@ -131,6 +133,37 @@ export class ReaperService {
       await this.events.publish(s.userId, { type: 'sync' });
       report.expiredUploads++;
     }
+
+    // Exports (PRIV-2): the ZIP goes when its 7-day link ends; abandoned multipart uploads are released.
+    const doneExports = await db
+      .select()
+      .from(exportsTable)
+      .where(and(eq(exportsTable.status, 'ready'), lt(exportsTable.expiresAt, now)));
+    for (const e of doneExports) {
+      if (e.objectKey) await this.storage.deleteObject(e.objectKey).catch(() => undefined);
+      await db
+        .update(exportsTable)
+        .set({ status: 'expired', objectKey: null })
+        .where(eq(exportsTable.id, e.id));
+      report.expiredExports++;
+    }
+    const abandoned = await db
+      .select()
+      .from(exportsTable)
+      .where(
+        and(
+          inArray(exportsTable.status, ['failed', 'cancelled']),
+          isNotNull(exportsTable.checkpoint),
+          lt(exportsTable.createdAt, new Date(now.getTime() - 24 * 3600 * 1000)),
+        ),
+      );
+    for (const e of abandoned) {
+      const cp = e.checkpoint!;
+      await this.storage.abortMultipart(`u/${e.userId}/exports/${e.id}.zip`, cp.multipartUploadId);
+      await db.update(exportsTable).set({ checkpoint: null }).where(eq(exportsTable.id, e.id));
+    }
+    // Feedback is kept 90 days (database-design §3).
+    await db.delete(feedback).where(lt(feedback.createdAt, new Date(now.getTime() - 90 * 24 * 3600 * 1000)));
 
     if (Object.values(report).some((n) => n > 0)) this.log.log(`reaper: ${JSON.stringify(report)}`);
     return report;

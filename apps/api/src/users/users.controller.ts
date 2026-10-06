@@ -4,7 +4,7 @@ import { eq, notInArray, sql } from 'drizzle-orm';
 import { type AuthUser, CurrentUser } from '../auth/auth.guard.js';
 import { AppError } from '../common/error-envelope.filter.js';
 import { DbService, type Tx } from '../db/db.service.js';
-import { authIdentities, documents, users } from '../db/schema/index.js';
+import { authIdentities, documents, researchNotes, users } from '../db/schema/index.js';
 import { mergeSettings } from './settings.js';
 import { MeDto, UpdateMeDto } from './users.dto.js';
 
@@ -49,6 +49,7 @@ async function loadMe(tx: Tx, userId: string): Promise<MeDto> {
     .select({ n: sql<number>`count(*)::int` })
     .from(documents)
     .where(notInArray(documents.status, ['uploading', 'deleting']));
+  const [notes] = await tx.select({ n: sql<number>`count(*)::int` }).from(researchNotes);
   return {
     id: u.id,
     email: u.email,
@@ -57,7 +58,7 @@ async function loadMe(tx: Tx, userId: string): Promise<MeDto> {
     storageUsedBytes: u.storageUsedBytes,
     storageQuotaBytes: u.storageQuotaBytes,
     documentCount: docs?.n ?? 0,
-    researchNoteCount: 0, // research notes arrive in Stage 10
+    researchNoteCount: notes?.n ?? 0,
     signInMethods: [...new Set(identities.map((i) => i.provider))],
     settings: u.settings ?? {},
   };

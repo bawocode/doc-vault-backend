@@ -59,8 +59,8 @@ export async function signIn(
   const deviceId = randomUUID();
   const res = await request(app.getHttpServer())
     .post('/v1/auth/email/verify')
-    .send({ email, code: mailer.lastCodeFor(email), device: { id: deviceId, platform: 'android' } })
-    .expect(200);
+    .send({ email, code: mailer.lastCodeFor(email), device: { id: deviceId, platform: 'android' } });
+  if (res.status !== 200) throw new Error(`sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
   return {
     userId: res.body.user.id,
     email,

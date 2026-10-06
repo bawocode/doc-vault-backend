@@ -36,11 +36,15 @@ describe('migrations (database-design §8)', () => {
       '0011_privacy_security.sql',
       '0012_stage9_platform.sql',
       '0013_stage9_security.sql',
+      '0014_research_tables.sql',
+      '0015_research_security.sql',
     ]);
     expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
 
-    const down = await migrateDown(owner, 14);
+    const down = await migrateDown(owner, 16);
     expect(down.reverted).toEqual([
+      '0015_research_security.sql',
+      '0014_research_tables.sql',
       '0013_stage9_security.sql',
       '0012_stage9_platform.sql',
       '0011_privacy_security.sql',
@@ -61,7 +65,7 @@ describe('migrations (database-design §8)', () => {
     );
     expect(rows[0].n).toBe(0);
 
-    expect((await migrateUp(owner)).applied).toHaveLength(14);
+    expect((await migrateUp(owner)).applied).toHaveLength(16);
     expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
   });
 

@@ -91,27 +91,43 @@ export function buildPartRequest(
   };
 }
 
-/** Parses and checks the decomposition; falls back to the question itself when the reply is unusable. */
+/**
+ * Parses and checks the decomposition; falls back to the question itself when the reply is unusable.
+ * Small models sometimes run past the JSON into commentary inside a string ("…due?']}.EOF</think> The
+ * user's question is…", seen with Qwen3-4B): each item is cut at its first "?", and anything that
+ * doesn't read as a question is dropped.
+ */
 export function parseSubQuestions(text: string, question: string): string[] {
+  let list: unknown[] = [];
   try {
     const parsed = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) as {
       subQuestions?: unknown;
     };
-    const list = Array.isArray(parsed.subQuestions) ? parsed.subQuestions : [];
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const q of list) {
-      if (typeof q !== 'string') continue;
-      const t = q.replace(/\s+/g, ' ').trim().slice(0, 200);
-      const key = t.toLowerCase();
-      if (t.length >= 3 && !seen.has(key)) {
-        seen.add(key);
-        out.push(t);
-      }
-    }
-    if (out.length >= 1) return out.slice(0, MAX_SUB_QUESTIONS);
+    if (Array.isArray(parsed.subQuestions)) list = parsed.subQuestions;
   } catch {
     /* fall through */
   }
-  return [question];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const q of list) {
+    if (typeof q !== 'string') continue;
+    const mark = q.indexOf('?');
+    if (mark < 0) continue;
+    const t = q
+      .slice(0, mark + 1)
+      .replace(/\s+/g, ' ')
+      .trim();
+    const looksLikeQuestion =
+      t.length >= 8 &&
+      t.length <= 200 &&
+      /^[\p{L}\p{N}"'(]/u.test(t) &&
+      !/[<>{}[\]]|EOF|sub-question/i.test(t) &&
+      t.split(' ').length >= 3;
+    const key = t.toLowerCase();
+    if (looksLikeQuestion && !seen.has(key)) {
+      seen.add(key);
+      out.push(t);
+    }
+  }
+  return out.length ? out.slice(0, MAX_SUB_QUESTIONS) : [question];
 }

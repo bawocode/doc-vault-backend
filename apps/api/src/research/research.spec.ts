@@ -29,11 +29,20 @@ describe('research helpers', () => {
     expect(
       parseSubQuestions('{"subQuestions":["What is the rent?","what is the rent?","When is it due?"]}', 'Q'),
     ).toEqual(['What is the rent?', 'When is it due?']);
-    expect(parseSubQuestions('```json\n{"subQuestions":["A one","B two","C three"]}\n```', 'Q')).toHaveLength(
+    expect(parseSubQuestions('```json\n{"subQuestions":["What is A?","When is B due?","Who pays C?"]}\n```', 'Q')).toHaveLength(
       3,
     );
     expect(parseSubQuestions('not json', 'The question')).toEqual(['The question']);
     expect(parseSubQuestions('{"subQuestions":[1,2]}', 'The question')).toEqual(['The question']);
+    // Seen with Qwen3-4B on the emulator: commentary leaked into the strings.
+    const leaked = JSON.stringify({
+      subQuestions: [
+        'How much are my bills?',
+        "When are my bills due?']}.EOF</think> aps. The user's question is incomplete, but based on the provided text, the sub-questions can be identified as follows:",
+        ". The user's question is incomplete, but based on the provided text, the sub-questions can be identified as follows:",
+      ],
+    });
+    expect(parseSubQuestions(leaked, 'Q')).toEqual(['How much are my bills?', 'When are my bills due?']);
   });
 
   it('writes citations as page references, and deleted sources as such', () => {

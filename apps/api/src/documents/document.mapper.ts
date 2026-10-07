@@ -83,5 +83,6 @@ export function toDocumentDto(r: Row, categoryIds: string[], tagList: DocumentDt
     updatedAt: r.updatedAt.toISOString(),
     readyAt: r.readyAt?.toISOString() ?? null,
     lastOpenedAt: r.lastOpenedAt?.toISOString() ?? null,
+    favouritedAt: r.favouritedAt?.toISOString() ?? null,
   };
 }

@@ -68,4 +68,11 @@ export class DocumentDto {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) readyAt!: string | null;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) lastOpenedAt!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'Set when marked as a favourite',
+  })
+  favouritedAt!: string | null;
 }

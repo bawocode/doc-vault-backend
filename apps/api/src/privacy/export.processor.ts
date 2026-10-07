@@ -12,6 +12,7 @@ import {
   exportsTable,
   messages,
   tags,
+  highlights,
 } from '../db/schema/index.js';
 import type { JobAttempt } from '../jobs/worker.runner.js';
 import { storageKeys } from '../storage/keys.js';
@@ -214,7 +215,7 @@ export class ExportProcessor {
   private async generatedFiles(userId: string, files: PlannedFile[]): Promise<Map<string, Buffer>> {
     const ids = files.flatMap((f) => (f.documentId ? [f.documentId] : []));
     const pathOf = new Map(files.flatMap((f) => (f.documentId ? [[f.documentId, f.name] as const] : [])));
-    const [docs, tagRows, links, convs, msgs] = await this.db.withUserTx(
+    const [docs, tagRows, links, convs, msgs, highlightRows] = await this.db.withUserTx(
       userId,
       async (tx) =>
         [
@@ -239,6 +240,7 @@ export class ExportProcessor {
           await this.categoryLinks(userId),
           await tx.select().from(conversations).orderBy(asc(conversations.createdAt)),
           await tx.select().from(messages).orderBy(asc(messages.createdAt), asc(messages.id)),
+          await tx.select().from(highlights).orderBy(asc(highlights.page), asc(highlights.startOffset)),
         ] as const,
     );
     const tagsOf = new Map<string, string[]>();
@@ -257,6 +259,10 @@ export class ExportProcessor {
       summary: d.summary,
       keyPoints: d.keyPoints.map((k) => k.text),
       addedAt: d.createdAt.toISOString(),
+      favourite: d.favouritedAt !== null,
+      highlights: highlightRows
+        .filter((h) => h.documentId === d.id)
+        .map((h) => ({ page: h.page, text: h.text, color: h.color, note: h.note })),
     }));
     const csvCell = (v: unknown) => {
       const s =
@@ -282,6 +288,7 @@ export class ExportProcessor {
       'tags',
       'summary',
       'addedAt',
+      'favourite',
     ] as const;
     const csv =
       [cols.join(','), ...index.map((d) => cols.map((c) => csvCell(d[c])).join(','))].join('\r\n') + '\r\n';
@@ -304,7 +311,8 @@ export class ExportProcessor {
       'DocVault export',
       '',
       'Original files are in folders named after their first category ("Uncategorised" if none).',
-      'index.json and index.csv list every document with its title, categories, tags, summary and key points.',
+      'index.json and index.csv list every document with its title, categories, tags, summary, key points and',
+      'whether it is a favourite; index.json also holds your highlights and their notes.',
       'conversations.json holds your Ask questions and answers with their citations.',
       '',
     ].join('\n');

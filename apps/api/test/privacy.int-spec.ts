@@ -225,6 +225,22 @@ describe('privacy and your data (Stage 8)', () => {
           r.on('end', () => cb(null, ''));
         });
 
+      // Favourites and highlight notes are your data too.
+      await api().patch(`/v1/documents/${lease}`).set(alice.auth).send({ favourite: true }).expect(200);
+      await api()
+        .put(`/v1/highlights/${crypto.randomUUID()}`)
+        .set(alice.auth)
+        .send({
+          documentId: lease,
+          page: 1,
+          startOffset: 0,
+          endOffset: 4,
+          text: 'Rent',
+          color: 'green',
+          note: 'Due on the 1st',
+        })
+        .expect(200);
+
       const started = await api().post('/v1/exports').set(alice.auth).expect(202);
       assertMatchesSchema('ExportDto', started.body);
       const again = await api().post('/v1/exports').set(alice.auth).expect(202);
@@ -251,6 +267,17 @@ describe('privacy and your data (Stage 8)', () => {
       const pathOf = (id: string) => index.documents.find((d) => d.id === id)!.path;
       expect(pathOf(lease)).toMatch(/^Paperwork\/.+\.pdf$/);
       expect(index.documents.find((d) => d.id === lease)!.categories).toEqual(['Paperwork']);
+      const leaseRow = index.documents.find((d) => d.id === lease) as unknown as {
+        favourite: boolean;
+        highlights: { page: number; text: string; color: string; note: string | null }[];
+      };
+      expect(leaseRow.favourite).toBe(true);
+      expect(leaseRow.highlights).toEqual([
+        { page: 1, text: 'Rent', color: 'green', note: 'Due on the 1st' },
+      ]);
+      expect(
+        (index.documents.find((d) => d.id === policy) as unknown as { favourite: boolean }).favourite,
+      ).toBe(false);
       expect(pathOf(policy)).toMatch(/^Uncategorised\/.+\.pdf$/);
       expect(files.get(pathOf(lease))).toEqual(await original(alice, lease));
       expect(files.get(pathOf(policy))).toEqual(await original(alice, policy));

@@ -19,6 +19,7 @@ import { AnswersModule } from './answers/answers.module.js';
 import { PrivacyModule } from './privacy/privacy.module.js';
 import { NotifyModule } from './notify/notify.module.js';
 import { ResearchModule } from './research/research.module.js';
+import { HighlightsModule } from './highlights/highlights.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
 @Module({
@@ -40,6 +41,7 @@ import { SyncModule } from './sync/sync.module.js';
     PrivacyModule,
     NotifyModule,
     ResearchModule,
+    HighlightsModule,
   ],
   controllers: [HealthController],
 })

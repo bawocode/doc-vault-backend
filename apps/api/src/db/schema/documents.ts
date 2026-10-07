@@ -86,6 +86,8 @@ export const documents = pgTable(
     pipelineVersion: smallint('pipeline_version').notNull().default(1),
     titleTsv: tsvector('title_tsv').generatedAlwaysAs(sql`to_tsvector(fts_config, title)`),
     lastOpenedAt: ts('last_opened_at'),
+    /** Marked as a favourite (shown in the Favourites tab); null = not a favourite. */
+    favouritedAt: ts('favourited_at'),
     readyAt: ts('ready_at'),
     /** When a "documents ready" notification covered this document (OQ-15 batching); null = not yet. */
     readyNotifiedAt: ts('ready_notified_at'),

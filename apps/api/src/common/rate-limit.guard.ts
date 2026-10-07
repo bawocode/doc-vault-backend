@@ -57,4 +57,5 @@ export const LIMITS = {
   pdf: { name: 'research-pdf', max: 20, windowSeconds: 60 },
   similar: { name: 'similar', max: 60, windowSeconds: 60 },
   devices: { name: 'devices', max: 60, windowSeconds: 60 },
+  highlights: { name: 'highlights', max: 120, windowSeconds: 60 }, // colour and note edits
 } satisfies Record<string, RouteLimit>;

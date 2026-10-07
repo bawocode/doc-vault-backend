@@ -71,6 +71,10 @@ export class DocumentsService {
         set.summary = body.summary?.trim() || null;
         edited.summary = true;
       }
+      // Favourite isn't a content edit: it doesn't touch userEdited.
+      if (body.favourite !== undefined && body.favourite !== (row.favouritedAt !== null)) {
+        set.favouritedAt = body.favourite ? new Date() : null;
+      }
       if (body.keyPoints !== undefined) {
         set.keyPoints = body.keyPoints.map((k) =>
           k.page ? { text: k.text.trim(), page: k.page } : { text: k.text.trim() },

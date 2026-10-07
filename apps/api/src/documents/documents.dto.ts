@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  IsBoolean,
   ArrayMinSize,
   IsArray,
   IsIn,
@@ -39,6 +40,11 @@ export class KeyPointInputDto {
 
 /** Inline edits from the card or the viewer summary sheet; each set field becomes user-edited (CARD-5). */
 export class UpdateDocumentDto {
+  @ApiProperty({ required: false, description: 'Mark or unmark as a favourite (Favourites tab)' })
+  @IsOptional()
+  @IsBoolean()
+  favourite?: boolean;
+
   @ApiProperty({ required: false, minLength: 1, maxLength: 200 })
   @IsOptional()
   @IsString()

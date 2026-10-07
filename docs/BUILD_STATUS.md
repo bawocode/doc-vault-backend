@@ -24,6 +24,30 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Highlights, notes, page zoom and Favourites (2026-10-07, branches `feature-highlights-favourites`)
+
+Your request; decisions (yours): server-synced storage, zoom the pages for text size, notes listed in the document.
+
+- **Backend:**
+  - `documents.favourited_at`, set with PATCH `{favourite}`; it travels through sync.
+  - A `highlights` table: owner RLS, a composite document FK with cascade, colour and length checks (migrations 0017/0018).
+  - Routes: `GET /v1/documents/{id}/highlights`, `PUT /v1/highlights/{id}` (an idempotent upsert with a client id) and `DELETE`. Another user's id gets 404, never a leak.
+  - Both are included in the data export.
+- **Mobile:**
+  - Press and hold to select whole words, drag to extend.
+  - Highlight in five colours; add a note (its title is the highlighted text); copy.
+  - Tap a highlight to recolour it, edit its note or remove it. A "Highlights & notes" list jumps to the page.
+  - Text size: A−/A+ and pinch zoom from 1× to 3×. Pages re-render sharper (bitmap capped at 2,200 px wide), with sideways panning.
+  - Favourites: a star in the viewer, an item in the card menu, and a new Favourites tab with Undo.
+  - Everything works offline (the outbox for favourites, a pending queue for highlights; local DB v6).
+
+| Check | Result |
+|---|---|
+| Backend unit / integration | 102/102 · **149/149** (new `annotations.int-spec`; the IDOR sweep covers the new routes; the export includes favourites and highlights) |
+| Mobile tests · iOS compile | **190/190** (TextSelectionTest, an offline favourite in OutboxTest) · success |
+| Emulator | Select "Amount due GBP 61.10 by 2 November 2026." then save a note: the server row has the note. It's still highlighted after a restart. Tap it, make it pink: the server says pink. Star: `favourited_at` set; the Favourites tab lists it; remove then Undo works. 200 % zoom: larger, sharp text with the highlight aligned; sideways pan works. |
+| Not exercised | Pinch (adb has one pointer; the buttons share the same zoom path); offline highlight edits on a device (covered by the repository's queue logic, not by an emulator run) |
+
 ## Stage 11 record (branches `stage-11-hardening` in both repos)
 
 ### Decisions (2026-10-06, yours)

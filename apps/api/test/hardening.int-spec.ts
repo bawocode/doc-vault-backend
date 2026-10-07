@@ -219,9 +219,13 @@ describe('hardening (Stage 11)', () => {
   it('per-user rate limits: one account is stopped, others are not (SEC-5)', async () => {
     const put = (who: SignedIn) =>
       api().put(`/v1/devices/${who.deviceId}`).set(who.auth).send({ platform: 'android' });
+    // Fixed 60 s window: send the 60 in concurrent batches so a slow, loaded run can't straddle it.
     const statuses: number[] = [];
-    for (let i = 0; i < 61; i++) statuses.push((await put(alice)).status);
-    expect(statuses.slice(0, 60).every((s) => s === 204)).toBe(true);
+    for (let b = 0; b < 6; b++)
+      statuses.push(
+        ...(await Promise.all(Array.from({ length: 10 }, () => put(alice)))).map((r) => r.status),
+      );
+    expect(statuses.filter((s) => s !== 204)).toEqual([]);
     const limited = await put(alice);
     expect(limited.status).toBe(429);
     expect(limited.body.error).toMatchObject({ code: 'RATE_LIMITED' });

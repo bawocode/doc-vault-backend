@@ -104,8 +104,9 @@ describe('embeddings, semantic search and hybrid retrieval (Stage 5)', () => {
       .get('/v1/search/semantic')
       .query(query)
       .set(who.auth)
-      .expect(200)
       .then((r) => {
+        // Says what came back: a 404 here once under full-suite load, not reproducible alone.
+        if (r.status !== 200) throw new Error(`semantic ${r.status}: ${JSON.stringify(r.body)}`);
         assertMatchesSchema('SemanticResponseDto', r.body);
         return r.body as {
           items: {

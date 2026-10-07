@@ -62,6 +62,8 @@ describe('research and similar documents (Stage 10)', () => {
     const env = {
       ...infra.env,
       GOTENBERG_URL: `http://${gotenberg.getHost()}:${gotenberg.getMappedPort(3000)}`,
+      // One user starts 8 reports within a minute here; the per-user limit (5/min) is tested in hardening.
+      RATE_LIMIT_MULTIPLIER: 10,
     };
     app = await createTestApp(env, mailer);
     worker = await createTestWorker(env);

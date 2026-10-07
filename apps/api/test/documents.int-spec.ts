@@ -307,7 +307,7 @@ describe('documents, sync, events, purge, reaper (Stage 2 slice)', () => {
 
   it('events: a change publishes `sync` on the owner stream only; streams start with a catch-up sync', async () => {
     const { document } = await uploadFile(app, alice.auth, randomPdfLike(7000));
-    await app.listen(0);
+    // Test apps already listen on 127.0.0.1 (support/app.ts).
     const port = (app.getHttpServer().address() as { port: number }).port;
     const read = async (auth: Record<string, string>, ms: number) => {
       const ctl = new AbortController();

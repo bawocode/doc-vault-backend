@@ -1,6 +1,6 @@
 # DocVault — Build Status
 
-Last updated: 2026-10-06
+Last updated: 2026-10-07
 
 **Repositories (2026-10-03):** the monorepo was split, with history kept, into [doc-vault-backend](https://github.com/bawocode/doc-vault-backend) (API, workers, contracts, infra, docs: this repo) and [doc-vault-mobile](https://github.com/bawocode/doc-vault-mobile) (the app; `apps/mobile` moved to its root, with API contracts vendored in `contracts/`). Paths such as `apps/mobile/...` in the records below refer to the mobile repo.
 
@@ -21,7 +21,86 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 8 — Profile, privacy, data rights** | **Verified on the Android emulator (share, revoke, export, delete-all); app lock not exercised on a device; CI not run** | Branches `stage-8-privacy`. See below. |
 | **Stage 9 — Platform integrations and production auth** | **Built; account-free parts verified on the Android emulator; Google sign-in, passkeys and FCM verified server-side only (waiting for your accounts); iOS parts not built; CI not run** | Branches `stage-9-platform`. See below. |
 | **Stage 10 — Research mode and Similar documents** | **Verified on the Android emulator with self-hosted Qwen3-4B; research eval 95 % supported citations; CI not run** | Branches `stage-10-research`. See below. |
-| Stages 11–12 | Not started | See `implementation-plan.md` |
+| **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
+| Stage 12 | Not started | See `implementation-plan.md` |
+
+## Stage 11 record (branches `stage-11-hardening` in both repos)
+
+### Decisions (2026-10-06, yours)
+- **Security:** a manual review with automated tests, and the Claude Security scan. The scan needs your explicit go-ahead because it is long and token-heavy. It hasn't run.
+- **Monitoring:** self-hosted Prometheus + Grafana. **Accessibility:** audited on the emulator only (TalkBack, 200 % text). **Load:** a local baseline now, re-run on staging.
+
+### What was built
+- **Security review** (`security-review-stage11.md`): OWASP API Top 10 and MASVS-L1 tables with evidence. Fixed:
+  - S11-1 share target accepted `file://` URIs (confused deputy);
+  - S11-2 per-user route rate limits (SEC-5);
+  - S11-3 security headers;
+  - S11-4 NUL in filenames caused a 500;
+  - S10-1 refresh grace.
+
+  Deployment actions D-1 to D-3; decisions Q-1 (SQLCipher?) and Q-2 (refresh grace).
+- **Tests:**
+  - `hardening.int-spec`: a generated IDOR sweep over every OpenAPI route with an id (another user gets 404 or a refusal, and the owner's data is unchanged), headers, per-user limits.
+  - Hostile uploads in `ingest-read.int-spec`: zip-bomb DOCX, nested archive, truncated file, hostile filename.
+- **Chaos** (`chaos.int-spec`): Redis and S3 paused (network partition) and an AI endpoint that never answers. Found and fixed:
+  - Redis calls hung: command timeouts;
+  - S3 calls hung: `NodeHttpHandler` timeouts only warn unless `throwOnRequestTimeout` is set;
+  - dependency failures became 500s: now 503 `DEPENDENCY_UNAVAILABLE`;
+  - sign-in took 6 s without Redis: the limiter now fails open once.
+- **Observability** (`observability.md`):
+  - prom-client metrics on an internal port (`METRICS_PORT`, bound to 127.0.0.1): HTTP by route template, queue depth/throughput/duration, AI calls/latency/cost, rate-limit hits, audit events;
+  - a compose profile `observability` with Prometheus, Alertmanager (11 rules, promtool-checked) and a provisioned Grafana dashboard.
+- **Load** (`perf/README.md`): k6 at 33 rps on a 5,000-document / 10,000-chunk library.
+  - Keyword search was scanning every chunk. Two causes: the tsquery came from a CTE join, and `@@` is not LEAKPROOF under RLS, so the GIN indexes were unusable.
+  - Fixed with per-config branches plus SECURITY DEFINER search functions scoped to `app_user_id()` (migration `0016`; covered in the security review).
+  - `RATE_LIMIT_MULTIPLIER` lets one account generate the load.
+- **Accessibility** (`accessibility-audit-stage11.md`):
+  - switches are labeled toggle rows;
+  - library cards are one TalkBack stop with a complete sentence;
+  - Ask's scope tabs and the bottom bar hold at 200 % text;
+  - the contrast test covers more pairs.
+- **Drag-to-tile (CAT-4 P3, SCR-p36):**
+  - Long-press and move a library card: a tray of category tiles appears; dropping moves the document there, with Undo. A still long-press still opens the menu.
+  - Edit categories has a drag handle (lands by the nearest sibling).
+  - Both are touch-only; the Move picker and the arrows stay the accessible paths.
+
+### Evidence
+
+| Item | Status | Evidence |
+|---|---|---|
+| IDOR sweep (API1) | **Verified** | `hardening.int-spec`: every id route, Bob with Alice's ids: no BAD results, Alice's data unchanged |
+| Upload fuzzing | **Verified** | `ingest-read.int-spec` hostile files: bomb → `DOCX_INVALID`, NUL filename → 400, path stripped from the title |
+| Rate limits, headers | **Verified** | `hardening.int-spec`: the 61st device update → 429 with `retryAfterSeconds`, another user unaffected; headers on public and authenticated responses |
+| Chaos | **Verified** | `chaos.int-spec` 3/3. Redis paused: reading 200 in under 5 s, readiness 503 `redis: fail`, sign-in fails fast with no 500, all recover. S3 paused: upload 503 in under 15 s, sync still lists. AI hung: Ask ends with a retryable error within the timeout |
+| Observability | **Verified locally** | Rechecked 2026-10-07: Prometheus targets api and worker up; 11 rules loaded (promtool OK); `docvault_http_requests_total` has data. Grafana 12.1.1 healthy, "DocVault — overview" provisioned, and a Grafana → Prometheus query returns data. Alert delivery isn't wired to a receiver yet (Stage 12) |
+| Load baseline | **Measured (local)** | k6, 60 s, 33 rps: keyword p95 **78 ms** (was 4.5 s), semantic p95 **103 ms**, sync p95 **42 ms**, 0 % failures, 0 dropped iterations (1,983 requests). Budgets to be confirmed on staging |
+| Search functions are caller-scoped | **Verified** | By hand: another user's context gets 0 rows, no context gets 0 rows; search int suite passes (cross-user tests) |
+| Accessibility | **Verified on the emulator, with limits** | Automated label/target sweep: 0 issues on 14 screens after fixes; 200 % screenshots of every tab and flow; contrast 34 pairs × 2 themes ≥ 4.5:1. TalkBack ran live, but injected input can't drive it, so focus order was derived from the accessibility tree |
+| Drag-to-tile | **Verified on the emulator** | A scripted long-press + drag shows the tray, and a drop on Finance gives the badge and an Undo snackbar. Drag to Work then Undo restores Finance. A still long-press opens the menu. The Edit categories handle moves Work below Personal; the arrows move it back. `CardDragTest` 4/4 |
+| Claude Security scan | **Not run** | Needs your go-ahead (see Outstanding) |
+
+### Verification executed
+
+| Area | Result |
+|---|---|
+| Backend unit | **102/102** |
+| Backend integration (clean env) | **144/144** (22 files, 687 s). The first full runs failed 4 and then 3; the fixes are under "Test-harness fixes" |
+| Python worker | **30/30** |
+| Backend typecheck, lint | clean |
+| Mobile (`:shared:testAndroidHostTest`) | **186/186** |
+| iOS compile (`compileKotlinIosSimulatorArm64`) | success |
+
+### Test-harness fixes found by the full runs
+- **Research spec vs the new limit:** the spec starts 8 reports as one user, and the per-user limit (5/min) returned 429. The spec now sets a test-only `RATE_LIMIT_MULTIPLIER`; the limit itself is tested in `hardening`.
+- **Port race (root cause of the "Docker port binding" flakes since Stage 9):** supertest bound a fresh ephemeral port per request on an unlistened server. Under a full run, a container's published port could take it in between, so requests reached Redis or S3 (ECONNRESET, "Expected HTTP/", stray 404s). Test apps now listen once on 127.0.0.1 and drop open sockets on close.
+- **Rate-limit test:** sends its 60 calls in concurrent batches so a slow run can't straddle the fixed window, and reports the statuses on failure.
+
+### Outstanding
+- **Claude Security scan:** say "Run the Claude Security scan on both repos; I understand it may take a while and use a lot of tokens." to start it.
+- **Your calls:** Q-1 (encrypt the on-device DB with SQLCipher?) and Q-2 (30 s refresh grace).
+- **Re-run on staging (Stage 12):** k6 budgets; deployment actions D-1 to D-3.
+- **TalkBack swipe-through on a real phone** (two minutes); iOS VoiceOver/Dynamic Type once iOS runs.
+- **Perf data:** `perf@example.com` (5,000 documents) is still in the local dev DB. Remove it with `DELETE FROM users WHERE email = 'perf@example.com'`.
 
 ## Stage 10 record (branches `stage-10-research` in both repos)
 

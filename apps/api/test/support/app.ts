@@ -35,6 +35,17 @@ export async function createTestApp(
   const app = mod.createNestApplication({ logger: process.env.TEST_LOGS ? ['error', 'warn'] : false });
   configureApp(app, env);
   await app.init();
+  // Listen once and keep the port. Unlistened, supertest binds a fresh ephemeral port per request,
+  // and under a full parallel run a Docker-published port can take it in between: requests then
+  // reach Redis or S3 (ECONNRESET, "Expected HTTP/", stray 404s). Found in Stage 11.
+  await app.listen(0, '127.0.0.1');
+  // A listening server's close() waits for open sockets (streams, paused upstreams): drop them first.
+  const server = app.getHttpServer() as import('node:http').Server;
+  const close = app.close.bind(app);
+  app.close = async () => {
+    server.closeAllConnections();
+    await close();
+  };
   return app;
 }
 

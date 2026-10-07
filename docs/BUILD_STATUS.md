@@ -24,6 +24,26 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Adaptive layouts: tablets, foldables, landscape (2026-10-07, branches `feature-adaptive-layouts`, on top of highlights/favourites)
+
+Material 3 adaptive patterns, using window size classes and fold posture from `material3-adaptive` 1.3.0:
+- **Navigation:** a bottom bar on compact windows (under 600 dp); a navigation rail on medium and expanded.
+- **Viewer:** "Highlights & notes" and the Summary are a collapsible supporting pane on large screens: 360 dp at 840 dp and up, 320 dp at 700–840 dp. Phones keep the sheets.
+  - Book posture: the pages stay on one side of the fold and the pane takes the other, never spanning the hinge.
+  - Tabletop posture: the pages sit above the fold and the pane below.
+  - The pane's tab and open state survive rotation.
+- **Sheets:** on large screens every sheet is a centred dialog (max 560 dp) via `DvSheet`.
+- **Grids:** Library, Favourites and category cards use a staggered grid with a 340 dp minimum column (1 column on phones, 3 on a 1280 dp tablet). Category tiles use adaptive columns.
+- **Reading width:** Ask, the conversation, Profile and its settings, search, notes, research, Edit categories and sign-in are capped at 720 dp.
+
+| Check | Result |
+|---|---|
+| Mobile tests · iOS compile | **195/195** (`PanelPlacementTest`: phone, tablet portrait and landscape, phone landscape, book, tabletop, flat-unfolded) · success |
+| Emulator at 2560×1600 @320 dpi (1280×800 dp) | Rail; 3-column cards; 5 category tiles; Add sheet as a dialog; Profile at reading width; the viewer pane lists the highlight, shows its detail (colour, edit note, remove), the Summary tab, and collapses to a full-width document |
+| Emulator at 1600×2560 @320 dpi (800 dp portrait) | Rail; viewer pane at 320 dp beside the page |
+| Emulator back at phone size | Bottom bar; "Highlights & notes" as a bottom sheet |
+| Not exercised | A real foldable: no foldable emulator here. Book and tabletop placement are unit-tested only. |
+
 ## Highlights, notes, page zoom and Favourites (2026-10-07, branches `feature-highlights-favourites`)
 
 Your request; decisions (yours): server-synced storage, zoom the pages for text size, notes listed in the document.

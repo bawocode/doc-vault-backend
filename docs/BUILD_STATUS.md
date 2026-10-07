@@ -24,6 +24,39 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## List-detail, finding documents on the phone, and extras (2026-10-07, branches `feature-device-import`)
+
+Decisions (yours):
+- Folders you choose, not the whole device: Play policy restricts "All files access", and iOS has no device-wide access.
+- A review list before anything is added.
+- A background check about every 6 hours, with a notification.
+- Extras: due-date reminders, Library sort and filters, continue reading, drag and drop.
+
+Correction: there is no structured date extraction on the server (I said there was when asking). Reminders find dates on the device instead, from the title, summary and key points.
+
+- **List-detail (expanded windows):** Library, Favourites and category lists open documents beside the list (list 360–440 dp). Book posture splits on the fold. Shrinking the window hands the open document to full screen. Each open document has its own ViewModel store.
+- **Find new documents (Android):**
+  - The system folder picker (Storage Access Framework) grants lasting read access to the chosen folder; no broad storage permission is used.
+  - A scan reads metadata only. It runs from Add › "Find new documents on this phone", from pull-to-refresh, or from a background WorkManager check every 6 hours (first run after one period, battery not low) that notifies once per new set.
+  - A review list sends the ticked files into the normal Add flow; unticked files aren't offered again.
+  - Profile › Folders DocVault checks. Access is released and cleared on sign-out.
+  - Android won't let an app pick the root of Downloads or of storage (verified on the emulator); subfolders work.
+- **Reminders:** "Dates & reminders" in the Summary lists dates found in the document, with "Remind me" (on the day, or 1, 3 or 7 days before, at 09:00), plus a date picker for any date. A WorkManager notification fires at that time. Profile › Reminders lists them. Kept on the phone only.
+- **Sort and filters:** newest, oldest, recently opened, name or largest; chips for favourites, has notes, PDF, Word, scanned. Remembered on the phone; a "No documents match" message has "Clear filters".
+- **Continue reading:** the page is remembered per document (on the phone) and the document reopens there when opened plainly. A "Continue reading" row sits at the top of the Library.
+- **Drag and drop (tablets, split screen):** files dropped on the Library are copied at once (as for Share to DocVault), with a "Drop to add" overlay.
+- **iOS:** folder watching, background checks, reminder notifications and drag and drop are no-ops for now (it compiles; there's no simulator here).
+
+| Check | Result |
+|---|---|
+| Mobile tests · iOS compile | **207/207** (ListDetailTest, DeviceFeaturesTest, LibraryViewTest) · success |
+| Emulator: list-detail | At 1280×800 dp, Library plus the open document; switching documents works; shrinking to 800 dp portrait continues the document full screen |
+| Emulator: folders | Storage root refused by Android. Picked Documents/DocVaultTest and allowed access: "2 new documents found". Unticked one, added Council-Tax-2027.pdf: it went through the Add flow, was uploaded, read and summarised. A third file plus pull-to-refresh offered only that one. |
+| Emulator: background and notifications | Force-ran the WorkManager jobs: the folder check posted "… new documents found"; the reminder posted "Council Tax 2027 … Due in 3 days, 15 Jan 2027". Tapping a notification (NEW_TASK + CLEAR_TOP) opens the review list. |
+| Bugs found and fixed | The first background check fired at once, mid-review; "paid by" wasn't read as due; the deep link was ignored when a document was open |
+| Emulator: other | Sort chips and the Continue reading row show; Profile › Folders and Profile › Reminders screens |
+| Not exercised | Drag and drop between apps (adb can't drive a cross-app drag); a real tablet or foldable |
+
 ## Adaptive layouts: tablets, foldables, landscape (2026-10-07, branches `feature-adaptive-layouts`, on top of highlights/favourites)
 
 Material 3 adaptive patterns, using window size classes and fold posture from `material3-adaptive` 1.3.0:

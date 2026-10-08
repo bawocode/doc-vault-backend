@@ -11,7 +11,8 @@ export type AiPurpose =
   | 'research.write'
   | 'embed.chunks'
   | 'embed.query'
-  | 'extract';
+  | 'extract'
+  | 'plan';
 
 export interface CallOpts {
   purpose: AiPurpose;
@@ -32,7 +33,7 @@ export interface ChatMessage {
  * deterministically, and real adapters ignore them.
  */
 export interface ChatRequest<I = unknown> {
-  task: 'summarise' | 'answer' | 'judge' | 'research.decompose' | 'extract';
+  task: 'summarise' | 'answer' | 'judge' | 'research.decompose' | 'extract' | 'plan';
   input: I;
   system: string;
   messages: ChatMessage[];

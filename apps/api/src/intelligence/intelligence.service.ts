@@ -98,7 +98,10 @@ export class IntelligenceService {
       await this.setStatus(userId, documentId, 'not_applicable');
       return 'done';
     }
-    const docType = normaliseDocType(doc.docType ?? doc.title);
+    // A title that names a type ("Payslip", "Your bill") beats the summary's docType, which can be
+    // swayed by words in the text (a payslip mentions employment); then the summary's.
+    const fromTitle = normaliseDocType(doc.title.split('\n')[0]);
+    const docType = fromTitle !== 'other' ? fromTitle : normaliseDocType(doc.docType);
     const { items, model, latencyMs } = await this.callModel(userId, docType, doc.title, passages);
     const assembled = assemble({
       docType,

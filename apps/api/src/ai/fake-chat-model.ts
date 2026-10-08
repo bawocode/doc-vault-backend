@@ -2,6 +2,7 @@ import type { SummariseInput, Summary } from '../summarise/summary.schema.js';
 import type { AnswerInput } from '../answers/answer.prompt.js';
 import { fakeAnswer, fakeTokens } from './fake-answer.js';
 import { fakeExtract } from './fake-extract.js';
+import { parseQuery } from '../intelligence/query/parse-query.js';
 import {
   AiError,
   type CallOpts,
@@ -38,6 +39,12 @@ const CATEGORY_HINTS: Record<string, string[]> = {
 };
 
 const DOC_TYPES: [string, string[]][] = [
+  ['payslip', ['payslip']],
+  ['passport', ['passport']],
+  ['tax', ['self assessment', 'revenue & customs']],
+  ['warranty', ['warranty']],
+  ['certificate', ['certificate of', 'certifies']],
+  ['bill', ['your bill', 'amount due']],
   ['lease', ['tenancy', 'tenant', 'landlord', 'lease']],
   ['invoice', ['invoice']],
   ['receipt', ['receipt', 'total paid']],
@@ -63,6 +70,29 @@ export class FakeChatModel implements ChatModel {
         text,
         model: 'fake-planner-1',
         usage: { inputTokens: 50, outputTokens: Math.ceil(text.length / 4) },
+        latencyMs: Date.now() - started,
+        costMicros: 0,
+      };
+    }
+    if (req.task === 'plan') {
+      // The rules, phrased as a model plan; "[fake:plan] …" queries name an insurance expiry.
+      const { query, today } = req.input as { query: string; today: string };
+      const r = parseQuery(query.replace('[fake:plan]', ''), today);
+      const fake = query.includes('[fake:plan]');
+      const text = JSON.stringify({
+        intent: fake ? 'answer' : r.intent,
+        docTypes: fake ? ['insurance_policy'] : r.docTypes,
+        factTypes: fake ? ['expiry'] : r.factTypes.length ? r.factTypes : r.kinds,
+        amount: r.amount,
+        dateFrom: r.dateRange?.from ?? null,
+        dateTo: r.dateRange?.to ?? null,
+        entities: r.entities,
+        text: fake ? '' : r.text,
+      });
+      return {
+        text,
+        model: 'fake-query-planner-1',
+        usage: { inputTokens: 80, outputTokens: Math.ceil(text.length / 4) },
         latencyMs: Date.now() - started,
         costMicros: 0,
       };

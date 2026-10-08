@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsNumber, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 
 export class FactDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -64,4 +65,69 @@ export class UpdateFactDto {
   @IsString()
   @MaxLength(160)
   valueText?: string;
+}
+
+export class FactSearchQueryDto {
+  @ApiProperty({ minLength: 1, maxLength: 200 })
+  @IsString()
+  @Length(1, 200)
+  q!: string;
+
+  @ApiProperty({ required: false, format: 'date', description: "The phone's today, for relative dates" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  today?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Also ask the model for a query plan when the rules are not confident (slower)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  deep?: boolean;
+}
+
+export class PlanAmountDto {
+  @ApiProperty({ enum: ['eq', 'approx', 'gt', 'lt'] }) op!: string;
+  @ApiProperty() value!: number;
+  @ApiProperty({ nullable: true, type: String }) currency!: string | null;
+  @ApiProperty() percent!: boolean;
+}
+
+export class PlanDateRangeDto {
+  @ApiProperty({ nullable: true, type: String, format: 'date' }) from!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date' }) to!: string | null;
+}
+
+export class QueryPlanDto {
+  @ApiProperty({ enum: ['find', 'answer', 'list'] }) intent!: string;
+  @ApiProperty({ type: [String] }) docTypes!: string[];
+  @ApiProperty({ type: [String] }) factTypes!: string[];
+  @ApiProperty({ type: [String] }) kinds!: string[];
+  @ApiProperty({ type: PlanAmountDto, nullable: true }) amount!: PlanAmountDto | null;
+  @ApiProperty({ type: PlanDateRangeDto, nullable: true }) dateRange!: PlanDateRangeDto | null;
+  @ApiProperty({ type: [String], description: 'Parties matched by name' }) entities!: string[];
+  @ApiProperty() text!: string;
+  @ApiProperty({ type: [String], example: ['Insurance', 'Expiry dates'] }) understood!: string[];
+  @ApiProperty() confident!: boolean;
+  @ApiProperty({ enum: ['rules', 'model'] }) source!: string;
+}
+
+export class FactHitDto {
+  @ApiProperty({ format: 'uuid' }) documentId!: string;
+  @ApiProperty() documentTitle!: string;
+  @ApiProperty({ nullable: true, type: String }) docType!: string | null;
+  @ApiProperty({ type: FactDto }) fact!: FactDto;
+}
+
+export class FactSearchResponseDto {
+  @ApiProperty({ type: QueryPlanDto }) plan!: QueryPlanDto;
+  @ApiProperty({
+    type: [FactHitDto],
+    description: 'Best first; empty when the query names nothing structured',
+  })
+  items!: FactHitDto[];
+  @ApiProperty({ description: 'Distinct documents among the items (several = list them, never pick one)' })
+  documentCount!: number;
 }

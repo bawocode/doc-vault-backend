@@ -10,7 +10,7 @@ import type { FactDto, IntelligenceDto, UpdateFactDto } from './intelligence.dto
 const notFound = (what: string) =>
   new AppError(HttpStatus.NOT_FOUND, `${what.toUpperCase()}_NOT_FOUND`, `That ${what} no longer exists.`);
 
-function toFact(r: typeof documentFacts.$inferSelect, docType: DocType = 'other'): FactDto {
+export function toFact(r: typeof documentFacts.$inferSelect, docType: DocType = 'other'): FactDto {
   return {
     id: r.id,
     kind: r.kind,

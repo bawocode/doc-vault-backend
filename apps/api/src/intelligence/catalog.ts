@@ -232,14 +232,15 @@ export function allowedTypes(docType: DocType): Record<FactKind, readonly string
 export function normaliseDocType(raw: string | null | undefined): DocType {
   const s = (raw ?? '').toLowerCase();
   const rules: [RegExp, DocType][] = [
+    // Specific before general: a payslip mentions employment, a warranty may mention a policy.
+    [/payslip|pay slip|salary slip|pay stub/, 'payslip'],
+    [/warrant|guarantee/, 'warranty'],
     [/lease|tenan|rental agreement/, 'lease'],
     [/employ|offer letter|job contract/, 'employment_contract'],
     [/insur|policy schedule|certificate of insurance/, 'insurance_policy'],
     [/passport|visa|driv|licen[cs]e card|identity|id card|residence permit/, 'id_document'],
-    [/payslip|pay slip|salary slip|pay stub/, 'payslip'],
-    [/warrant|guarantee/, 'warranty'],
     [/loan|mortgage|credit agreement|finance agreement/, 'loan_agreement'],
-    [/tax|hmrc|irs|council tax/, 'tax_letter'],
+    [/tax|hmrc|irs|revenue (&|and) customs|self assessment/, 'tax_letter'],
     [/subscription|membership/, 'subscription'],
     [/certif|diploma|qualification/, 'certificate'],
     [/receipt/, 'receipt'],

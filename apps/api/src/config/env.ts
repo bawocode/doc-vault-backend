@@ -98,6 +98,8 @@ export const envSchema = z
       .transform((v) => v === 'true'),
     EXTRACT_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(1),
     AI_EXTRACT_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+    /** "Find anything" model query plan: interactive, so short; the rules' results stand if it times out. */
+    AI_PLAN_TIMEOUT_MS: z.coerce.number().int().positive().default(25_000),
     EMBED_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
     // Passages given to the model (data-flows §8–10: top 10, plus earlier cited ones up to 14).
     ASK_TOP_K: z.coerce.number().int().min(1).max(20).default(10),

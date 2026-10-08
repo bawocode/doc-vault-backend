@@ -1,6 +1,6 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../db/db.service.js';
-import { documentCategories, documents, documentTags, tags } from '../db/schema/index.js';
+import { documentCategories, documentFacts, documents, documentTags, tags } from '../db/schema/index.js';
 import type { DocumentDto } from './document.dto.js';
 
 type Row = typeof documents.$inferSelect;
@@ -9,7 +9,7 @@ type Row = typeof documents.$inferSelect;
 export async function loadDocumentDtos(tx: Tx, userId: string, rows: Row[]): Promise<DocumentDto[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [links, tagRows] = await Promise.all([
+  const [links, tagRows, events] = await Promise.all([
     tx
       .select({ documentId: documentCategories.documentId, categoryId: documentCategories.categoryId })
       .from(documentCategories)
@@ -25,7 +25,27 @@ export async function loadDocumentDtos(tx: Tx, userId: string, rows: Row[]): Pro
       .from(documentTags)
       .innerJoin(tags, eq(tags.id, documentTags.tagId))
       .where(and(eq(documentTags.userId, userId), inArray(documentTags.documentId, ids))),
+    // Document Intelligence: the soonest upcoming date per document ("Expires in 23 days" on the card).
+    tx
+      .selectDistinctOn([documentFacts.documentId], {
+        documentId: documentFacts.documentId,
+        type: documentFacts.type,
+        label: documentFacts.label,
+        date: documentFacts.valueDate,
+      })
+      .from(documentFacts)
+      .where(
+        and(
+          eq(documentFacts.userId, userId),
+          inArray(documentFacts.documentId, ids),
+          eq(documentFacts.kind, 'date_event'),
+          sql`${documentFacts.status} <> 'dismissed'`,
+          sql`${documentFacts.valueDate} >= current_date`,
+        ),
+      )
+      .orderBy(documentFacts.documentId, documentFacts.valueDate),
   ]);
+  const next = new Map(events.map((e) => [e.documentId, { type: e.type, label: e.label, date: e.date! }]));
   const cats = new Map<string, string[]>();
   for (const l of links) cats.set(l.documentId, [...(cats.get(l.documentId) ?? []), l.categoryId]);
   const tagMap = new Map<string, DocumentDto['tags']>();
@@ -34,7 +54,11 @@ export async function loadDocumentDtos(tx: Tx, userId: string, rows: Row[]): Pro
       ...(tagMap.get(t.documentId) ?? []),
       { id: t.id, name: t.name, source: t.source, confirmed: t.confirmed },
     ]);
-  return rows.map((r) => toDocumentDto(r, cats.get(r.id) ?? [], tagMap.get(r.id) ?? []));
+  return rows.map((r) => {
+    const dto = toDocumentDto(r, cats.get(r.id) ?? [], tagMap.get(r.id) ?? []);
+    dto.nextEvent = next.get(r.id) ?? null;
+    return dto;
+  });
 }
 
 export async function loadDocumentDto(tx: Tx, userId: string, id: string): Promise<DocumentDto | null> {
@@ -84,5 +108,6 @@ export function toDocumentDto(r: Row, categoryIds: string[], tagList: DocumentDt
     readyAt: r.readyAt?.toISOString() ?? null,
     lastOpenedAt: r.lastOpenedAt?.toISOString() ?? null,
     favouritedAt: r.favouritedAt?.toISOString() ?? null,
+    nextEvent: null,
   };
 }

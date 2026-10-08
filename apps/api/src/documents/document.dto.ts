@@ -75,4 +75,16 @@ export class DocumentDto {
     description: 'Set when marked as a favourite',
   })
   favouritedAt!: string | null;
+  @ApiProperty({
+    type: () => NextEventDto,
+    nullable: true,
+    description: 'The soonest upcoming date found in the document',
+  })
+  nextEvent!: NextEventDto | null;
+}
+
+export class NextEventDto {
+  @ApiProperty({ example: 'expiry' }) type!: string;
+  @ApiProperty({ example: 'Expires' }) label!: string;
+  @ApiProperty({ format: 'date' }) date!: string;
 }

@@ -663,6 +663,16 @@
           "mimeType": {
             "type": "string"
           },
+          "nextEvent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NextEventDto"
+              }
+            ],
+            "description": "The soonest upcoming date found in the document",
+            "nullable": true,
+            "type": "object"
+          },
           "ocr": {
             "type": "boolean"
           },
@@ -787,6 +797,7 @@
           "readyAt",
           "lastOpenedAt",
           "favouritedAt",
+          "nextEvent",
           "processing"
         ],
         "type": "object"
@@ -862,6 +873,16 @@
           },
           "mimeType": {
             "type": "string"
+          },
+          "nextEvent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NextEventDto"
+              }
+            ],
+            "description": "The soonest upcoming date found in the document",
+            "nullable": true,
+            "type": "object"
           },
           "ocr": {
             "type": "boolean"
@@ -979,7 +1000,8 @@
           "updatedAt",
           "readyAt",
           "lastOpenedAt",
-          "favouritedAt"
+          "favouritedAt",
+          "nextEvent"
         ],
         "type": "object"
       },
@@ -1278,6 +1300,14 @@
             "example": "Expires",
             "type": "string"
           },
+          "leadDays": {
+            "description": "Suggested reminder lead times (days before) for dates",
+            "items": {
+              "type": "number"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "needsReview": {
             "description": "Shown as \"Please confirm\"",
             "type": "boolean"
@@ -1335,7 +1365,8 @@
           "charEnd",
           "confidence",
           "needsReview",
-          "status"
+          "status",
+          "leadDays"
         ],
         "type": "object"
       },
@@ -1763,6 +1794,28 @@
         ],
         "type": "object"
       },
+      "NextEventDto": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "label": {
+            "example": "Expires",
+            "type": "string"
+          },
+          "type": {
+            "example": "expiry",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "date"
+        ],
+        "type": "object"
+      },
       "NoteDto": {
         "properties": {
           "createdAt": {
@@ -2094,6 +2147,82 @@
         ],
         "type": "object"
       },
+      "ReminderDto": {
+        "properties": {
+          "documentId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "factId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "leadDays": {
+            "type": "number"
+          },
+          "notifyAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "snoozedUntil": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "done",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "factId",
+          "title",
+          "dueDate",
+          "leadDays",
+          "notifyAt",
+          "status",
+          "snoozedUntil",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ReminderListDto": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ResearchDto": {
         "properties": {
           "background": {
@@ -2385,6 +2514,61 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "SaveReminderDto": {
+        "properties": {
+          "documentId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "factId": {
+            "description": "The fact it came from, if any",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "leadDays": {
+            "maximum": 400,
+            "minimum": 0,
+            "type": "number"
+          },
+          "notifyAt": {
+            "description": "When the phone shows the notification (its local 09:00)",
+            "format": "date-time",
+            "type": "string"
+          },
+          "snoozedUntil": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "done",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "example": "Car insurance · expires 18 Mar 2027",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "dueDate",
+          "leadDays",
+          "notifyAt"
+        ],
         "type": "object"
       },
       "ScopeDto": {
@@ -5075,6 +5259,103 @@
         ],
         "tags": [
           "ask"
+        ]
+      }
+    },
+    "/v1/reminders": {
+      "get": {
+        "operationId": "RemindersController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
+    "/v1/reminders/{id}": {
+      "delete": {
+        "operationId": "RemindersController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reminders"
+        ]
+      },
+      "put": {
+        "operationId": "RemindersController_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveReminderDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reminders"
         ]
       }
     },

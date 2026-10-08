@@ -142,3 +142,39 @@ export const documentEntities = pgTable(
     index('document_entities_entity').on(t.userId, t.entityId),
   ],
 );
+
+/**
+ * Reminders (decision 2026-10-08: on the server, so they sync and survive reinstalls). The id is the
+ * client's (offline-friendly upsert). `notify_at` is computed on the phone (local 09:00, lead days
+ * before `due_date`) and the phone schedules the notification itself, from this synced list.
+ */
+export const reminders = pgTable(
+  'reminders',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    documentId: uuid('document_id'),
+    factId: uuid('fact_id').references(() => documentFacts.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    dueDate: date('due_date').notNull(),
+    leadDays: integer('lead_days').notNull().default(0),
+    notifyAt: ts('notify_at').notNull(),
+    status: text('status').notNull().default('active'),
+    snoozedUntil: ts('snoozed_until'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'reminders_document_fk',
+      columns: [t.documentId, t.userId],
+      foreignColumns: [documents.id, documents.userId],
+    }).onDelete('cascade'),
+    index('reminders_user_due').on(t.userId, t.dueDate),
+    check('reminders_status', sql`${t.status} IN ('active','done','cancelled')`),
+    check('reminders_lead', sql`${t.leadDays} BETWEEN 0 AND 400`),
+    check('reminders_title_len', sql`char_length(${t.title}) BETWEEN 1 AND 200`),
+  ],
+);

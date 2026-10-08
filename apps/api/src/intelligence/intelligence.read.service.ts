@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { type DocType, leadDaysFor } from './catalog.js';
 import { AppError } from '../common/error-envelope.filter.js';
 import { DbService } from '../db/db.service.js';
 import { documentBriefs, documentEntities, documentFacts, documents, entities } from '../db/schema/index.js';
@@ -9,7 +10,7 @@ import type { FactDto, IntelligenceDto, UpdateFactDto } from './intelligence.dto
 const notFound = (what: string) =>
   new AppError(HttpStatus.NOT_FOUND, `${what.toUpperCase()}_NOT_FOUND`, `That ${what} no longer exists.`);
 
-function toFact(r: typeof documentFacts.$inferSelect): FactDto {
+function toFact(r: typeof documentFacts.$inferSelect, docType: DocType = 'other'): FactDto {
   return {
     id: r.id,
     kind: r.kind,
@@ -27,6 +28,7 @@ function toFact(r: typeof documentFacts.$inferSelect): FactDto {
     confidence: r.confidence,
     needsReview: r.needsReview,
     status: r.status,
+    leadDays: r.kind === 'date_event' ? leadDaysFor(docType, r.type) : null,
   };
 }
 
@@ -68,7 +70,7 @@ export class IntelligenceReadService {
         documentId,
         status: d.intelStatus,
         docType: brief?.docType ?? null,
-        facts: facts.map(toFact),
+        facts: facts.map((f) => toFact(f, (brief?.docType ?? 'other') as DocType)),
         entities: ents,
       };
     });
@@ -92,9 +94,18 @@ export class IntelligenceReadService {
         })
         .where(eq(documentFacts.id, factId))
         .returning();
-      return updated!;
+      // Bumps the document's change marker so the next /v1/sync carries the new next date.
+      await tx
+        .update(documents)
+        .set({ intelStatus: sql`${documents.intelStatus}` })
+        .where(eq(documents.id, f.documentId));
+      const [brief] = await tx
+        .select({ docType: documentBriefs.docType })
+        .from(documentBriefs)
+        .where(eq(documentBriefs.documentId, f.documentId));
+      return { fact: updated!, docType: (brief?.docType ?? 'other') as DocType };
     });
     await this.events.publish(userId, { type: 'sync' });
-    return toFact(row);
+    return toFact(row.fact, row.docType);
   }
 }

@@ -19,6 +19,12 @@ export class FactDto {
   @ApiProperty({ minimum: 0, maximum: 1 }) confidence!: number;
   @ApiProperty({ description: 'Shown as "Please confirm"' }) needsReview!: boolean;
   @ApiProperty({ enum: ['suggested', 'confirmed', 'edited', 'dismissed'] }) status!: string;
+  @ApiProperty({
+    type: [Number],
+    nullable: true,
+    description: 'Suggested reminder lead times (days before) for dates',
+  })
+  leadDays!: number[] | null;
 }
 
 export class EntityRefDto {

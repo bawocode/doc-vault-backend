@@ -136,6 +136,67 @@ describe('document intelligence (P0)', () => {
     expect(back.facts.length).toBeGreaterThan(3);
   });
 
+  it('sync carries the soonest upcoming date; date facts carry reminder lead times', async () => {
+    const id = await seedReadDocument({ app, infra, redis }, alice, 'Next policy.pdf', insurance.pages);
+    const body = await extracted(alice, id);
+    const dates = body.facts.filter((f: { kind: string }) => f.kind === 'date_event');
+    for (const f of dates) expect(Array.isArray(f.leadDays) && f.leadDays.length > 0).toBe(true);
+    for (const f of body.facts.filter((f: { kind: string }) => f.kind !== 'date_event'))
+      expect(f.leadDays).toBeNull();
+    const expiry = dates.find((f: { type: string }) => f.type === 'expiry');
+    // Push every other date into the past so the edited expiry is the next event.
+    for (const f of dates.filter((f: { id: string }) => f.id !== expiry.id))
+      await api().patch(`/v1/facts/${f.id}`).set(alice.auth).send({ valueDate: '2001-01-01' }).expect(200);
+    await api().patch(`/v1/facts/${expiry.id}`).set(alice.auth).send({ valueDate: '2031-03-18' }).expect(200);
+    const sync = await api().get('/v1/sync').set(alice.auth).expect(200);
+    const doc = sync.body.documents.find((d: { id: string }) => d.id === id);
+    expect(doc.nextEvent).toMatchObject({ type: 'expiry', date: '2031-03-18' });
+    await api().patch(`/v1/facts/${expiry.id}`).set(alice.auth).send({ status: 'dismissed' }).expect(200);
+    const again = await api().get('/v1/sync').set(alice.auth).expect(200);
+    expect(again.body.documents.find((d: { id: string }) => d.id === id).nextEvent).toBeNull();
+  });
+
+  it('reminders: client-id upsert, done/snooze as updates, delete; private to the owner', async () => {
+    const id = await seedReadDocument({ app, infra, redis }, alice, 'Passport.pdf', insurance.pages);
+    const rid = '0192f3a0-2222-7000-8000-0000000000e1';
+    const body = {
+      documentId: id,
+      title: 'Passport expires',
+      dueDate: '2031-03-18',
+      leadDays: 180,
+      notifyAt: '2030-09-19T08:00:00.000Z',
+    };
+    const created = await api().put(`/v1/reminders/${rid}`).set(alice.auth).send(body).expect(200);
+    expect(created.body).toMatchObject({ id: rid, status: 'active', leadDays: 180, snoozedUntil: null });
+    // Same id again (an offline retry) replaces, never duplicates.
+    await api().put(`/v1/reminders/${rid}`).set(alice.auth).send(body).expect(200);
+    const snoozed = await api()
+      .put(`/v1/reminders/${rid}`)
+      .set(alice.auth)
+      .send({ ...body, snoozedUntil: '2030-09-26T08:00:00.000Z' })
+      .expect(200);
+    expect(snoozed.body.snoozedUntil).toBe('2030-09-26T08:00:00.000Z');
+    let list = await api().get('/v1/reminders').set(alice.auth).expect(200);
+    expect(list.body.items.filter((r: { id: string }) => r.id === rid)).toHaveLength(1);
+
+    // Bob can't see, take over, or delete it, nor point a reminder at Alice's document.
+    expect((await api().get('/v1/reminders').set(bob.auth).expect(200)).body.items).toHaveLength(0);
+    await api().put(`/v1/reminders/${rid}`).set(bob.auth).send({ ...body, documentId: null }).expect(404);
+    await api().delete(`/v1/reminders/${rid}`).set(bob.auth).expect(404);
+    await api()
+      .put('/v1/reminders/0192f3a0-2222-7000-8000-0000000000e2')
+      .set(bob.auth)
+      .send(body)
+      .expect(404);
+
+    await api().put(`/v1/reminders/${rid}`).set(alice.auth).send({ ...body, leadDays: 999 }).expect(400);
+    await api().put(`/v1/reminders/${rid}`).set(alice.auth).send({ ...body, status: 'done' }).expect(200);
+    list = await api().get('/v1/reminders').set(alice.auth).expect(200);
+    expect(list.body.items.find((r: { id: string }) => r.id === rid).status).toBe('done');
+    await api().delete(`/v1/reminders/${rid}`).set(alice.auth).expect(204);
+    await api().delete(`/v1/reminders/${rid}`).set(alice.auth).expect(404);
+  });
+
   it('the fake extractor + assembly cover the gold set (CI smoke for the pipeline shape)', async () => {
     const { fakeExtract } = await import('../src/ai/fake-extract.js');
     let matched = 0;

@@ -21,6 +21,7 @@ import { NotifyModule } from './notify/notify.module.js';
 import { ResearchModule } from './research/research.module.js';
 import { HighlightsModule } from './highlights/highlights.module.js';
 import { IntelligenceModule } from './intelligence/intelligence.module.js';
+import { RemindersModule } from './reminders/reminders.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
 @Module({
@@ -44,6 +45,7 @@ import { SyncModule } from './sync/sync.module.js';
     ResearchModule,
     HighlightsModule,
     IntelligenceModule,
+    RemindersModule,
   ],
   controllers: [HealthController],
 })

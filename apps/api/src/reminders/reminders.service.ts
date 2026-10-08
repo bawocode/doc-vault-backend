@@ -4,6 +4,7 @@ import { AppError } from '../common/error-envelope.filter.js';
 import { DbService } from '../db/db.service.js';
 import { PG, pgCode } from '../db/pg-errors.js';
 import { documentFacts, documents, reminders } from '../db/schema/index.js';
+import { EventsPublisher } from '../events/events.publisher.js';
 import type { ReminderDto, SaveReminderDto } from './reminders.dto.js';
 
 const notFound = (what = 'reminder') =>
@@ -27,7 +28,10 @@ function toDto(r: typeof reminders.$inferSelect): ReminderDto {
 /** Server-side reminders (synced across devices; the phone schedules the notifications). */
 @Injectable()
 export class RemindersService {
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly events: EventsPublisher,
+  ) {}
 
   /** Active reminders, and done/cancelled ones from the last 30 days (so other devices catch up). */
   async list(userId: string): Promise<ReminderDto[]> {
@@ -48,8 +52,9 @@ export class RemindersService {
   }
 
   async save(userId: string, id: string, body: SaveReminderDto): Promise<ReminderDto> {
+    let saved: ReminderDto;
     try {
-      return await this.db.withUserTx(userId, async (tx) => {
+      saved = await this.db.withUserTx(userId, async (tx) => {
         if (body.documentId) {
           const [d] = await tx
             .select({ status: documents.status })
@@ -88,6 +93,9 @@ export class RemindersService {
       if (pgCode(e) === PG.uniqueViolation) throw notFound();
       throw e;
     }
+    // Other phones pull reminders with their next sync.
+    await this.events.publish(userId, { type: 'sync' });
+    return saved;
   }
 
   async remove(userId: string, id: string): Promise<void> {
@@ -95,5 +103,6 @@ export class RemindersService {
       tx.delete(reminders).where(eq(reminders.id, id)).returning({ id: reminders.id }),
     );
     if (removed.length === 0) throw notFound();
+    await this.events.publish(userId, { type: 'sync' });
   }
 }

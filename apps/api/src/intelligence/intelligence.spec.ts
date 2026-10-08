@@ -163,7 +163,13 @@ describe('assemble', () => {
     const { facts } = assemble({
       docType: 'lease',
       pages: lease,
-      items: [item({ type: 'end', value: '30 June 2027', quote: 'The term starts on 1 July 2026 and ends on 30 June 2027.' })],
+      items: [
+        item({
+          type: 'end',
+          value: '30 June 2027',
+          quote: 'The term starts on 1 July 2026 and ends on 30 June 2027.',
+        }),
+      ],
     });
     expect(facts[0]).toMatchObject({ valueDate: '2027-06-30', needsReview: false });
   });

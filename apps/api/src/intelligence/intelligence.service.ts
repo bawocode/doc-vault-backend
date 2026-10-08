@@ -65,7 +65,9 @@ export class IntelligenceService {
         .from(documents)
         .where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
       if (!d || d.status === 'deleting') return { skip: 'cancelled' as const };
-      if (d.status !== 'ready' || (d.intelStatus !== 'pending' && d.intelStatus !== 'failed'))
+      // Reading must be done; embeddings may still be running (status processing, stage summarise).
+      const readDone = d.status === 'ready' || (d.status === 'processing' && d.stage === 'summarise');
+      if (!readDone || (d.intelStatus !== 'pending' && d.intelStatus !== 'failed'))
         return { skip: 'skipped' as const };
       const pages = await tx
         .select({ page: documentPages.pageNo, text: documentPages.text, ocr: documentPages.ocr })

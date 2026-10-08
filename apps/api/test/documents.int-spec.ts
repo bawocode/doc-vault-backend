@@ -6,7 +6,7 @@ import { Redis } from 'ioredis';
 import { Client } from 'pg';
 import request from 'supertest';
 import { createS3Client } from '../src/infra/infra.module.js';
-import { ReaperService } from '../src/jobs/processors/reaper.service.js';
+import { RESUME_PRIORITY, ReaperService } from '../src/jobs/processors/reaper.service.js';
 import { QUEUE_PREFIX } from '../src/jobs/queues.js';
 import { CapturingMailer, createTestApp, createTestWorker, signIn, type SignedIn } from './support/app.js';
 import { roleUri, startInfra, TEST_BUCKET, type TestInfra } from './support/containers.js';
@@ -332,6 +332,8 @@ describe('documents, sync, events, purge, reaper (Stage 2 slice)', () => {
     expect(resumed.map((j) => j.id)).toEqual([
       expect.stringMatching(new RegExp(`^summarise\\.${document.id}\\.1\\.resume\\d+$`)),
     ]);
+    // Catch-up never jumps a fresh upload: lowest priority (un-prioritised jobs would run first).
+    expect(resumed[0]!.opts.priority).toBe(RESUME_PRIORITY);
     // A second sweep in the same window doesn't pile up duplicates.
     expect(await reaper.sweep()).toMatchObject({ resumedSummaries: 0, resumedEmbeddings: 0 });
 

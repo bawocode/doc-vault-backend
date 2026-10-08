@@ -20,6 +20,11 @@ const LOST_AFTER_MS = 2 * 60_000;
 export const RESUME_AFTER_MS = { pending: 15 * 60_000, retrying: 45 * 60_000 };
 /** Resumed per sweep, oldest first, so a backlog (bulk upload, long outage) drains without a stampede. */
 export const RESUME_PER_SWEEP = 20;
+/**
+ * Catch-up runs last: BullMQ runs un-prioritised jobs before prioritised ones, so resumed work gets
+ * the lowest priority and never delays a fresh upload (whose priority is its owner's backlog).
+ */
+export const RESUME_PRIORITY = 2_000_000;
 
 export interface ReaperReport {
   expiredExports: number;
@@ -230,6 +235,7 @@ export class ReaperService {
               jobId: `summarise.${d.id}.${d.pipelineVersion}.resume${window}`,
               attempts: 3,
               backoff: { type: 'exponential', delay: 30_000 },
+              priority: RESUME_PRIORITY,
             },
           );
           report.resumedSummaries++;
@@ -256,6 +262,7 @@ export class ReaperService {
               jobId: `embed.${d.id}.${this.env.EMBEDDING_VERSION}.resume${window}`,
               attempts: 3,
               backoff: { type: 'exponential', delay: 30_000 },
+              priority: RESUME_PRIORITY,
             },
           );
           report.resumedEmbeddings++;

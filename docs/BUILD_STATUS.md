@@ -24,6 +24,33 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Fixes: offline uploads, summaries after outages, Downloads access (2026-10-08, branches `fix-offline-queue-import`)
+
+You reported two bugs: a document added offline never got a summary, and "Can't use this folder" appeared for every folder.
+
+- **Root causes found:**
+  - Summaries retried for about 3 hours, then stopped for good. Model-server outages (reboots) and lost jobs left documents without a summary forever, and the reaper only watched documents still in "processing".
+  - 8 summaries ran at once against a model that serves one request at a time, so bulk uploads timed out.
+  - After the reboot the local AI settings were lost, including the setting that turns Qwen3's thinking off; summaries then timed out or failed validation.
+  - Android's folder picker refuses Downloads and storage roots by design.
+- **Backend:**
+  - The reaper resumes ready documents with an unfinished summary or embeddings: after 15 minutes quiet (45 if a retry may be pending), 20 per sweep, deterministic per-window ids, lowest priority.
+  - Fairness priority per user backlog for read/summarise/embed.
+  - `SUMMARISE_CONCURRENCY` / `EMBED_CONCURRENCY` as global caps.
+  - `scripts/dev-stack.sh` and `dev-tunnels.sh`, with `infra/local-ai.env.example`.
+- **Mobile:**
+  - Documents added offline open from the phone's copy, and the uploaded PDF is kept as the offline copy.
+  - "Scan the whole phone" with All files access (your decision; needs a Play declaration at release) covers Downloads.
+  - Files found twice, or already in the library, aren't offered again.
+
+| Check | Result |
+|---|---|
+| Backend unit / integration | 104/104 · **150/150** (new: reaper resume + priority) |
+| Python worker | 30/30 |
+| Mobile tests · iOS compile | **208/208** · success |
+| Emulator | Airplane mode on: added Offline-Rent-Receipt.pdf from Downloads, opened it offline ("Not uploaded yet" strip); airplane off: uploaded, read, embedded, summarised ("A rent receipt for October 2026 showing GBP 1,250.00…"), card shows "Available offline, ready". Whole-phone scan found the file in Downloads. |
+| Dev data | 101 summaries of the `p1-exit` load-test account marked not applicable (test fixture; they monopolised the one model slot) |
+
 ## List-detail, finding documents on the phone, and extras (2026-10-07, branches `feature-device-import`)
 
 Decisions (yours):

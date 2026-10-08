@@ -99,12 +99,13 @@ const TEMPLATES: Record<string, (r: Gen) => Omit<GoldDoc, 'id'>> = {
     const rent = int(r, 8, 25) * 100;
     const deposit = rent + int(r, 0, 4) * 50;
     const notice = int(r, 1, 3);
+    const property = `Flat ${int(r, 1, 30)}, ${int(r, 2, 90)} Albion Road, London`;
     return {
       docType: 'lease',
       title: 'Assured Shorthold Tenancy Agreement',
       pages: [
         `ASSURED SHORTHOLD TENANCY AGREEMENT\nThis agreement is made between ${landlord} (the Landlord) and ${tenant} (the Tenant).\n` +
-          `Property: Flat ${int(r, 1, 30)}, ${int(r, 2, 90)} Albion Road, London.\nThe tenancy begins on ${longDate(start)} and ends on ${longDate(end)}.\n` +
+          `Property: ${property}.\nThe tenancy begins on ${longDate(start)} and ends on ${longDate(end)}.\n` +
           `The rent is £${money(rent)} per month, payable in advance on the first day of each month.\n` +
           `A deposit of £${money(deposit)} is held in a government-approved scheme.`,
         `TERMINATION\nThe Tenant must give ${['one', 'two', 'three'][notice - 1]} months' written notice before the end of the tenancy.\n` +
@@ -118,6 +119,7 @@ const TEMPLATES: Record<string, (r: Gen) => Omit<GoldDoc, 'id'>> = {
         { kind: 'amount', type: 'deposit', value: deposit },
         { kind: 'party', type: 'landlord', value: landlord },
         { kind: 'party', type: 'tenant', value: tenant },
+        { kind: 'place', type: 'address', value: property },
         { kind: 'term', type: 'notice_period', value: notice },
         { kind: 'review_item', type: 'auto_renewal', value: 'renew' },
       ],

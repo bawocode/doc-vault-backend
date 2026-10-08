@@ -37,6 +37,8 @@ export interface ReaperReport {
   resumedSummaries: number;
   resumedEmbeddings: number;
   resumedExtractions: number;
+  /** Documents queued for re-extraction by a newer extractor. */
+  upgradedExtractions: number;
 }
 
 /**
@@ -67,6 +69,7 @@ export class ReaperService {
       resumedSummaries: 0,
       resumedEmbeddings: 0,
       resumedExtractions: 0,
+      upgradedExtractions: 0,
     };
     const db = this.maint;
     if (!db) {
@@ -282,6 +285,23 @@ export class ReaperService {
    */
   private async resumeExtractions(db: Db, now: Date, report: ReaperReport): Promise<void> {
     if (!this.env.INTELLIGENCE_ENABLED) return;
+    // A newer extractor: re-extract older documents a few per sweep (they are picked up below once
+    // pending; the owner's confirmed, edited and dismissed items are kept).
+    const upgraded = await db
+      .update(documents)
+      .set({ intelStatus: 'pending' })
+      .where(
+        and(
+          eq(documents.intelStatus, 'done'),
+          sql`${documents.status} = 'ready'`,
+          sql`${documents.id} IN (
+            SELECT document_id FROM document_briefs WHERE extractor_version < ${EXTRACTOR_VERSION}
+            ORDER BY updated_at LIMIT ${RESUME_PER_SWEEP}
+          )`,
+        ),
+      )
+      .returning({ id: documents.id });
+    report.upgradedExtractions = upgraded.length;
     const pendingBefore = new Date(now.getTime() - RESUME_AFTER_MS.pending);
     const retryingBefore = new Date(now.getTime() - RESUME_AFTER_MS.retrying);
     const window = Math.floor(now.getTime() / RESUME_AFTER_MS.pending);

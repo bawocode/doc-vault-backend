@@ -4,7 +4,7 @@
  * never invents categories. Review items are a fixed, reviewable list.
  */
 /** Bump when the catalogue, schema or prompt change: documents are re-extracted (user-touched facts kept). */
-export const EXTRACTOR_VERSION = 1;
+export const EXTRACTOR_VERSION = 2; // 2: places (addresses)
 
 export const DOC_TYPES = [
   'lease',
@@ -28,6 +28,7 @@ export const FACT_KINDS = [
   'amount',
   'party',
   'identifier',
+  'place',
   'term',
   'obligation',
   'review_item',
@@ -92,6 +93,7 @@ export const FACT_TYPES = {
     'serial_number',
     'invoice_number',
   ],
+  place: ['address'],
   term: ['notice_period', 'probation_period', 'term_length', 'renewal_term', 'payment_frequency'],
   obligation: ['obligation'],
   review_item: [
@@ -219,7 +221,8 @@ export function allowedTypes(docType: DocType): Record<FactKind, readonly string
   for (const kind of FACT_KINDS) {
     const all = FACT_TYPES[kind];
     out[kind] =
-      kind === 'obligation'
+      // Obligations and addresses can appear in any kind of document.
+      kind === 'obligation' || kind === 'place'
         ? all
         : specific
           ? (specific[kind] ?? []).filter((t) => (all as readonly string[]).includes(t))
@@ -332,6 +335,7 @@ export const TYPE_LABELS: Record<string, string> = {
   renewal_term: 'Renewal term',
   payment_frequency: 'Paid',
   obligation: 'You must',
+  address: 'Address',
   auto_renewal: 'Automatic renewal',
   early_termination_fee: 'Early termination fee',
   notice_requirement: 'Notice requirement',
@@ -345,3 +349,30 @@ export const TYPE_LABELS: Record<string, string> = {
   exclusivity: 'Exclusivity',
   arbitration: 'Arbitration',
 };
+
+/**
+ * How each item to review is phrased (plan F4): a fixed, reviewable sentence that says the document
+ * contains something worth reading, never what to do about it. Shown with the exact passage.
+ */
+export const REVIEW_NOTES: Record<string, string> = {
+  auto_renewal: 'Potentially important: this agreement contains an automatic renewal clause.',
+  early_termination_fee: 'Potentially important: ending this agreement early may cost a fee.',
+  notice_requirement: 'Potentially important: this document sets out how and when notice must be given.',
+  non_compete: 'Potentially important: this contains a non-compete restriction.',
+  non_solicit: 'Potentially important: this contains a non-solicitation restriction.',
+  price_increase: 'Potentially important: this allows the price to go up.',
+  liability_limit: 'Potentially important: this limits how much one party may have to pay.',
+  confidentiality: 'Potentially important: this contains confidentiality obligations.',
+  late_fee: 'Potentially important: late payment may be charged for.',
+  deposit_conditions: 'Potentially important: this sets conditions on getting the deposit back.',
+  exclusivity: 'Potentially important: this contains an exclusivity clause.',
+  arbitration: 'Potentially important: disputes may have to go to arbitration rather than court.',
+};
+
+/** The sentence shown with a fact, where there is one (items to review, obligations). */
+export function noteFor(kind: string, type: string): string | null {
+  if (kind === 'review_item')
+    return REVIEW_NOTES[type] ?? 'Potentially important: worth reading this passage.';
+  if (kind === 'obligation') return 'This document says you must do this.';
+  return null;
+}

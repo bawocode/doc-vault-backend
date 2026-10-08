@@ -26,6 +26,12 @@ export class FactDto {
     description: 'Suggested reminder lead times (days before) for dates',
   })
   leadDays!: number[] | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Fixed sentence for items to review and obligations ("Potentially important: …")',
+  })
+  note!: string | null;
 }
 
 export class EntityRefDto {
@@ -45,10 +51,14 @@ export class IntelligenceDto {
 
 /** Owner's verdict on a fact: confirm, dismiss, or correct its value (which marks it edited). */
 export class UpdateFactDto {
-  @ApiProperty({ required: false, enum: ['confirmed', 'dismissed'] })
+  @ApiProperty({
+    required: false,
+    enum: ['confirmed', 'dismissed', 'suggested'],
+    description: 'suggested = undo a dismissal',
+  })
   @IsOptional()
-  @IsIn(['confirmed', 'dismissed'])
-  status?: 'confirmed' | 'dismissed';
+  @IsIn(['confirmed', 'dismissed', 'suggested'])
+  status?: 'confirmed' | 'dismissed' | 'suggested';
 
   @ApiProperty({ required: false, format: 'date' })
   @IsOptional()
@@ -130,4 +140,12 @@ export class FactSearchResponseDto {
   items!: FactHitDto[];
   @ApiProperty({ description: 'Distinct documents among the items (several = list them, never pick one)' })
   documentCount!: number;
+}
+
+export class IntelligenceQueryDto {
+  @ApiProperty({ required: false, description: 'Also return dismissed items (to restore them)' })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  includeDismissed?: boolean;
 }

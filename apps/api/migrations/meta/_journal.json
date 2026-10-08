@@ -169,6 +169,13 @@
       "when": 1791497716891,
       "tag": "0023_resync_next_event",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1791501054337,
+      "tag": "0024_fact_kind_place",
+      "breakpoints": true
     }
   ]
 }

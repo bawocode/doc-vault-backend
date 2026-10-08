@@ -4,6 +4,7 @@
  * Fake model: deterministic keyword extraction over the real passages (src/ai/fake-extract.ts).
  */
 import type { INestApplication } from '@nestjs/common';
+import { EXTRACTOR_VERSION } from '../src/intelligence/catalog.js';
 import { assemble } from '../src/intelligence/extraction.js';
 import { goldSet } from '../src/intelligence/eval/gold.js';
 import { ReaperService } from '../src/jobs/processors/reaper.service.js';
@@ -181,7 +182,11 @@ describe('document intelligence (P0)', () => {
 
     // Bob can't see, take over, or delete it, nor point a reminder at Alice's document.
     expect((await api().get('/v1/reminders').set(bob.auth).expect(200)).body.items).toHaveLength(0);
-    await api().put(`/v1/reminders/${rid}`).set(bob.auth).send({ ...body, documentId: null }).expect(404);
+    await api()
+      .put(`/v1/reminders/${rid}`)
+      .set(bob.auth)
+      .send({ ...body, documentId: null })
+      .expect(404);
     await api().delete(`/v1/reminders/${rid}`).set(bob.auth).expect(404);
     await api()
       .put('/v1/reminders/0192f3a0-2222-7000-8000-0000000000e2')
@@ -189,12 +194,82 @@ describe('document intelligence (P0)', () => {
       .send(body)
       .expect(404);
 
-    await api().put(`/v1/reminders/${rid}`).set(alice.auth).send({ ...body, leadDays: 999 }).expect(400);
-    await api().put(`/v1/reminders/${rid}`).set(alice.auth).send({ ...body, status: 'done' }).expect(200);
+    await api()
+      .put(`/v1/reminders/${rid}`)
+      .set(alice.auth)
+      .send({ ...body, leadDays: 999 })
+      .expect(400);
+    await api()
+      .put(`/v1/reminders/${rid}`)
+      .set(alice.auth)
+      .send({ ...body, status: 'done' })
+      .expect(200);
     list = await api().get('/v1/reminders').set(alice.auth).expect(200);
     expect(list.body.items.find((r: { id: string }) => r.id === rid).status).toBe('done');
     await api().delete(`/v1/reminders/${rid}`).set(alice.auth).expect(204);
     await api().delete(`/v1/reminders/${rid}`).set(alice.auth).expect(404);
+  });
+
+  it('details: addresses, review items phrased with their passage, obligations', async () => {
+    const id = await seedReadDocument({ app, infra, redis }, alice, 'Flat lease.pdf', lease.pages);
+    const body = await extracted(alice, id);
+    const address = body.facts.find((f: { kind: string }) => f.kind === 'place');
+    expect(address).toMatchObject({ type: 'address', label: 'Address', note: null });
+    expect(address.valueText).toBe(lease.expected.find((e) => e.type === 'address')!.value);
+    const renewal = body.facts.find((f: { type: string }) => f.type === 'auto_renewal');
+    expect(renewal.note).toBe('Potentially important: this agreement contains an automatic renewal clause.');
+    for (const f of body.facts as { kind: string; note: string | null }[]) {
+      if (f.kind === 'review_item') expect(f.note).toMatch(/^Potentially important: /);
+    }
+  });
+
+  it('dismissed items can be listed and restored', async () => {
+    const id = await seedReadDocument({ app, infra, redis }, alice, 'Restore lease.pdf', lease.pages);
+    const body = await extracted(alice, id);
+    const rent = body.facts.find((f: { type: string }) => f.type === 'rent');
+    await api().patch(`/v1/facts/${rent.id}`).set(alice.auth).send({ status: 'dismissed' }).expect(200);
+    expect((await intel(alice, id)).facts.some((f: { id: string }) => f.id === rent.id)).toBe(false);
+    const all = await api()
+      .get(`/v1/documents/${id}/intelligence`)
+      .query({ includeDismissed: 'true' })
+      .set(alice.auth)
+      .expect(200);
+    expect(all.body.facts.find((f: { id: string }) => f.id === rent.id).status).toBe('dismissed');
+    await api().patch(`/v1/facts/${rent.id}`).set(alice.auth).send({ status: 'suggested' }).expect(200);
+    expect((await intel(alice, id)).facts.find((f: { id: string }) => f.id === rent.id).status).toBe(
+      'suggested',
+    );
+    await api().patch(`/v1/facts/${rent.id}`).set(alice.auth).send({ status: 'nonsense' }).expect(400);
+  });
+
+  it('a newer extractor re-extracts older documents, keeping what the owner touched', async () => {
+    const id = await seedReadDocument({ app, infra, redis }, alice, 'Upgrade lease.pdf', lease.pages);
+    const first = await extracted(alice, id);
+    const deposit = first.facts.find((f: { type: string }) => f.type === 'deposit');
+    await api().patch(`/v1/facts/${deposit.id}`).set(alice.auth).send({ status: 'dismissed' }).expect(200);
+    // As if extracted by version 1, before addresses existed.
+    await pg.query('SET session_replication_role = replica');
+    try {
+      await pg.query("delete from document_facts where document_id = $1 and kind = 'place'", [id]);
+      await pg.query('update document_briefs set extractor_version = 1 where document_id = $1', [id]);
+    } finally {
+      await pg.query('SET session_replication_role = DEFAULT');
+    }
+    const reaper = worker.get(ReaperService);
+    expect((await reaper.sweep()).upgradedExtractions).toBeGreaterThanOrEqual(1);
+    expect((await intel(alice, id)).status).toBe('pending');
+    await pg.query('SET session_replication_role = replica');
+    try {
+      await pg.query("update documents set updated_at = now() - interval '20 minutes' where id = $1", [id]);
+    } finally {
+      await pg.query('SET session_replication_role = DEFAULT');
+    }
+    await reaper.sweep();
+    const after = await extracted(alice, id);
+    expect(after.facts.some((f: { kind: string }) => f.kind === 'place')).toBe(true);
+    expect(after.facts.some((f: { type: string }) => f.type === 'deposit')).toBe(false);
+    const v = await pg.query('select extractor_version from document_briefs where document_id = $1', [id]);
+    expect(v.rows[0].extractor_version).toBe(EXTRACTOR_VERSION);
   });
 
   it('the fake extractor + assembly cover the gold set (CI smoke for the pipeline shape)', async () => {

@@ -7,6 +7,7 @@ import {
   FactSearchQueryDto,
   FactSearchResponseDto,
   IntelligenceDto,
+  IntelligenceQueryDto,
   UpdateFactDto,
 } from './intelligence.dto.js';
 import { FactSearchService } from './query/fact-search.service.js';
@@ -38,8 +39,9 @@ export class IntelligenceController {
   forDocument(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() q: IntelligenceQueryDto,
   ): Promise<IntelligenceDto> {
-    return this.intel.forDocument(user.id, id);
+    return this.intel.forDocument(user.id, id, q.includeDismissed ?? false);
   }
 
   /** Confirm, dismiss or correct a fact. The owner's verdict survives re-extraction. */

@@ -45,6 +45,7 @@ const ID_RULES: [RegExp, string][] = [
   [/Account number:\s*([0-9-]+)/i, 'account_number'],
   [/Passport No\.?:\s*([0-9]+)/i, 'passport_number'],
   [/Serial number:\s*([A-Z0-9]+)/i, 'serial_number'],
+  [/(?:Property|Address|Supply address|Home address):\s*([^\n]+?)\.?(?:\n|$)/i, 'address'],
 ];
 
 interface Passage {

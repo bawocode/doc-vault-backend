@@ -65,7 +65,7 @@ export const documentFacts = pgTable(
     index('document_facts_num').on(t.userId, t.type, t.valueNum),
     check(
       'document_facts_kind',
-      sql`${t.kind} IN ('date_event','amount','party','identifier','term','obligation','review_item')`,
+      sql`${t.kind} IN ('date_event','amount','party','identifier','place','term','obligation','review_item')`,
     ),
     check('document_facts_status', sql`${t.status} IN ('suggested','confirmed','edited','dismissed')`),
     check(

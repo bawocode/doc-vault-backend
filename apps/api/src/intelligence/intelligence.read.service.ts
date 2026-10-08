@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
-import { type DocType, leadDaysFor } from './catalog.js';
+import { type DocType, leadDaysFor, noteFor } from './catalog.js';
 import { AppError } from '../common/error-envelope.filter.js';
 import { DbService } from '../db/db.service.js';
 import { documentBriefs, documentEntities, documentFacts, documents, entities } from '../db/schema/index.js';
@@ -29,6 +29,7 @@ export function toFact(r: typeof documentFacts.$inferSelect, docType: DocType = 
     needsReview: r.needsReview,
     status: r.status,
     leadDays: r.kind === 'date_event' ? leadDaysFor(docType, r.type) : null,
+    note: noteFor(r.kind, r.type),
   };
 }
 
@@ -40,7 +41,7 @@ export class IntelligenceReadService {
     private readonly events: EventsPublisher,
   ) {}
 
-  async forDocument(userId: string, documentId: string): Promise<IntelligenceDto> {
+  async forDocument(userId: string, documentId: string, includeDismissed = false): Promise<IntelligenceDto> {
     return this.db.withUserTx(userId, async (tx) => {
       const [d] = await tx
         .select({ status: documents.status, intelStatus: documents.intelStatus })
@@ -54,7 +55,12 @@ export class IntelligenceReadService {
       const facts = await tx
         .select()
         .from(documentFacts)
-        .where(and(eq(documentFacts.documentId, documentId), ne(documentFacts.status, 'dismissed')))
+        .where(
+          and(
+            eq(documentFacts.documentId, documentId),
+            includeDismissed ? undefined : ne(documentFacts.status, 'dismissed'),
+          ),
+        )
         .orderBy(
           asc(documentFacts.kind),
           asc(documentFacts.valueDate),

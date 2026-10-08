@@ -24,6 +24,23 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Document Intelligence P3: Important things / Details (2026-10-09, branches `feature-document-intelligence`)
+
+- **Backend:**
+  - New fact kind `place` (addresses), allowed in any document; `EXTRACTOR_VERSION` 2.
+  - Items to review carry a fixed, reviewable sentence ("Potentially important: this agreement contains an automatic renewal clause."); obligations too (`FactDto.note`, catalogue `REVIEW_NOTES`).
+  - `?includeDismissed=true` lists dismissed items; PATCH `status: suggested` undoes a dismissal.
+  - The reaper now re-extracts documents from an older extractor, a batch per sweep at the lowest priority, keeping what the owner confirmed, edited or dismissed. This is the "upgrade" path the plan called for; it didn't exist before. The maintenance role may now read `document_briefs`. Migration 0024.
+- **App: Details.** Items to review first, then obligations, events (past ones too), money, people and organisations, places, reference numbers (Copy) and terms. Each item shows its passage (tap → page, highlighted) and can be marked Correct or Dismissed; dismissed items are listed at the end with Restore. It's a Details tab in the tablet side panel and a sheet on phones, opened from "See all details" on the summary's brief.
+
+**Verification.**
+- Backend: unit 124, integration 25 files / 167 tests (new: addresses + review wording, dismiss/list/restore, upgrade re-extraction keeping a dismissal), contracts OK.
+- App: 222 tests, iOS compiles.
+- Emulator: Council Tax 2027 → Summary → See all details showed events, money, people, reference numbers. Dismissing "Tax £182.40" set it dismissed on the server; "Show dismissed (1)" → Restore set it back to suggested. The Copy button was tapped, but the clipboard contents weren't checked.
+- On the dev stack, the reaper queued all 8 documents for v2 re-extraction on the local model.
+
+**Not done.** Hidden-text flagging (plan §4) isn't built. Real-model address quality isn't measured yet.
+
 ## Document Intelligence P2: Find anything (2026-10-09, branches `feature-document-intelligence`)
 
 - **Backend `GET /v1/search/facts?q=&today=&deep=`.**

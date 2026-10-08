@@ -1,6 +1,6 @@
 # Plan: Document Intelligence (2026-10-08)
 
-Five features, one foundation. Status: **proposal, not started** (waiting for the decisions at the end).
+Five features, one foundation. Status: **approved 2026-10-08, P0 next** (decisions in §6).
 
 | # | Feature | In one line |
 |---|---|---|
@@ -197,3 +197,10 @@ P1 depends on P0. P2, P3 and P4 each depend only on P0 and can be reordered.
 3. **Gold set:** label 60–100 of your real documents (best signal, stays on this machine), or synthetic documents we write?
 4. **Order:** P0 → P1 → P2 → P3 → P4 as above, or Find anything earlier?
 5. **Markets for the disclaimer wording:** UK, US, EU, Nigeria? This affects the copy, not the build.
+
+### Decisions (2026-10-08, yours)
+1. **Local model first.** Everything is built on Qwen3-4B with constrained JSON. Accuracy is measured on the synthetic gold set before any hosted option is considered. No cost; no document leaves the server.
+2. **Reminders move to the server.** They sync, are delivered by push and on the device, and today's phone-only reminders migrate once.
+3. **Gold set: synthetic documents** with known answers (no personal data). They serve CI fixtures and model measurement.
+4. **Order:** P0 foundation → P1 brief + smart reminders → P2 Find anything → P3 details → P4 actions.
+5. Disclaimer markets: still open (it changes copy only; asked again before P1 ships).

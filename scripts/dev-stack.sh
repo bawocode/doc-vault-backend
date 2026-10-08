@@ -2,7 +2,7 @@
 # Local dev stack: infra containers, model servers, API, Node worker and Python worker.
 #   scripts/dev-stack.sh            start (or restart) everything
 #   scripts/dev-stack.sh stop       stop the app processes (containers keep running)
-# Env: .env, then .env.local-ai (self-hosted models), then .env.tunnel (phone tunnels) if present.
+# Env: .env, then .env.local-ai (self-hosted models; template: infra/local-ai.env.example), then .env.tunnel (phone tunnels) if present.
 # Logs: ~/.docvault-dev/{api,worker,pyworker}.log
 set -euo pipefail
 cd "$(dirname "$0")/.."

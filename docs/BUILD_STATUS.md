@@ -24,6 +24,26 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Document Intelligence P0 + P1: facts, "What you need to know", synced reminders (2026-10-08, branches `feature-document-intelligence`)
+
+Plan: `docs/plans/document-intelligence.md` (approved order: Foundation → Brief + reminders → Search → Details → Actions).
+
+**P0 foundation (backend).** An `ingest-extract` stage runs after the summary. It classifies the document, asks the model for typed items with verbatim quotes, keeps only quotes found in the page text, re-parses dates and amounts in code, and scores confidence (needsReview below 0.7). Facts, briefs and entities are stored under RLS, and the owner's confirm/edit/dismiss survives re-extraction. The reaper backfills older documents at the lowest priority. Early local eval (Qwen3-4B, synthetic gold set): recall 81 %, value accuracy 94 %, 0 unfound quotes, ~73 s/doc on CPU (`docs/evals/intelligence-qwen3-4b-early.md`).
+
+**P1 (both repos).**
+- `GET /v1/documents/:id/intelligence`, `PATCH /v1/facts/:id`; FactDto carries `leadDays` (reminder lead times per document type).
+- `DocumentDto.nextEvent`: the soonest upcoming date. Migration 0023 re-sends documents that already have dates so phones get it.
+- Reminders API: `GET /v1/reminders`, `PUT /v1/reminders/:id` (client-id upsert; done and snooze are updates), `DELETE`. RLS, same-owner FK to documents, and a sync event so other phones pull changes.
+- Mobile Summary: a "What you need to know" card. It shows what's coming up, dates with countdowns, money, parties, references, terms, obligations and items to review. Tapping an item scrolls to its passage, highlighted. Unsure items show Correct / Fix date / Wrong. A persistent "AI-generated · may contain errors · not legal, tax or financial advice" note is shown.
+- "Remind me" offers the document type's lead times.
+- Reminders are local-first and synced: offline adds and deletes queue; changes are pulled after each library sync; existing device reminders upload on first sync. Notifications are scheduled on each phone from the synced list, not sent by server push, so a phone never notifies twice.
+- The library card shows the next date ("Payment due in 3 months · 15 Jan 2027").
+- Fix: a briefly unavailable Android Keystore no longer deletes the saved session (it signed the emulator out under heavy load).
+
+**Verification.** Backend: unit 115, all 24 integration files pass (queue-interop needs `uv` on PATH), contracts check OK, lint and typecheck clean. Mobile: 218 host tests pass, iOS (arm64) compiles, APK builds. On the Android emulator through the tunnel: card teaser shown; the brief rendered for "Council Tax 2027"; "Remind me" created a server reminder linked to its fact (3 days before, 09:00 local); tapping "Camden Council" opened page 1 with the passage highlighted.
+
+**Not done / open.** The brief is cached in memory only (offline it shows after one online open per session). Snooze/done have no UI yet; the API supports both. Which markets the disclaimer must cover is still undecided. P2 (Find anything), P3 (Details) and P4 (Actions) are next. Nothing pushed.
+
 ## Fixes: offline uploads, summaries after outages, Downloads access (2026-10-08, branches `fix-offline-queue-import`)
 
 You reported two bugs: a document added offline never got a summary, and "Can't use this folder" appeared for every folder.

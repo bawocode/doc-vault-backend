@@ -24,6 +24,33 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Document Intelligence P2: Find anything (2026-10-09, branches `feature-document-intelligence`)
+
+- **Backend `GET /v1/search/facts?q=&today=&deep=`.**
+  - A rule parser (no model call) reads document types, fact types, amounts with comparisons, date ranges against the phone's today, intent, and names matched against the user's own parties.
+  - The plan compiles to fixed, parameterised SQL over facts/briefs/entities. Documents with an unknown type still count, ranked after typed matches. A known name that isn't a party falls back to title/passage matches. Several documents are all returned.
+  - `deep=true` asks the model for a schema-checked plan, which fills only what the rules left empty. The model never writes SQL. It has a 25 s timeout (`AI_PLAN_TIMEOUT_MS`).
+- **Extraction fixes found by the eval:** a title that names a type beats the summary's docType; specific types are checked before general ones (a payslip mentions employment); HMRC / Self Assessment count as tax.
+- **App Search:**
+  - "Understood:" chips.
+  - A question with one matching document gets an answer card (value, countdown, quote, Go to passage → page highlighted). Several matches are all listed. Other queries show "From your documents' details". Everything is labelled as AI-extracted.
+  - "Ask instead" appears when no detail answers a question.
+  - The model reads the query only on Search (keyboard), never while typing.
+
+**Verification.**
+- Query eval: 47 queries from the gold documents (`src/intelligence/eval/queries.ts`, `test/find-anything.int-spec.ts`), top-3 = 100 % on fake-extractor facts (it was 74 % before the extraction fixes above).
+- Backend: unit 124, integration 25 files / 164 tests, contracts OK.
+- App: 221 tests, iOS compiles.
+- Emulator, through the tunnel:
+  - "when is my council tax due?" → answer card "Payment due · 15 Jan 2027 · in 3 months" with the passage.
+  - "bills due in the next 30 days" → both bills, soonest first. Keyword search found none.
+  - Tapping a row opened the page with "Amount due: GBP 48.20 by 30 October 2026" highlighted.
+
+**Not done.**
+- The query eval against real-model facts (CI uses the near-perfect fake extractor, so 100 % measures the search, not extraction quality).
+- The `deep` model plan hasn't been tried on the phone with the local model.
+- Find anything has no offline mode (it needs the server).
+
 ## Document Intelligence P0 + P1: facts, "What you need to know", synced reminders (2026-10-08, branches `feature-document-intelligence`)
 
 Plan: `docs/plans/document-intelligence.md` (approved order: Foundation → Brief + reminders → Search → Details → Actions).

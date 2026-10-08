@@ -73,6 +73,20 @@ export interface IngestEmbed {
   reason?: 'ingest' | 'retry' | 'reindex';
 }
 /**
+ * Queue ingest-extract (Node). Document Intelligence facts. jobId = extract.{documentId}.{extractorVersion}
+ *
+ * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema
+ * via the `definition` "IngestExtract".
+ */
+export interface IngestExtract {
+  v: Version;
+  userId: Uuid;
+  traceparent?: Traceparent;
+  documentId: Uuid;
+  extractorVersion: number;
+  reason?: 'ingest' | 'retry' | 'backfill' | 'reextract';
+}
+/**
  * Queue document-purge (Node). jobId = purge.{documentId}
  *
  * This interface was referenced by `DocVaultQueueJobPayloads`'s JSON-Schema

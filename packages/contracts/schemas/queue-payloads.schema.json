@@ -140,6 +140,43 @@
       },
       "additionalProperties": false
     },
+    "IngestExtract": {
+      "description": "Queue ingest-extract (Node). Document Intelligence facts. jobId = extract.{documentId}.{extractorVersion}",
+      "type": "object",
+      "required": [
+        "v",
+        "userId",
+        "documentId",
+        "extractorVersion"
+      ],
+      "properties": {
+        "v": {
+          "$ref": "#/$defs/version"
+        },
+        "userId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "traceparent": {
+          "$ref": "#/$defs/traceparent"
+        },
+        "documentId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "extractorVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason": {
+          "enum": [
+            "ingest",
+            "retry",
+            "backfill",
+            "reextract"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "DocumentPurge": {
       "description": "Queue document-purge (Node). jobId = purge.{documentId}",
       "type": "object",

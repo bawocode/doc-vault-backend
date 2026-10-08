@@ -134,6 +134,20 @@
       "when": 1791378893050,
       "tag": "0018_annotations_security",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791471913396,
+      "tag": "0019_document_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1791471969722,
+      "tag": "0020_document_intelligence_security",
+      "breakpoints": true
     }
   ]
 }

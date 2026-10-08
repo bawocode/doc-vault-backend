@@ -32,9 +32,40 @@ function rng(seed: number) {
   };
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const PEOPLE = ['Ada Obi', 'James Carter', 'Priya Shah', 'Tomasz Nowak', 'Chloe Martin', 'Kwame Mensah', 'Sofia Rossi', 'Liam Walsh'];
-const ORGS = ['Brightway Lettings Ltd', 'Northgate Insurance plc', 'Helix Software Ltd', 'Camden Council', 'Thames Energy Ltd', 'Orbit Mobile Ltd', 'Crestline Bank plc', 'Apex Appliances Ltd'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const PEOPLE = [
+  'Ada Obi',
+  'James Carter',
+  'Priya Shah',
+  'Tomasz Nowak',
+  'Chloe Martin',
+  'Kwame Mensah',
+  'Sofia Rossi',
+  'Liam Walsh',
+];
+const ORGS = [
+  'Brightway Lettings Ltd',
+  'Northgate Insurance plc',
+  'Helix Software Ltd',
+  'Camden Council',
+  'Thames Energy Ltd',
+  'Orbit Mobile Ltd',
+  'Crestline Bank plc',
+  'Apex Appliances Ltd',
+];
 
 type Gen = () => number;
 const pick = <T>(r: Gen, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
@@ -55,7 +86,8 @@ const plusMonths = (x: D, n: number): D => {
   const t = x.y * 12 + x.m - 1 + n;
   return { y: Math.floor(t / 12), m: (t % 12) + 1, d: x.d };
 };
-const money = (n: number) => n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) =>
+  n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const TEMPLATES: Record<string, (r: Gen) => Omit<GoldDoc, 'id'>> = {
   lease(r) {
@@ -176,7 +208,9 @@ const TEMPLATES: Record<string, (r: Gen) => Omit<GoldDoc, 'id'>> = {
     return {
       docType: 'id_document',
       title: 'Driving licence',
-      pages: [`DRIVING LICENCE\n1. ${holder.split(' ')[1]!.toUpperCase()}\n2. ${holder.split(' ')[0]!.toUpperCase()}\n4b. Valid until ${numDate(expiry)}\n5. Licence number ${no}\n4c. DVLA`],
+      pages: [
+        `DRIVING LICENCE\n1. ${holder.split(' ')[1]!.toUpperCase()}\n2. ${holder.split(' ')[0]!.toUpperCase()}\n4b. Valid until ${numDate(expiry)}\n5. Licence number ${no}\n4c. DVLA`,
+      ],
       expected: [
         { kind: 'date_event', type: 'expiry', value: iso(expiry) },
         { kind: 'identifier', type: 'licence_number', value: no },

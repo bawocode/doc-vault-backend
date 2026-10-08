@@ -41,11 +41,15 @@ describe('migrations (database-design §8)', () => {
       '0016_search_functions.sql',
       '0017_annotations.sql',
       '0018_annotations_security.sql',
+      '0019_document_intelligence.sql',
+      '0020_document_intelligence_security.sql',
     ]);
     expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
 
-    const down = await migrateDown(owner, 19);
+    const down = await migrateDown(owner, 21);
     expect(down.reverted).toEqual([
+      '0020_document_intelligence_security.sql',
+      '0019_document_intelligence.sql',
       '0018_annotations_security.sql',
       '0017_annotations.sql',
       '0016_search_functions.sql',
@@ -71,7 +75,7 @@ describe('migrations (database-design §8)', () => {
     );
     expect(rows[0].n).toBe(0);
 
-    expect((await migrateUp(owner)).applied).toHaveLength(19);
+    expect((await migrateUp(owner)).applied).toHaveLength(21);
     expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
   });
 

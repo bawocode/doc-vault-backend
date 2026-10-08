@@ -7,3 +7,4 @@ export * from './privacy.js';
 export * from './passkeys.js';
 export * from './research.js';
 export * from './annotations.js';
+export * from './intelligence.js';

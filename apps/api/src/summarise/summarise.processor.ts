@@ -1,4 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { EXTRACTOR_VERSION } from '../intelligence/catalog.js';
 import type { IngestSummarise } from '@docvault/contracts';
 import { UnrecoverableError } from 'bullmq';
 import { AiError } from '../ai/types.js';
@@ -22,7 +25,14 @@ const MAX_BACKGROUND_RETRIES = 6;
 export class SummariseProcessor {
   private readonly log = new Logger(SummariseProcessor.name);
 
+  /** Document Intelligence runs after the summary (one model slot); best effort, the reaper backs it up. */
+  private async queueExtraction(data: IngestSummarise): Promise<void> {
+    if (!this.env.INTELLIGENCE_ENABLED) return;
+    await this.queues.enqueueExtract(data.userId, data.documentId, EXTRACTOR_VERSION).catch(() => undefined);
+  }
+
   constructor(
+    @Inject(ENV) private readonly env: Env,
     private readonly summaries: SummariseService,
     private readonly readiness: ReadinessService,
     private readonly events: EventsPublisher,
@@ -37,6 +47,7 @@ export class SummariseProcessor {
       const outcome = await this.summaries.summarise(data.userId, data.documentId, data.pipelineVersion);
       const ready = await this.readiness.evaluate(data.userId, data.documentId);
       if (outcome === 'done' && !ready) await this.events.publish(data.userId, { type: 'sync' });
+      if (outcome === 'done') await this.queueExtraction(data);
       return { outcome, ready };
     } catch (e) {
       const err = e instanceof AiError ? e : new AiError('ProviderUnavailable', (e as Error).message);
@@ -50,6 +61,7 @@ export class SummariseProcessor {
       );
       if (marked) {
         await this.readiness.evaluate(data.userId, data.documentId);
+        await this.queueExtraction(data); // facts don't need the summary
         await this.events.publish(data.userId, { type: 'sync' });
         const failures = await this.summaries.failureCount(data.userId, data.documentId);
         if (failures <= MAX_BACKGROUND_RETRIES) {

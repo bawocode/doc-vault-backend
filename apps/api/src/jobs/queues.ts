@@ -6,6 +6,7 @@ export const QUEUES = {
   ingestRead: 'ingest-read',
   ingestSummarise: 'ingest-summarise',
   ingestEmbed: 'ingest-embed',
+  ingestExtract: 'ingest-extract',
   notify: 'notify',
   documentPurge: 'document-purge',
   accountPurge: 'account-purge',

@@ -13,7 +13,19 @@ const lease = [
       'This agreement renews automatically for a further 12 months unless terminated.',
   },
 ];
-const item = (o: Partial<RawItem>): RawItem => ({ kind: 'date_event', type: 'end', label: 'Lease ends', value: '', quote: '', date: null, amount: null, currency: null, relative: null, ...o });
+const item = (o: Partial<RawItem> & { kind?: string; label?: string }): RawItem => {
+  const { kind: _k, label: _l, ...rest } = o;
+  return {
+    type: 'end',
+    value: '',
+    quote: '',
+    date: null,
+    amount: null,
+    currency: null,
+    relative: null,
+    ...rest,
+  };
+};
 
 describe('catalogue', () => {
   it('narrows fact types per document type; obligations always allowed', () => {
@@ -41,14 +53,21 @@ describe('catalogue', () => {
 
 describe('parsing', () => {
   it('reads dates, amounts, percentages and durations', () => {
-    expect(datesIn('from 1 July 2026 to June 30, 2027 (ref 2026-07-01, 15/01/2027)')).toEqual(['2026-07-01', '2027-06-30', '2027-01-15']);
+    expect(datesIn('from 1 July 2026 to June 30, 2027 (ref 2026-07-01, 15/01/2027)')).toEqual([
+      '2026-07-01',
+      '2027-06-30',
+      '2027-01-15',
+    ]);
     expect(datesIn('31 February 2026')).toEqual([]);
     expect(amountsIn('Rent of £1,250.00 and a 4.5% rise; fee GBP 50')).toEqual([
       { value: 1250, currency: 'GBP', percent: false },
       { value: 50, currency: 'GBP', percent: false },
       { value: 4.5, currency: null, percent: true },
     ]);
-    expect(durationsIn('two months’ notice and a 12-month term')).toEqual([{ amount: 2, unit: 'months' }, { amount: 12, unit: 'months' }]);
+    expect(durationsIn('two months’ notice and a 12-month term')).toEqual([
+      { amount: 2, unit: 'months' },
+      { amount: 12, unit: 'months' },
+    ]);
   });
   it('adds durations with month-end clamping', () => {
     expect(addDuration('2027-06-30', { amount: 2, unit: 'months' }, 'before')).toBe('2027-04-30');
@@ -62,8 +81,15 @@ describe('evidence', () => {
     const at = locateQuote("The tenant must give two months' WRITTEN notice", lease)!;
     expect(at.match).toBe('exact');
     expect(lease[0]!.text.slice(at.start, at.end)).toBe('The tenant must give two months’ written notice');
-    expect(locateQuote('Rent of £1,250.00 is payable monthly. The tenant must give', lease)?.match).toBe('exact');
-    expect(locateQuote('This agreement renews automatically for a further 12 months unless the landlord objects in writing', lease)?.match).toBe('partial');
+    expect(locateQuote('Rent of £1,250.00 is payable monthly. The tenant must give', lease)?.match).toBe(
+      'exact',
+    );
+    expect(
+      locateQuote(
+        'This agreement renews automatically for a further 12 months unless the landlord objects in writing',
+        lease,
+      )?.match,
+    ).toBe('partial');
     expect(locateQuote('The deposit is £5,000', lease)).toBeNull();
   });
 });
@@ -75,17 +101,43 @@ describe('assemble', () => {
       pages: lease,
       items: [
         item({ type: 'end', label: 'Lease ends', quote: 'ends on 30 June 2027', date: '2027-06-30' }),
-        item({ type: 'start', label: 'Lease starts', quote: 'The term starts on 1 July 2026', date: '2026-08-01' }), // wrong date
-        item({ kind: 'amount', type: 'rent', label: 'Rent', value: '£1,250 a month', quote: 'Rent of £1,250.00 is payable monthly', amount: 1250, currency: 'GBP' }),
+        item({
+          type: 'start',
+          label: 'Lease starts',
+          quote: 'The term starts on 1 July 2026',
+          date: '2026-08-01',
+        }), // wrong date
+        item({
+          kind: 'amount',
+          type: 'rent',
+          label: 'Rent',
+          value: '£1,250 a month',
+          quote: 'Rent of £1,250.00 is payable monthly',
+          amount: 1250,
+          currency: 'GBP',
+        }),
         item({ kind: 'amount', type: 'deposit', label: 'Deposit', quote: 'Deposit of £5,000', amount: 5000 }), // not in the document
         item({ kind: 'amount', type: 'salary', label: 'Salary', quote: 'Rent of £1,250.00', amount: 1250 }), // not allowed for a lease
         item({
-          type: 'notice_deadline', label: 'Last day to give notice',
+          type: 'notice_deadline',
+          label: 'Last day to give notice',
           quote: 'two months’ written notice before the end of the term',
           relative: { anchor: 'end', amount: 2, unit: 'months', direction: 'before' },
         }),
-        item({ kind: 'review_item', type: 'auto_renewal', label: 'Renews automatically', value: 'Renews for 12 months unless terminated', quote: 'This agreement renews automatically for a further 12 months unless terminated.' }),
-        item({ kind: 'party', type: 'landlord', label: 'Landlord', value: 'Smith Properties Ltd', quote: 'Landlord: Smith Properties Ltd' }),
+        item({
+          kind: 'review_item',
+          type: 'auto_renewal',
+          label: 'Renews automatically',
+          value: 'Renews for 12 months unless terminated',
+          quote: 'This agreement renews automatically for a further 12 months unless terminated.',
+        }),
+        item({
+          kind: 'party',
+          type: 'landlord',
+          label: 'Landlord',
+          value: 'Smith Properties Ltd',
+          quote: 'Landlord: Smith Properties Ltd',
+        }),
         item({ type: 'end', label: 'End of term', quote: 'ends on 30 June 2027', date: '2027-06-30' }), // duplicate
       ],
     });
@@ -97,7 +149,23 @@ describe('assemble', () => {
     expect(by('auto_renewal').quote).toContain('renews automatically');
     expect(lease[0]!.text.slice(by('rent').charStart, by('rent').charEnd)).toBe(by('rent').quote);
     expect(dropped.map((d) => d.reason).sort()).toEqual(['duplicate', 'quote_not_found', 'type_not_allowed']);
-    expect(entitiesFrom(facts)).toEqual([{ name: 'Smith Properties Ltd', normalised: 'smith properties', role: 'landlord', kind: 'organisation' }]);
+    expect(entitiesFrom(facts)).toEqual([
+      {
+        name: 'Smith Properties Ltd',
+        normalised: 'smith properties',
+        role: 'landlord',
+        kind: 'organisation',
+      },
+    ]);
+  });
+
+  it('takes the date from the value text when the quote holds several dates', () => {
+    const { facts } = assemble({
+      docType: 'lease',
+      pages: lease,
+      items: [item({ type: 'end', value: '30 June 2027', quote: 'The term starts on 1 July 2026 and ends on 30 June 2027.' })],
+    });
+    expect(facts[0]).toMatchObject({ valueDate: '2027-06-30', needsReview: false });
   });
 
   it('flags a date the quote does not state, and a relative date with no anchor', () => {
@@ -105,11 +173,24 @@ describe('assemble', () => {
       docType: 'lease',
       pages: lease,
       items: [
-        item({ type: 'renewal', label: 'Renewal', quote: 'renews automatically for a further 12 months', date: '2027-07-01' }),
-        item({ type: 'notice_deadline', label: 'Notice', quote: 'two months’ written notice', relative: { anchor: 'termination', amount: 2, unit: 'months', direction: 'before' } }),
+        item({
+          type: 'renewal',
+          label: 'Renewal',
+          quote: 'renews automatically for a further 12 months',
+          date: '2027-07-01',
+        }),
+        item({
+          type: 'notice_deadline',
+          label: 'Notice',
+          quote: 'two months’ written notice',
+          relative: { anchor: 'termination', amount: 2, unit: 'months', direction: 'before' },
+        }),
       ],
     });
     expect(facts.find((f) => f.type === 'renewal')!.needsReview).toBe(true);
-    expect(facts.find((f) => f.type === 'notice_deadline')).toMatchObject({ valueDate: null, needsReview: true });
+    expect(facts.find((f) => f.type === 'notice_deadline')).toMatchObject({
+      valueDate: null,
+      needsReview: true,
+    });
   });
 });

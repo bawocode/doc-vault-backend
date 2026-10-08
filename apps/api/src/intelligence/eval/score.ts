@@ -35,11 +35,24 @@ export function scoreDoc(doc: GoldDoc, facts: Fact[]): DocScore {
     const sameType = facts.find((f) => !used.has(f) && f.kind === e.kind && f.type === e.type);
     if (sameType) {
       used.add(sameType);
-      wrongValue.push({ type: e.type, expected: e.value, got: sameType.valueDate ?? sameType.valueNum ?? sameType.valueText });
+      wrongValue.push({
+        type: e.type,
+        expected: e.value,
+        got: sameType.valueDate ?? sameType.valueNum ?? sameType.valueText,
+      });
     } else missing.push(e.type);
   }
   const extra = facts.filter((f) => !used.has(f)).map((f) => `${f.kind}:${f.type}`);
-  return { id: doc.id, expected: doc.expected.length, found: matched + wrongValue.length, extracted: facts.length, matched, wrongValue, missing, extra };
+  return {
+    id: doc.id,
+    expected: doc.expected.length,
+    found: matched + wrongValue.length,
+    extracted: facts.length,
+    matched,
+    wrongValue,
+    missing,
+    extra,
+  };
 }
 
 export interface Summary {

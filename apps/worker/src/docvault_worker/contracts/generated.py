@@ -103,6 +103,29 @@ class IngestEmbed(BaseModel):
     reason: Reason1 | None = None
 
 
+class Reason2(Enum):
+    ingest = "ingest"
+    retry = "retry"
+    backfill = "backfill"
+    reextract = "reextract"
+
+
+class IngestExtract(BaseModel):
+    """
+    Queue ingest-extract (Node). Document Intelligence facts. jobId = extract.{documentId}.{extractorVersion}
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    v: Version
+    userId: Uuid
+    traceparent: Traceparent | None = None
+    documentId: Uuid
+    extractorVersion: int = Field(..., ge=1)
+    reason: Reason2 | None = None
+
+
 class DocumentPurge(BaseModel):
     """
     Queue document-purge (Node). jobId = purge.{documentId}

@@ -1108,6 +1108,35 @@
         ],
         "type": "object"
       },
+      "EntityRefDto": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "organisation"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "example": "landlord",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "role"
+        ],
+        "type": "object"
+      },
       "ExportDto": {
         "properties": {
           "createdAt": {
@@ -1208,6 +1237,105 @@
           "filesTotal",
           "bytesDone",
           "bytesTotal"
+        ],
+        "type": "object"
+      },
+      "FactDto": {
+        "properties": {
+          "charEnd": {
+            "type": "number"
+          },
+          "charStart": {
+            "description": "Offsets into the page text (the viewer highlights them)",
+            "type": "number"
+          },
+          "confidence": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "currency": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "date_event",
+              "amount",
+              "party",
+              "identifier",
+              "term",
+              "obligation",
+              "review_item"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "example": "Expires",
+            "type": "string"
+          },
+          "needsReview": {
+            "description": "Shown as \"Please confirm\"",
+            "type": "boolean"
+          },
+          "page": {
+            "type": "number"
+          },
+          "quote": {
+            "description": "The exact passage that states it",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "confirmed",
+              "edited",
+              "dismissed"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "example": "expiry",
+            "type": "string"
+          },
+          "unit": {
+            "nullable": true,
+            "type": "string"
+          },
+          "valueDate": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "valueNum": {
+            "nullable": true,
+            "type": "number"
+          },
+          "valueText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "type",
+          "label",
+          "valueText",
+          "valueDate",
+          "valueNum",
+          "currency",
+          "unit",
+          "quote",
+          "page",
+          "charStart",
+          "charEnd",
+          "confidence",
+          "needsReview",
+          "status"
         ],
         "type": "object"
       },
@@ -1401,6 +1529,49 @@
         "required": [
           "status",
           "documentId"
+        ],
+        "type": "object"
+      },
+      "IntelligenceDto": {
+        "properties": {
+          "docType": {
+            "example": "lease",
+            "nullable": true,
+            "type": "string"
+          },
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRefDto"
+            },
+            "type": "array"
+          },
+          "facts": {
+            "description": "Dismissed facts are left out",
+            "items": {
+              "$ref": "#/components/schemas/FactDto"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "done",
+              "failed",
+              "not_applicable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "status",
+          "docType",
+          "facts",
+          "entities"
         ],
         "type": "object"
       },
@@ -2807,6 +2978,29 @@
         },
         "type": "object"
       },
+      "UpdateFactDto": {
+        "properties": {
+          "status": {
+            "enum": [
+              "confirmed",
+              "dismissed"
+            ],
+            "type": "string"
+          },
+          "valueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "valueNum": {
+            "type": "number"
+          },
+          "valueText": {
+            "maxLength": 160,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UpdateMeDto": {
         "properties": {
           "displayName": {
@@ -4073,6 +4267,41 @@
         ]
       }
     },
+    "/v1/documents/{id}/intelligence": {
+      "get": {
+        "operationId": "IntelligenceController_forDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "intelligence"
+        ]
+      }
+    },
     "/v1/documents/{id}/keep-file-only": {
       "post": {
         "operationId": "DocumentsController_keepFileOnly",
@@ -4632,6 +4861,51 @@
         ],
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/v1/facts/{id}": {
+      "patch": {
+        "operationId": "IntelligenceController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFactDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "intelligence"
         ]
       }
     },

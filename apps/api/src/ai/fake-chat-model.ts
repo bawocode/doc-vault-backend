@@ -1,6 +1,7 @@
 import type { SummariseInput, Summary } from '../summarise/summary.schema.js';
 import type { AnswerInput } from '../answers/answer.prompt.js';
 import { fakeAnswer, fakeTokens } from './fake-answer.js';
+import { fakeExtract } from './fake-extract.js';
 import {
   AiError,
   type CallOpts,
@@ -62,6 +63,16 @@ export class FakeChatModel implements ChatModel {
         text,
         model: 'fake-planner-1',
         usage: { inputTokens: 50, outputTokens: Math.ceil(text.length / 4) },
+        latencyMs: Date.now() - started,
+        costMicros: 0,
+      };
+    }
+    if (req.task === 'extract') {
+      const text = JSON.stringify(fakeExtract(req.input as Parameters<typeof fakeExtract>[0]));
+      return {
+        text,
+        model: 'fake-extractor-1',
+        usage: { inputTokens: 200, outputTokens: Math.ceil(text.length / 4) },
         latencyMs: Date.now() - started,
         costMicros: 0,
       };

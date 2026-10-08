@@ -50,7 +50,16 @@ async function main() {
           task: 'summarise',
           input: null,
           system: EXTRACT_SYSTEM,
-          messages: [{ role: 'user', content: extractUserMessage(d.docType, d.title, pages.map((p) => ({ page: p.page, heading: '', text: p.text }))) }],
+          messages: [
+            {
+              role: 'user',
+              content: extractUserMessage(
+                d.docType,
+                d.title,
+                pages.map((p) => ({ page: p.page, heading: '', text: p.text })),
+              ),
+            },
+          ],
           jsonSchema: extractionJsonSchema(d.docType) as unknown as Record<string, unknown>,
           maxOutputTokens: 1800,
         },

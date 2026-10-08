@@ -37,5 +37,6 @@
   "notes.json": "NoteListDto",
   "similar.json": "SimilarListDto",
   "highlights.json": "HighlightListDto",
-  "highlight.json": "HighlightDto"
+  "highlight.json": "HighlightDto",
+  "intelligence.json": "IntelligenceDto"
 }

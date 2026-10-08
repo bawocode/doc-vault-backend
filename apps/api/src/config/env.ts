@@ -91,6 +91,13 @@ export const envSchema = z
      * more only queues requests inside the model server until they time out (bulk uploads).
      */
     SUMMARISE_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(2),
+    /** Document Intelligence extraction (plan §2.2): one model call per document, after its summary. */
+    INTELLIGENCE_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    EXTRACT_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(1),
+    AI_EXTRACT_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
     EMBED_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
     // Passages given to the model (data-flows §8–10: top 10, plus earlier cited ones up to 14).
     ASK_TOP_K: z.coerce.number().int().min(1).max(20).default(10),

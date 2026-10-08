@@ -1,16 +1,22 @@
 import { z } from 'zod';
-import { allowedTypes, type DocType, FACT_KINDS, type FactKind } from './catalog.js';
+import { allowedTypes, type DocType, FACT_KINDS, type FactKind, kindOf, TYPE_LABELS } from './catalog.js';
 import { locateQuote, type PageText } from './evidence.js';
 import { addDuration, amountsIn, datesIn, durationsIn } from './parse.js';
 
-/** One item as the model returns it (always with a verbatim quote). */
+/**
+ * One item as the model returns it. Lean on purpose (every output token costs seconds on a CPU
+ * model): the kind and the label are derived from `type` in code; optional fields are left out when
+ * they don't apply.
+ */
 export const RawItemSchema = z.object({
-  kind: z.enum(FACT_KINDS),
   type: z.string().min(1).max(40),
-  label: z.string().trim().min(1).max(100),
   value: z.string().trim().max(160),
   quote: z.string().trim().min(3).max(400),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
   amount: z.number().nullable().optional(),
   currency: z.string().max(3).nullable().optional(),
   relative: z
@@ -35,7 +41,6 @@ export const ExtractionSchema = z.object({ items: z.array(RawItemSchema).max(40)
 export function extractionJsonSchema(docType: DocType) {
   const allowed = allowedTypes(docType);
   const types = [...new Set(FACT_KINDS.flatMap((k) => [...allowed[k]]))];
-  const kinds = FACT_KINDS.filter((k) => allowed[k].length > 0);
   return {
     type: 'object',
     additionalProperties: false,
@@ -47,31 +52,24 @@ export function extractionJsonSchema(docType: DocType) {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['kind', 'type', 'label', 'value', 'quote', 'date', 'amount', 'currency', 'relative'],
+          required: ['type', 'value', 'quote'],
           properties: {
-            kind: { type: 'string', enum: kinds },
             type: { type: 'string', enum: types },
-            label: { type: 'string', maxLength: 100 },
-            value: { type: 'string', maxLength: 160 },
-            quote: { type: 'string', maxLength: 400 },
-            date: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
-            amount: { type: ['number', 'null'] },
-            currency: { type: ['string', 'null'], maxLength: 3 },
+            value: { type: 'string', maxLength: 120 },
+            quote: { type: 'string', maxLength: 200 },
+            date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+            amount: { type: 'number' },
+            currency: { type: 'string', maxLength: 3 },
             relative: {
-              anyOf: [
-                { type: 'null' },
-                {
-                  type: 'object',
-                  additionalProperties: false,
-                  required: ['anchor', 'amount', 'unit', 'direction'],
-                  properties: {
-                    anchor: { type: 'string', enum: [...allowed.date_event] },
-                    amount: { type: 'integer', minimum: 0, maximum: 3650 },
-                    unit: { type: 'string', enum: ['days', 'weeks', 'months', 'years'] },
-                    direction: { type: 'string', enum: ['before', 'after'] },
-                  },
-                },
-              ],
+              type: 'object',
+              additionalProperties: false,
+              required: ['anchor', 'amount', 'unit', 'direction'],
+              properties: {
+                anchor: { type: 'string', enum: [...allowed.date_event] },
+                amount: { type: 'integer', minimum: 0, maximum: 3650 },
+                unit: { type: 'string', enum: ['days', 'weeks', 'months', 'years'] },
+                direction: { type: 'string', enum: ['before', 'after'] },
+              },
             },
           },
         },
@@ -124,7 +122,8 @@ export function assemble(input: AssembleInput): Assembled {
   const dropped: Assembled['dropped'] = [];
   const facts: (Fact & { raw: RawItem })[] = [];
   for (const item of input.items) {
-    if (!(allowed[item.kind] as readonly string[]).includes(item.type)) {
+    const kind = kindOf(item.type);
+    if (!kind || !(allowed[kind] as readonly string[]).includes(item.type)) {
       dropped.push({ item, reason: 'type_not_allowed' });
       continue;
     }
@@ -141,11 +140,15 @@ export function assemble(input: AssembleInput): Assembled {
     let currency: string | null = null;
     let unit: string | null = null;
 
-    if (item.kind === 'date_event') {
+    if (kind === 'date_event') {
       const found = datesIn(quote);
       if (item.date && found.includes(item.date)) {
         valueDate = item.date;
         confidence += 0.2;
+      } else if (!item.relative && datesIn(item.value).filter((v) => found.includes(v)).length === 1) {
+        // The date is in the value text ("20 March 2027") and in the quote, which may hold several.
+        valueDate = datesIn(item.value).find((v) => found.includes(v))!;
+        confidence += 0.15;
       } else if (!item.relative && found.length === 1) {
         valueDate = found[0]!; // the quote says it plainly; the model's value is ignored
         confidence += item.date ? -0.05 : 0.1;
@@ -153,9 +156,14 @@ export function assemble(input: AssembleInput): Assembled {
         valueDate = item.date;
         confidence -= 0.35; // the quote doesn't state that date
       }
-    } else if (item.kind === 'amount') {
+    } else if (kind === 'amount') {
       const found = amountsIn(quote);
-      const match = item.amount != null ? found.find((m) => Math.abs(m.value - item.amount!) < 0.005) : found.length === 1 ? found[0] : undefined;
+      const match =
+        item.amount != null
+          ? found.find((m) => Math.abs(m.value - item.amount!) < 0.005)
+          : found.length === 1
+            ? found[0]
+            : undefined;
       if (match) {
         valueNum = match.value;
         currency = match.currency ?? item.currency ?? null;
@@ -166,7 +174,7 @@ export function assemble(input: AssembleInput): Assembled {
         currency = item.currency ?? null;
         confidence -= 0.35;
       }
-    } else if (item.kind === 'term') {
+    } else if (kind === 'term') {
       const d = durationsIn(quote)[0];
       if (d) {
         valueNum = d.amount;
@@ -179,9 +187,9 @@ export function assemble(input: AssembleInput): Assembled {
     if (input.ocrPages?.has(at.page)) confidence -= 0.1;
     facts.push({
       raw: item,
-      kind: item.kind,
+      kind,
       type: item.type,
-      label: item.label,
+      label: TYPE_LABELS[item.type] ?? item.type,
       valueText: item.value || quote,
       valueDate,
       valueNum,
@@ -228,14 +236,28 @@ export function assemble(input: AssembleInput): Assembled {
 }
 
 /** People and organisations from party facts, normalised for "my agreement with John". */
-export function entitiesFrom(facts: Fact[]): { name: string; normalised: string; role: string; kind: 'person' | 'organisation' }[] {
-  const out = new Map<string, { name: string; normalised: string; role: string; kind: 'person' | 'organisation' }>();
+export function entitiesFrom(
+  facts: Fact[],
+): { name: string; normalised: string; role: string; kind: 'person' | 'organisation' }[] {
+  const out = new Map<
+    string,
+    { name: string; normalised: string; role: string; kind: 'person' | 'organisation' }
+  >();
   for (const f of facts) {
     if (f.kind !== 'party') continue;
     const name = f.valueText.replace(/\s+/g, ' ').trim();
     if (!name || name.length > 120) continue;
-    const normalised = name.toLowerCase().replace(/[.,]/g, '').replace(/\b(ltd|limited|plc|inc|llc|co)\b/g, '').replace(/\s+/g, ' ').trim();
-    const kind = /\b(ltd|limited|plc|inc|llc|council|bank|insurance|group|services|company|co\.?)\b/i.test(name) ? 'organisation' : 'person';
+    const normalised = name
+      .toLowerCase()
+      .replace(/[.,]/g, '')
+      .replace(/\b(ltd|limited|plc|inc|llc|co)\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const kind = /\b(ltd|limited|plc|inc|llc|council|bank|insurance|group|services|company|co\.?)\b/i.test(
+      name,
+    )
+      ? 'organisation'
+      : 'person';
     if (!out.has(normalised)) out.set(normalised, { name, normalised, role: f.type, kind });
   }
   return [...out.values()];

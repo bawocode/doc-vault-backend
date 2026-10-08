@@ -118,6 +118,30 @@ export class QueueService implements OnApplicationShutdown {
     return jobId;
   }
 
+  /**
+   * Document Intelligence (plan §2.2): queued once the summary has finished, so the model's one slot
+   * isn't asked for both at once; deterministic id per extractor version.
+   */
+  async enqueueExtract(
+    userId: string,
+    documentId: string,
+    extractorVersion: number,
+    opts: { reason?: 'ingest' | 'retry' | 'backfill' | 'reextract'; priority?: number; jobId?: string } = {},
+  ): Promise<string> {
+    const jobId = opts.jobId ?? `extract.${documentId}.${extractorVersion}`;
+    await this.queue(QUEUES.ingestExtract).add(
+      'extract',
+      { v: 1, userId, documentId, extractorVersion, reason: opts.reason ?? 'ingest' },
+      {
+        jobId,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 30_000 },
+        ...(opts.priority ? { priority: opts.priority } : {}),
+      },
+    );
+    return jobId;
+  }
+
   /** `attempt` makes a user-triggered retry a new job (re-adding a failed job's id would be a no-op). */
   async enqueueRead(payload: IngestRead, attempt = 1, priority?: number): Promise<string> {
     const jobId = readJobId(payload.documentId, payload.pipelineVersion, attempt);

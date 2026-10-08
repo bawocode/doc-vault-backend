@@ -12,6 +12,8 @@ import { AiModule } from './ai/ai.module.js';
 import { EmbedProcessor } from './embed/embed.processor.js';
 import { EmbedService } from './embed/embed.service.js';
 import { SummariseProcessor } from './summarise/summarise.processor.js';
+import { IntelligenceProcessor } from './intelligence/intelligence.processor.js';
+import { IntelligenceService } from './intelligence/intelligence.service.js';
 import { SummariseService } from './summarise/summarise.service.js';
 import { ExportProcessor } from './privacy/export.processor.js';
 import { AccountPurgeProcessor } from './privacy/account-purge.processor.js';
@@ -41,6 +43,8 @@ import { StorageModule } from './storage/storage.module.js';
     PurgeProcessor,
     ReadinessService,
     SummariseProcessor,
+    IntelligenceService,
+    IntelligenceProcessor,
     SummariseService,
     EmbedProcessor,
     EmbedService,

@@ -8,6 +8,7 @@ import type { Env } from '../../config/env.js';
 import { EventsPublisher } from '../../events/events.publisher.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { QUEUES } from '../queues.js';
+import { EXTRACTOR_VERSION } from '../../intelligence/catalog.js';
 import { QueueService, readJobId } from '../queue.service.js';
 
 export const STAGE_DEADLINE_MS = { read: 20 * 60_000, summarise: 15 * 60_000 };
@@ -35,6 +36,7 @@ export interface ReaperReport {
   requeuedPurge: number;
   resumedSummaries: number;
   resumedEmbeddings: number;
+  resumedExtractions: number;
 }
 
 /**
@@ -64,6 +66,7 @@ export class ReaperService {
       expiredExports: 0,
       resumedSummaries: 0,
       resumedEmbeddings: 0,
+      resumedExtractions: 0,
     };
     const db = this.maint;
     if (!db) {
@@ -139,6 +142,7 @@ export class ReaperService {
     }
 
     await this.resumeUnfinished(db, now, report);
+    await this.resumeExtractions(db, now, report);
 
     // Abandoned uploads (24 h session TTL).
     const expired = await db
@@ -268,6 +272,45 @@ export class ReaperService {
           report.resumedEmbeddings++;
         }
       }
+    }
+  }
+
+  /**
+   * Document Intelligence for ready documents without it: new documents whose extraction was lost or
+   * failed, and the backfill of documents from before the feature. Runs after the summary has
+   * finished, a bounded batch per sweep, at the lowest priority.
+   */
+  private async resumeExtractions(db: Db, now: Date, report: ReaperReport): Promise<void> {
+    if (!this.env.INTELLIGENCE_ENABLED) return;
+    const pendingBefore = new Date(now.getTime() - RESUME_AFTER_MS.pending);
+    const retryingBefore = new Date(now.getTime() - RESUME_AFTER_MS.retrying);
+    const window = Math.floor(now.getTime() / RESUME_AFTER_MS.pending);
+    const due = await db
+      .select({ id: documents.id, userId: documents.userId })
+      .from(documents)
+      .where(
+        and(
+          eq(documents.status, 'ready'),
+          sql`${documents.summaryStatus} <> 'pending'`,
+          sql`(
+            (${documents.intelStatus} = 'pending' AND ${documents.updatedAt} < ${pendingBefore}) OR
+            (${documents.intelStatus} = 'failed' AND ${documents.updatedAt} < ${retryingBefore})
+          )`,
+        ),
+      )
+      .orderBy(documents.updatedAt)
+      .limit(RESUME_PER_SWEEP);
+    for (const d of due) {
+      const live =
+        (await this.isLive(QUEUES.ingestExtract, `extract.${d.id}.${EXTRACTOR_VERSION}`)) ||
+        (await this.isLive(QUEUES.ingestExtract, `extract.${d.id}.${EXTRACTOR_VERSION}.resume${window}`));
+      if (live) continue;
+      await this.queues.enqueueExtract(d.userId, d.id, EXTRACTOR_VERSION, {
+        reason: 'backfill',
+        priority: RESUME_PRIORITY,
+        jobId: `extract.${d.id}.${EXTRACTOR_VERSION}.resume${window}`,
+      });
+      report.resumedExtractions++;
     }
   }
 

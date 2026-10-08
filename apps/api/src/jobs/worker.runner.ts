@@ -11,6 +11,7 @@ import { ResearchProcessor } from '../research/research.processor.js';
 import { ReaperService } from './processors/reaper.service.js';
 import { EmbedProcessor } from '../embed/embed.processor.js';
 import { SummariseProcessor } from '../summarise/summarise.processor.js';
+import { IntelligenceProcessor } from '../intelligence/intelligence.processor.js';
 import { QUEUE_PREFIX, QUEUES, type QueueName } from './queues.js';
 import { QueueService } from './queue.service.js';
 import { queueDepthSource, queueJobDuration, queueJobs } from '../metrics/metrics.js';
@@ -28,6 +29,7 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     private readonly queues: QueueService,
     private readonly purge: PurgeProcessor,
     private readonly summarise: SummariseProcessor,
+    private readonly intelligence: IntelligenceProcessor,
     private readonly embed: EmbedProcessor,
     private readonly reaper: ReaperService,
     private readonly exportJob: ExportProcessor,
@@ -58,6 +60,10 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
     );
     this.consume(QUEUES.ingestEmbed, this.env.EMBED_CONCURRENCY, 'IngestEmbed', (d, job) =>
       this.embed.process(d as never, job),
+    );
+    await this.queues.queue(QUEUES.ingestExtract).setGlobalConcurrency(this.env.EXTRACT_CONCURRENCY);
+    this.consume(QUEUES.ingestExtract, this.env.EXTRACT_CONCURRENCY, 'IngestExtract', (d, job) =>
+      this.intelligence.process(d as never, job),
     );
     this.consume(QUEUES.export, 1, 'Export', (d, job) => this.exportJob.process(d as never, job));
     this.consume(QUEUES.accountPurge, 2, 'AccountPurge', (d) => this.accountPurge.process(d as never));

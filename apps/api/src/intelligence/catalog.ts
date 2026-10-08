@@ -3,6 +3,9 @@
  * slots from this catalogue — per document type, the allowed fact types narrow its JSON schema — and
  * never invents categories. Review items are a fixed, reviewable list.
  */
+/** Bump when the catalogue, schema or prompt change: documents are re-extracted (user-touched facts kept). */
+export const EXTRACTOR_VERSION = 1;
+
 export const DOC_TYPES = [
   'lease',
   'employment_contract',
@@ -20,31 +23,89 @@ export const DOC_TYPES = [
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
-export const FACT_KINDS = ['date_event', 'amount', 'party', 'identifier', 'term', 'obligation', 'review_item'] as const;
+export const FACT_KINDS = [
+  'date_event',
+  'amount',
+  'party',
+  'identifier',
+  'term',
+  'obligation',
+  'review_item',
+] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
 
 export const FACT_TYPES = {
   date_event: [
-    'expiry', 'renewal', 'notice_deadline', 'payment_due', 'start', 'end', 'probation_end', 'effective',
-    'issue', 'appointment', 'termination', 'tax_deadline', 'review_date',
+    'expiry',
+    'renewal',
+    'notice_deadline',
+    'payment_due',
+    'start',
+    'end',
+    'probation_end',
+    'effective',
+    'issue',
+    'appointment',
+    'termination',
+    'tax_deadline',
+    'review_date',
   ],
   amount: [
-    'salary', 'bonus', 'rent', 'deposit', 'premium', 'price', 'total_due', 'fee', 'penalty', 'balance',
-    'interest_rate', 'excess', 'tax', 'net_pay',
+    'salary',
+    'bonus',
+    'rent',
+    'deposit',
+    'premium',
+    'price',
+    'total_due',
+    'fee',
+    'penalty',
+    'balance',
+    'interest_rate',
+    'excess',
+    'tax',
+    'net_pay',
   ],
   party: [
-    'employer', 'employee', 'landlord', 'tenant', 'insurer', 'insured', 'lender', 'borrower', 'provider',
-    'customer', 'issuer', 'holder', 'payee', 'other_party',
+    'employer',
+    'employee',
+    'landlord',
+    'tenant',
+    'insurer',
+    'insured',
+    'lender',
+    'borrower',
+    'provider',
+    'customer',
+    'issuer',
+    'holder',
+    'payee',
+    'other_party',
   ],
   identifier: [
-    'policy_number', 'account_number', 'contract_number', 'reference', 'passport_number', 'licence_number',
-    'serial_number', 'invoice_number',
+    'policy_number',
+    'account_number',
+    'contract_number',
+    'reference',
+    'passport_number',
+    'licence_number',
+    'serial_number',
+    'invoice_number',
   ],
   term: ['notice_period', 'probation_period', 'term_length', 'renewal_term', 'payment_frequency'],
   obligation: ['obligation'],
   review_item: [
-    'auto_renewal', 'early_termination_fee', 'notice_requirement', 'non_compete', 'non_solicit',
-    'price_increase', 'liability_limit', 'confidentiality', 'late_fee', 'deposit_conditions', 'exclusivity',
+    'auto_renewal',
+    'early_termination_fee',
+    'notice_requirement',
+    'non_compete',
+    'non_solicit',
+    'price_increase',
+    'liability_limit',
+    'confidentiality',
+    'late_fee',
+    'deposit_conditions',
+    'exclusivity',
     'arbitration',
   ],
 } as const satisfies Record<FactKind, readonly string[]>;
@@ -58,7 +119,14 @@ const ALLOWED: Partial<Record<DocType, Partial<Record<FactKind, readonly string[
     party: ['landlord', 'tenant', 'other_party'],
     identifier: ['reference', 'contract_number'],
     term: ['notice_period', 'term_length', 'renewal_term', 'payment_frequency'],
-    review_item: ['auto_renewal', 'early_termination_fee', 'notice_requirement', 'price_increase', 'deposit_conditions', 'late_fee'],
+    review_item: [
+      'auto_renewal',
+      'early_termination_fee',
+      'notice_requirement',
+      'price_increase',
+      'deposit_conditions',
+      'late_fee',
+    ],
   },
   employment_contract: {
     date_event: ['start', 'end', 'probation_end', 'review_date', 'effective', 'termination'],
@@ -66,7 +134,14 @@ const ALLOWED: Partial<Record<DocType, Partial<Record<FactKind, readonly string[
     party: ['employer', 'employee', 'other_party'],
     identifier: ['reference', 'contract_number'],
     term: ['notice_period', 'probation_period', 'term_length', 'payment_frequency'],
-    review_item: ['non_compete', 'non_solicit', 'confidentiality', 'notice_requirement', 'exclusivity', 'arbitration'],
+    review_item: [
+      'non_compete',
+      'non_solicit',
+      'confidentiality',
+      'notice_requirement',
+      'exclusivity',
+      'arbitration',
+    ],
   },
   insurance_policy: {
     date_event: ['start', 'expiry', 'renewal', 'payment_due', 'effective'],
@@ -143,7 +218,12 @@ export function allowedTypes(docType: DocType): Record<FactKind, readonly string
   const out = {} as Record<FactKind, readonly string[]>;
   for (const kind of FACT_KINDS) {
     const all = FACT_TYPES[kind];
-    out[kind] = kind === 'obligation' ? all : specific ? (specific[kind] ?? []).filter((t) => (all as readonly string[]).includes(t)) : all;
+    out[kind] =
+      kind === 'obligation'
+        ? all
+        : specific
+          ? (specific[kind] ?? []).filter((t) => (all as readonly string[]).includes(t))
+          : all;
   }
   return out;
 }
@@ -187,3 +267,80 @@ export function leadDaysFor(docType: DocType, factType: string): number[] {
   if (docType === 'id_document' && factType === 'expiry') return [180, 30];
   return LEAD_DAYS[factType] ?? [7];
 }
+
+/** The kind a fact type belongs to (types are unique across kinds, so the model needn't say it). */
+export function kindOf(type: string): FactKind | null {
+  for (const kind of FACT_KINDS) if ((FACT_TYPES[kind] as readonly string[]).includes(type)) return kind;
+  return null;
+}
+
+/** Plain-language label for a fact type, shown in the brief ("Cover expires", "Rent"). */
+export const TYPE_LABELS: Record<string, string> = {
+  expiry: 'Expires',
+  renewal: 'Renews',
+  notice_deadline: 'Last day to give notice',
+  payment_due: 'Payment due',
+  start: 'Starts',
+  end: 'Ends',
+  probation_end: 'Probation ends',
+  effective: 'Takes effect',
+  issue: 'Issued',
+  appointment: 'Appointment',
+  termination: 'Ends (termination)',
+  tax_deadline: 'Tax deadline',
+  review_date: 'Review date',
+  salary: 'Salary',
+  bonus: 'Bonus',
+  rent: 'Rent',
+  deposit: 'Deposit',
+  premium: 'Premium',
+  price: 'Price',
+  total_due: 'Amount due',
+  fee: 'Fee',
+  penalty: 'Penalty',
+  balance: 'Amount',
+  interest_rate: 'Interest rate',
+  excess: 'Excess',
+  tax: 'Tax',
+  net_pay: 'Net pay',
+  employer: 'Employer',
+  employee: 'Employee',
+  landlord: 'Landlord',
+  tenant: 'Tenant',
+  insurer: 'Insurer',
+  insured: 'Insured',
+  lender: 'Lender',
+  borrower: 'Borrower',
+  provider: 'Provider',
+  customer: 'Customer',
+  issuer: 'Issued by',
+  holder: 'Holder',
+  payee: 'Payee',
+  other_party: 'Other party',
+  policy_number: 'Policy number',
+  account_number: 'Account number',
+  contract_number: 'Contract number',
+  reference: 'Reference',
+  passport_number: 'Passport number',
+  licence_number: 'Licence number',
+  serial_number: 'Serial number',
+  invoice_number: 'Invoice number',
+  notice_period: 'Notice period',
+  probation_period: 'Probation period',
+  term_length: 'Term',
+  renewal_term: 'Renewal term',
+  payment_frequency: 'Paid',
+  obligation: 'You must',
+  auto_renewal: 'Automatic renewal',
+  early_termination_fee: 'Early termination fee',
+  notice_requirement: 'Notice requirement',
+  non_compete: 'Non-compete',
+  non_solicit: 'Non-solicitation',
+  price_increase: 'Price increases',
+  liability_limit: 'Liability limit',
+  confidentiality: 'Confidentiality',
+  late_fee: 'Late payment charges',
+  deposit_conditions: 'Deposit conditions',
+  exclusivity: 'Exclusivity',
+  arbitration: 'Arbitration',
+};

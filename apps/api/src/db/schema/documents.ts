@@ -88,6 +88,8 @@ export const documents = pgTable(
     lastOpenedAt: ts('last_opened_at'),
     /** Marked as a favourite (shown in the Favourites tab); null = not a favourite. */
     favouritedAt: ts('favourited_at'),
+    /** Document Intelligence extraction: pending → done | failed | not_applicable (resumed by the reaper). */
+    intelStatus: text('intel_status').notNull().default('pending'),
     readyAt: ts('ready_at'),
     /** When a "documents ready" notification covered this document (OQ-15 batching); null = not yet. */
     readyNotifiedAt: ts('ready_notified_at'),

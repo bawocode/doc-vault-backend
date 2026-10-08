@@ -16,7 +16,12 @@ describe('synthetic gold set', () => {
         expect(datesIn(text)).toContain(e.value);
       }
       for (const e of d.expected.filter((x) => x.kind === 'party' || x.kind === 'identifier')) {
-        expect(locateQuote(String(e.value), d.pages.map((t, i) => ({ page: i + 1, text: t })))).not.toBeNull();
+        expect(
+          locateQuote(
+            String(e.value),
+            d.pages.map((t, i) => ({ page: i + 1, text: t })),
+          ),
+        ).not.toBeNull();
       }
     }
   });

@@ -3,6 +3,8 @@ import { and, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../../infra/infra.module.js';
 import { MAINT_DB } from '../../infra/infra.module.js';
 import { documents, exportsTable, feedback, jobs, uploadSessions } from '../../db/schema/index.js';
+import { ENV } from '../../config/config.module.js';
+import type { Env } from '../../config/env.js';
 import { EventsPublisher } from '../../events/events.publisher.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { QUEUES } from '../queues.js';
@@ -10,6 +12,14 @@ import { QueueService, readJobId } from '../queue.service.js';
 
 export const STAGE_DEADLINE_MS = { read: 20 * 60_000, summarise: 15 * 60_000 };
 const LOST_AFTER_MS = 2 * 60_000;
+/**
+ * A ready document whose summary or embeddings never finished (model server down past every retry,
+ * Redis lost the job, the worker restarted) is resumed after this quiet time: 15 min while pending,
+ * 45 min once a background retry (30 min delay) may already be scheduled.
+ */
+export const RESUME_AFTER_MS = { pending: 15 * 60_000, retrying: 45 * 60_000 };
+/** Resumed per sweep, oldest first, so a backlog (bulk upload, long outage) drains without a stampede. */
+export const RESUME_PER_SWEEP = 20;
 
 export interface ReaperReport {
   expiredExports: number;
@@ -18,6 +28,8 @@ export interface ReaperReport {
   timedOut: number;
   expiredUploads: number;
   requeuedPurge: number;
+  resumedSummaries: number;
+  resumedEmbeddings: number;
 }
 
 /**
@@ -34,6 +46,7 @@ export class ReaperService {
     private readonly queues: QueueService,
     private readonly storage: StorageService,
     private readonly events: EventsPublisher,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async sweep(now = new Date()): Promise<ReaperReport> {
@@ -44,6 +57,8 @@ export class ReaperService {
       expiredUploads: 0,
       requeuedPurge: 0,
       expiredExports: 0,
+      resumedSummaries: 0,
+      resumedEmbeddings: 0,
     };
     const db = this.maint;
     if (!db) {
@@ -118,6 +133,8 @@ export class ReaperService {
       }
     }
 
+    await this.resumeUnfinished(db, now, report);
+
     // Abandoned uploads (24 h session TTL).
     const expired = await db
       .select()
@@ -167,6 +184,84 @@ export class ReaperService {
 
     if (Object.values(report).some((n) => n > 0)) this.log.log(`reaper: ${JSON.stringify(report)}`);
     return report;
+  }
+
+  /** Ready documents still missing a summary or embeddings: queue them again, a bounded batch at a time. */
+  private async resumeUnfinished(db: Db, now: Date, report: ReaperReport): Promise<void> {
+    const pendingBefore = new Date(now.getTime() - RESUME_AFTER_MS.pending);
+    const retryingBefore = new Date(now.getTime() - RESUME_AFTER_MS.retrying);
+    // One window per 15 min: re-adding inside a window is a no-op, so sweeps can't pile up duplicates.
+    const window = Math.floor(now.getTime() / RESUME_AFTER_MS.pending);
+    const unfinished = await db
+      .select()
+      .from(documents)
+      .where(
+        and(
+          eq(documents.status, 'ready'),
+          sql`(
+            (${documents.summaryStatus} = 'pending' AND ${documents.updatedAt} < ${pendingBefore}) OR
+            (${documents.summaryStatus} = 'failed_retrying' AND ${documents.updatedAt} < ${retryingBefore}) OR
+            (${documents.indexStatus} = 'lexical' AND ${documents.updatedAt} < ${pendingBefore}) OR
+            (${documents.indexStatus} = 'lexical_degraded' AND ${documents.updatedAt} < ${retryingBefore})
+          )`,
+        ),
+      )
+      .orderBy(documents.updatedAt)
+      .limit(RESUME_PER_SWEEP);
+    for (const d of unfinished) {
+      if (d.summaryStatus === 'pending' || d.summaryStatus === 'failed_retrying') {
+        const live =
+          (await this.isLive(QUEUES.ingestSummarise, `summarise.${d.id}.${d.pipelineVersion}`)) ||
+          (await this.isLive(
+            QUEUES.ingestSummarise,
+            `summarise.${d.id}.${d.pipelineVersion}.resume${window}`,
+          ));
+        if (!live) {
+          await this.queues.queue(QUEUES.ingestSummarise).add(
+            'summarise',
+            {
+              v: 1,
+              userId: d.userId,
+              documentId: d.id,
+              pipelineVersion: d.pipelineVersion,
+              reason: 'retry',
+            },
+            {
+              jobId: `summarise.${d.id}.${d.pipelineVersion}.resume${window}`,
+              attempts: 3,
+              backoff: { type: 'exponential', delay: 30_000 },
+            },
+          );
+          report.resumedSummaries++;
+        }
+      }
+      if (d.indexStatus === 'lexical' || d.indexStatus === 'lexical_degraded') {
+        const live =
+          (await this.isLive(QUEUES.ingestEmbed, `embed.${d.id}.${this.env.EMBEDDING_VERSION}`)) ||
+          (await this.isLive(
+            QUEUES.ingestEmbed,
+            `embed.${d.id}.${this.env.EMBEDDING_VERSION}.resume${window}`,
+          ));
+        if (!live) {
+          await this.queues.queue(QUEUES.ingestEmbed).add(
+            'embed',
+            {
+              v: 1,
+              userId: d.userId,
+              documentId: d.id,
+              embeddingVersion: this.env.EMBEDDING_VERSION,
+              reason: 'retry',
+            },
+            {
+              jobId: `embed.${d.id}.${this.env.EMBEDDING_VERSION}.resume${window}`,
+              attempts: 3,
+              backoff: { type: 'exponential', delay: 30_000 },
+            },
+          );
+          report.resumedEmbeddings++;
+        }
+      }
+    }
   }
 
   private async fail(db: Db, documentId: string, userId: string, code: string): Promise<void> {

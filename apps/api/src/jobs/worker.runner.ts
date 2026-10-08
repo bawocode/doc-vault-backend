@@ -50,10 +50,15 @@ export class WorkerRunner implements OnModuleInit, OnApplicationShutdown {
       return out;
     };
     this.consume(QUEUES.documentPurge, 4, 'DocumentPurge', (d) => this.purge.process(d as never));
-    this.consume(QUEUES.ingestSummarise, 8, 'IngestSummarise', (d, job) =>
+    // Model-bound stages: capped across every worker process (global concurrency), not per process.
+    await this.queues.queue(QUEUES.ingestSummarise).setGlobalConcurrency(this.env.SUMMARISE_CONCURRENCY);
+    await this.queues.queue(QUEUES.ingestEmbed).setGlobalConcurrency(this.env.EMBED_CONCURRENCY);
+    this.consume(QUEUES.ingestSummarise, this.env.SUMMARISE_CONCURRENCY, 'IngestSummarise', (d, job) =>
       this.summarise.process(d as never, job),
     );
-    this.consume(QUEUES.ingestEmbed, 4, 'IngestEmbed', (d, job) => this.embed.process(d as never, job));
+    this.consume(QUEUES.ingestEmbed, this.env.EMBED_CONCURRENCY, 'IngestEmbed', (d, job) =>
+      this.embed.process(d as never, job),
+    );
     this.consume(QUEUES.export, 1, 'Export', (d, job) => this.exportJob.process(d as never, job));
     this.consume(QUEUES.accountPurge, 2, 'AccountPurge', (d) => this.accountPurge.process(d as never));
     this.consume(QUEUES.notify, 4, 'Notify', (d) => this.notify.process(d as never));

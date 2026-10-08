@@ -305,6 +305,44 @@ describe('documents, sync, events, purge, reaper (Stage 2 slice)', () => {
     await q.close();
   });
 
+  it('reaper resumes ready documents whose summary or embeddings never finished (model down, job lost)', async () => {
+    const reaper = worker.get(ReaperService);
+    const summarise = new Queue('ingest-summarise', { connection: redis, prefix: QUEUE_PREFIX });
+    const embed = new Queue('ingest-embed', { connection: redis, prefix: QUEUE_PREFIX });
+    const { document } = await uploadFile(app, alice.auth, randomPdfLike(6300));
+    // Ready with keyword search, but the summary and embeddings never ran (their jobs are gone).
+    await pg.query('SET session_replication_role = replica');
+    try {
+      await pg.query(
+        "update documents set status = 'ready', stage = 'done', summary_status = 'pending', index_status = 'lexical' where id = $1",
+        [document.id],
+      );
+    } finally {
+      await pg.query('SET session_replication_role = DEFAULT');
+    }
+    await (await summarise.getJob(`summarise.${document.id}.1`))?.remove();
+    await (await embed.getJob(`embed.${document.id}.1`))?.remove();
+    await backdate(document.id, '20 minutes');
+
+    const report = await reaper.sweep();
+    expect(report).toMatchObject({ resumedSummaries: 1, resumedEmbeddings: 1 });
+    const resumed = (
+      await summarise.getJobs(['waiting', 'prioritized', 'delayed', 'active', 'completed', 'failed'])
+    ).filter((j) => j.data.documentId === document.id);
+    expect(resumed.map((j) => j.id)).toEqual([
+      expect.stringMatching(new RegExp(`^summarise\\.${document.id}\\.1\\.resume\\d+$`)),
+    ]);
+    // A second sweep in the same window doesn't pile up duplicates.
+    expect(await reaper.sweep()).toMatchObject({ resumedSummaries: 0, resumedEmbeddings: 0 });
+
+    // Recently changed documents are left alone (the normal pipeline may still be on it).
+    await backdate(document.id, '1 minute');
+    for (const j of resumed) await j.remove().catch(() => undefined);
+    expect((await reaper.sweep()).resumedSummaries).toBe(0);
+    await summarise.close();
+    await embed.close();
+  });
+
   it('events: a change publishes `sync` on the owner stream only; streams start with a catch-up sync', async () => {
     const { document } = await uploadFile(app, alice.auth, randomPdfLike(7000));
     // Test apps already listen on 127.0.0.1 (support/app.ts).

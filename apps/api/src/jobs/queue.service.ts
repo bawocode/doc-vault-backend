@@ -119,9 +119,9 @@ export class QueueService implements OnApplicationShutdown {
   }
 
   /** `attempt` makes a user-triggered retry a new job (re-adding a failed job's id would be a no-op). */
-  async enqueueRead(payload: IngestRead, attempt = 1): Promise<string> {
+  async enqueueRead(payload: IngestRead, attempt = 1, priority?: number): Promise<string> {
     const jobId = readJobId(payload.documentId, payload.pipelineVersion, attempt);
-    await this.queue(QUEUES.ingestRead).add('read', payload, { jobId });
+    await this.queue(QUEUES.ingestRead).add('read', payload, priority ? { jobId, priority } : { jobId });
     return jobId;
   }
 
@@ -160,4 +160,13 @@ export class QueueService implements OnApplicationShutdown {
     await Promise.allSettled([...this.queues.values()].map((q) => q.close()));
     this.connection.disconnect();
   }
+}
+
+/**
+ * BullMQ priority from a user's backlog (lower runs first): a single upload gets 1 and jumps ahead
+ * of another user's bulk batch, whose documents keep their order (1, 2, 3, …). Capped well inside
+ * BullMQ's 2^21 limit.
+ */
+export function fairPriority(backlog: number): number {
+  return Math.min(Math.max(1, backlog), 100_000);
 }

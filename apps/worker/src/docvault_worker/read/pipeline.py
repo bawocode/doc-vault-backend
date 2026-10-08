@@ -80,7 +80,9 @@ async def process(deps: Deps, job: Any) -> dict[str, Any]:
         await deps.storage.delete_keys(artefacts.written)
         bound.info("read.discarded", reason="document no longer processing")
         return {"skipped": "cancelled"}
-    await deps.producers.enqueue_next_stages(user_id, doc_id, payload.pipelineVersion)
+    await deps.producers.enqueue_next_stages(
+        user_id, doc_id, payload.pipelineVersion, backlog=await _summary_backlog(deps, user_id)
+    )
     await deps.producers.publish(user_id, {"type": "sync"})
     pages = len(artefacts.result.pages)
     bound.info(
@@ -169,6 +171,21 @@ async def _work(deps: Deps, p: IngestRead, user_id: str, doc_id: str) -> Artefac
             written.append(thumbs[size_key])
         keys["thumb_keys"] = thumbs
         return Artefacts(result, lang, fts, keys, written)
+
+
+async def _summary_backlog(deps: Deps, user_id: str) -> int:
+    """This user's documents still waiting for a summary: the fairness priority for the next stages."""
+    try:
+        async with deps.db.user_tx(user_id) as tx:
+            cur = await tx.execute(
+                "select count(*) as n from documents where user_id = %s and summary_status = 'pending'"
+                " and status <> 'deleting'",
+                (user_id,),
+            )
+            row = await cur.fetchone()
+            return int(row["n"]) if row else 1
+    except Exception:  # priority is an optimisation; never fail a read over it
+        return 1
 
 
 async def _commit(deps: Deps, p: IngestRead, bull_job_id: str, a: Artefacts, started: float) -> bool:

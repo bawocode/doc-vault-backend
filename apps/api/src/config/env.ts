@@ -85,6 +85,13 @@ export const envSchema = z
     // --- Ask (Stage 6)
     // Whole answer stream. A self-hosted CPU model needs minutes; hosted models, well under one.
     AI_ANSWER_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
+    /**
+     * Summaries and embeddings running at once, across all worker processes (BullMQ global
+     * concurrency). Match the model's parallel slots: a self-hosted model with one slot wants 1;
+     * more only queues requests inside the model server until they time out (bulk uploads).
+     */
+    SUMMARISE_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(2),
+    EMBED_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
     // Passages given to the model (data-flows §8–10: top 10, plus earlier cited ones up to 14).
     ASK_TOP_K: z.coerce.number().int().min(1).max(20).default(10),
     ASK_MAX_PASSAGES: z.coerce.number().int().min(1).max(30).default(14),

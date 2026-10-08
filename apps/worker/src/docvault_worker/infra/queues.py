@@ -20,6 +20,11 @@ _RETENTION = {"removeOnComplete": {"age": 86_400, "count": 10_000}, "removeOnFai
 _STAGE_OPTS = {"attempts": 5, "backoff": {"type": "exponential", "delay": 15_000}, **_RETENTION}
 
 
+def fair_priority(backlog: int) -> int:
+    """Lower runs first; capped well inside BullMQ's limit (mirrors fairPriority in queue.service.ts)."""
+    return min(max(1, backlog), 100_000)
+
+
 def user_events_channel(user_id: str) -> str:
     return f"dv:user:{user_id}:events"  # must match apps/api/src/events/events.publisher.ts
 
@@ -30,8 +35,15 @@ class Producers:
         self.summarise = Queue(INGEST_SUMMARISE, {"connection": redis_url, "prefix": prefix})
         self.embed = Queue(INGEST_EMBED, {"connection": redis_url, "prefix": prefix})
 
-    async def enqueue_next_stages(self, user_id: str, document_id: str, pipeline_version: int) -> None:
-        """Deterministic ids: re-adding after a crash/redelivery is a no-op while the job exists."""
+    async def enqueue_next_stages(
+        self, user_id: str, document_id: str, pipeline_version: int, backlog: int = 1
+    ) -> None:
+        """Deterministic ids: re-adding after a crash/redelivery is a no-op while the job exists.
+
+        `backlog` (this user's documents still waiting for a summary) sets the BullMQ priority, so a
+        bulk batch doesn't hold up other users' single uploads (matches fairPriority in queue.service.ts).
+        """
+        priority = {"priority": fair_priority(backlog)}
         summarise = IngestSummarise.model_validate(
             {
                 "v": 1,
@@ -53,12 +65,12 @@ class Producers:
         await self.summarise.add(
             "summarise",
             summarise.model_dump(mode="json", exclude_none=True),
-            {"jobId": f"summarise.{document_id}.{pipeline_version}", **_STAGE_OPTS},
+            {"jobId": f"summarise.{document_id}.{pipeline_version}", **_STAGE_OPTS, **priority},
         )
         await self.embed.add(
             "embed",
             embed.model_dump(mode="json", exclude_none=True),
-            {"jobId": f"embed.{document_id}.{EMBEDDING_VERSION}", **_STAGE_OPTS},
+            {"jobId": f"embed.{document_id}.{EMBEDDING_VERSION}", **_STAGE_OPTS, **priority},
         )
 
     async def publish(self, user_id: str, event: dict[str, Any]) -> None:

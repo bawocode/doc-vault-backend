@@ -18,7 +18,7 @@ import { loadDocumentDto } from '../documents/document.mapper.js';
 import type { DocumentDto } from '../documents/document.dto.js';
 import { EventsPublisher } from '../events/events.publisher.js';
 import { QUEUES } from '../jobs/queues.js';
-import { QueueService, readJobId } from '../jobs/queue.service.js';
+import { QueueService, fairPriority, readJobId } from '../jobs/queue.service.js';
 import { storageKeys } from '../storage/keys.js';
 import { PART_SIZE, StorageService } from '../storage/storage.service.js';
 import { declaredFileType, titleFromFilename } from './file-type.js';
@@ -293,17 +293,29 @@ export class UploadsService {
     });
 
     if (advanced && processable) {
+      // Fairness under bulk uploads: priority = this user's documents still being read, so one person's
+      // batch of 200 doesn't hold up someone else's single upload (BullMQ: lower runs first).
+      const [backlog] = await this.db.withUserTx(userId, (tx) =>
+        tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(documents)
+          .where(and(eq(documents.userId, userId), eq(documents.status, 'processing'))),
+      );
       // After commit. If this enqueue is lost (crash), the reaper re-enqueues (background-processing §3).
-      await this.queues.enqueueRead({
-        v: 1,
-        userId,
-        documentId: doc.id,
-        pipelineVersion: PIPELINE_VERSION,
-        blobKey: s.objectKey,
-        declaredFileType: doc.fileType as 'pdf' | 'docx',
-        sha256: doc.sha256.toString('hex'),
-        sizeBytes: doc.sizeBytes,
-      });
+      await this.queues.enqueueRead(
+        {
+          v: 1,
+          userId,
+          documentId: doc.id,
+          pipelineVersion: PIPELINE_VERSION,
+          blobKey: s.objectKey,
+          declaredFileType: doc.fileType as 'pdf' | 'docx',
+          sha256: doc.sha256.toString('hex'),
+          sizeBytes: doc.sizeBytes,
+        },
+        1,
+        fairPriority(backlog?.n ?? 1),
+      );
     }
     await this.events.publish(userId, { type: 'sync' });
     return this.currentDocument(userId, doc.id);

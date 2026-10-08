@@ -45,11 +45,13 @@ describe('migrations (database-design §8)', () => {
       '0020_document_intelligence_security.sql',
       '0021_reminders.sql',
       '0022_reminders_security.sql',
+      '0023_resync_next_event.sql',
     ]);
     expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
 
-    const down = await migrateDown(owner, 23);
+    const down = await migrateDown(owner, 24);
     expect(down.reverted).toEqual([
+      '0023_resync_next_event.sql',
       '0022_reminders_security.sql',
       '0021_reminders.sql',
       '0020_document_intelligence_security.sql',
@@ -79,7 +81,7 @@ describe('migrations (database-design §8)', () => {
     );
     expect(rows[0].n).toBe(0);
 
-    expect((await migrateUp(owner)).applied).toHaveLength(23);
+    expect((await migrateUp(owner)).applied).toHaveLength(24);
     expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
   });
 

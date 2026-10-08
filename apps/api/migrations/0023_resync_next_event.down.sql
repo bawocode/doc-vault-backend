@@ -1,0 +1,1 @@
+-- Data-only (re-sends documents to sync); nothing to undo.

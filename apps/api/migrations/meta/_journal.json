@@ -162,6 +162,13 @@
       "when": 1791473844973,
       "tag": "0022_reminders_security",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1791497716891,
+      "tag": "0023_resync_next_event",
+      "breakpoints": true
     }
   ]
 }

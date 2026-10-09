@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { allowedTypes, type DocType, FACT_KINDS, type FactKind, kindOf, TYPE_LABELS } from './catalog.js';
+import {
+  allowedTypes,
+  type DocType,
+  FACT_KINDS,
+  type FactKind,
+  hasEvidenceWording,
+  kindOf,
+  TYPE_LABELS,
+} from './catalog.js';
 import { locateQuote, type PageText } from './evidence.js';
 import { addDuration, amountsIn, datesIn, durationsIn } from './parse.js';
 
@@ -107,7 +115,10 @@ export interface AssembleInput {
 
 export interface Assembled {
   facts: Fact[];
-  dropped: { item: RawItem; reason: 'type_not_allowed' | 'quote_not_found' | 'duplicate' }[];
+  dropped: {
+    item: RawItem;
+    reason: 'type_not_allowed' | 'quote_not_found' | 'wording_not_found' | 'duplicate';
+  }[];
 }
 
 const REVIEW_AT = 0.7;
@@ -134,6 +145,11 @@ export function assemble(input: AssembleInput): Assembled {
     }
     const pageText = input.pages.find((p) => p.page === at.page)!.text;
     const quote = pageText.slice(at.start, at.end);
+    // An obligation must say what must be done; an item to review must mention what it is about.
+    if (!hasEvidenceWording(item.type, quote)) {
+      dropped.push({ item, reason: 'wording_not_found' });
+      continue;
+    }
     let confidence = at.match === 'exact' ? 0.75 : 0.6;
     let valueDate: string | null = null;
     let valueNum: number | null = null;

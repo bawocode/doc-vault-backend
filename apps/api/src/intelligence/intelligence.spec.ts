@@ -200,3 +200,51 @@ describe('assemble', () => {
     });
   });
 });
+
+describe('evidence wording for obligations and items to review', () => {
+  const page =
+    'We wish to clarify the situation regarding this payment. We sincerely apologize for the misunderstanding. ' +
+    "The Tenant must not sublet the property without the Landlord's written consent. " +
+    'Unless either party gives notice, this agreement will renew automatically for a further 12 months. ' +
+    "If you repay early, an early settlement fee of up to 58 days' interest may apply.";
+  const run = (items: { type: string; value: string; quote: string }[]) =>
+    assemble({ docType: 'other', items, pages: [{ page: 1, text: page }] });
+
+  it('drops labels the passage does not support (seen with the local model on a real letter)', () => {
+    const r = run([
+      {
+        type: 'obligation',
+        value: 'clarify',
+        quote: 'We wish to clarify the situation regarding this payment.',
+      },
+      {
+        type: 'notice_requirement',
+        value: 'apology',
+        quote: 'We sincerely apologize for the misunderstanding.',
+      },
+    ]);
+    expect(r.facts).toEqual([]);
+    expect(r.dropped.map((d) => d.reason)).toEqual(['wording_not_found', 'wording_not_found']);
+  });
+
+  it('keeps real obligations and review items', () => {
+    const r = run([
+      {
+        type: 'obligation',
+        value: 'no subletting',
+        quote: "The Tenant must not sublet the property without the Landlord's written consent.",
+      },
+      {
+        type: 'auto_renewal',
+        value: 'renews',
+        quote: 'this agreement will renew automatically for a further 12 months',
+      },
+      {
+        type: 'early_termination_fee',
+        value: 'early settlement',
+        quote: "an early settlement fee of up to 58 days' interest may apply",
+      },
+    ]);
+    expect(r.facts.map((f) => f.type)).toEqual(['obligation', 'auto_renewal', 'early_termination_fee']);
+  });
+});

@@ -4,7 +4,7 @@
  * never invents categories. Review items are a fixed, reviewable list.
  */
 /** Bump when the catalogue, schema or prompt change: documents are re-extracted (user-touched facts kept). */
-export const EXTRACTOR_VERSION = 2; // 2: places (addresses)
+export const EXTRACTOR_VERSION = 3; // 2: places (addresses); 3: evidence wording for obligations and review items
 
 export const DOC_TYPES = [
   'lease',
@@ -375,4 +375,39 @@ export function noteFor(kind: string, type: string): string | null {
     return REVIEW_NOTES[type] ?? 'Potentially important: worth reading this passage.';
   if (kind === 'obligation') return 'This document says you must do this.';
   return null;
+}
+
+/**
+ * Wording an obligation or item to review must contain (every pattern in its list). The local model
+ * labels ordinary sentences ("We sincerely apologise…") as obligations or review items; the quote is
+ * genuine but the label isn't, so items whose passage lacks the wording are dropped, like an unfound
+ * quote. Types not listed here are kept.
+ */
+export const EVIDENCE_WORDING: Record<string, RegExp[]> = {
+  obligation: [
+    /\b(must|shall|required|requires|agree[sd]? to|undertakes? to|obliged|obligation|responsible for|need to|needs to|has to|have to|will (pay|provide|give|notify|keep|return|maintain|repay|inform|tell))\b/i,
+  ],
+  auto_renewal: [/renew|roll(s|ed)? over|continue[sd]? automatically|automatic/i],
+  early_termination_fee: [
+    /early|terminat|cancel|break|exit|settle|end (this|the)/i,
+    /fee|charge|cost|penalt|pay|interest/i,
+  ],
+  notice_requirement: [/notice|notify|notif/i],
+  non_compete: [/compet/i],
+  non_solicit: [/solicit|poach|entice/i],
+  price_increase: [
+    /increase|rise|raise|adjust|index|uplift|review/i,
+    /price|rent|fee|premium|charge|cost|rate|payment/i,
+  ],
+  liability_limit: [/liab/i],
+  confidentiality: [/confidential|disclos/i],
+  late_fee: [/late|overdue|arrears|after the due|not (paid|received)/i, /fee|charge|interest|penalt|cost/i],
+  deposit_conditions: [/deposit/i],
+  exclusivity: [/exclusiv/i],
+  arbitration: [/arbitrat/i],
+};
+
+/** True when the passage has the wording its type needs (or the type needs none). */
+export function hasEvidenceWording(type: string, quote: string): boolean {
+  return (EVIDENCE_WORDING[type] ?? []).every((re) => re.test(quote));
 }

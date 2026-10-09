@@ -24,6 +24,33 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Ads, Premium and crash reports (2026-10-09, branches `feature-ads-premium`)
+
+Your decisions: a one-time Premium purchase (about $5) removes ads; banners on list screens only; personalised ads with Google's consent form; purchases verified by the server. Setup steps for your accounts are in `docs/monetization-setup.md`.
+
+- **Backend:**
+  - `purchases` table (RLS; a Play token links to one account through a unique index); `users.plan` free | premium.
+  - `GET /v1/billing/config` gives the product id plus a per-account key that the app attaches to the purchase.
+  - `POST /v1/billing/google-play/verify` checks the token with the Google Play Developer API (service-account key file), records it, sets Premium, acknowledges it and writes an audit entry. It's idempotent, so restores work. Pending payments stay free; cancelled purchases, another account's purchase, or a token already in use are refused.
+  - A fake verifier is used in development and tests, and refused in production. Google service-account sign-in is shared with push.
+- **App (Android):**
+  - AdMob banners for free accounts under Library, a category, Favourites, the Categories grid and Search results, never under an open document. Google's consent form (UMP) runs first; the ads SDK starts only when a banner is about to show.
+  - Play Billing 9 "Remove ads", with Restore purchase, a silent re-check after sync, and a debug-only simulated purchase.
+  - Profile: Premium status, Ad privacy choices (where required), Send crash reports.
+  - Crashlytics only with `google-services.json`, never in debug builds, with no user id or email attached.
+  - iOS: no-ops for now.
+
+**Verification.**
+- Backend: unit 132, integration 27 files / 174 tests (new billing tests: config key, pending → purchased + acknowledged, restore idempotent, other account 403, token in use 409, cancelled/invalid/unknown product refused), contracts OK.
+- App: 229 tests (Premium flow with a fake store), iOS compiles, APK builds.
+- Emulator, against the dev stack:
+  - Profile shows "Remove ads", with no price because the app isn't listed on Play. Restore → "No purchase found…".
+  - Debug simulate purchase → the server recorded it, the plan is premium, and Profile showed "Premium · no ads" and Plan "Premium".
+  - The consent check ran and the ads SDK started, but the test banner failed with a network error: the emulator can't resolve Google's hostnames on this IPv6-only network. It's not verified on a device yet.
+  - Startup was slow enough under load to trigger an "isn't responding" dialog once. The main-thread trace showed ordinary composition, not a hang. The test account was reset to Free afterwards.
+
+**Not done.** Play real-time developer notifications (refunds don't remove Premium automatically). iOS ads, purchases and crash reports. Real ad ids, the Play product, the service account and `google-services.json` all need your accounts.
+
 ## Document Intelligence P4: Actions, plus the evidence-wording check (2026-10-09, branches `feature-document-intelligence`)
 
 - **Evidence wording (before P4, on your go-ahead).**

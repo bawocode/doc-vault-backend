@@ -47,6 +47,20 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...valid, NODE_ENV: 'development' }).JWT_PRIVATE_KEYS).toBeUndefined();
   });
 
+  it('the fake purchase verifier: refused in production, allowed on the shared test server only', () => {
+    const prod = {
+      ...valid,
+      NODE_ENV: 'production',
+      JWT_PRIVATE_KEYS: '{"keys":[]}',
+      JWT_ACTIVE_KID: 'k',
+      SUMMARIES_ENABLED: 'false',
+      EMBEDDINGS_ENABLED: 'false',
+    };
+    expect(() => loadEnv(prod)).toThrow(/BILLING_VERIFIER/);
+    expect(() => loadEnv({ ...prod, DEPLOY_ENV: 'staging' })).toThrow(/BILLING_VERIFIER/);
+    expect(loadEnv({ ...prod, DEPLOY_ENV: 'test' }).BILLING_VERIFIER).toBe('fake');
+  });
+
   it('rejects a short OTP pepper', () => {
     expect(() => loadEnv({ ...valid, OTP_PEPPER: 'short' })).toThrow(/OTP_PEPPER/);
   });

@@ -1,0 +1,28 @@
+# HTTPS for the test server (Let's Encrypt certificates, renewed automatically).
+{
+	email {$ACME_EMAIL:admin@example.invalid}
+}
+
+{$API_HOST} {
+	encode gzip
+	reverse_proxy api:3000 {
+		# Server-sent events (live updates, Ask streaming) must not be buffered.
+		flush_interval -1
+	}
+}
+
+# Presigned upload/download URLs point here (S3_PUBLIC_ENDPOINT).
+{$S3_HOST} {
+	request_body {
+		max_size 200MB
+	}
+	reverse_proxy seaweedfs:8333
+}
+
+# Sign-in code inbox for testers when no email provider is set (password-protected).
+{$MAIL_HOST} {
+	basic_auth {
+		{$MAIL_USER} {$MAIL_PASSWORD_HASH}
+	}
+	reverse_proxy mailpit:8025
+}

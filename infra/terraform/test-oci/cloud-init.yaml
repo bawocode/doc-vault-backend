@@ -1,0 +1,44 @@
+#cloud-config
+# DocVault test server bootstrap (Ubuntu 24.04, ARM). Runs once at first boot.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - docker-buildx
+  - rsync
+  - fail2ban
+  - unattended-upgrades
+  - iptables-persistent
+
+users:
+  - default
+  - name: deploy
+    groups: [docker]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${deploy_ssh_public_key}
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-docvault.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  - path: /etc/cron.d/docvault-backup
+    content: |
+      # Nightly database dump, 7 days kept (infra/test/backup.sh).
+      30 3 * * * deploy /home/deploy/docvault/infra/test/backup.sh >> /var/log/docvault-backup.log 2>&1
+
+runcmd:
+  # Oracle's Ubuntu images reject everything but SSH in iptables, on top of the security list.
+  - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+  - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+  - netfilter-persistent save
+  - systemctl enable --now docker fail2ban
+  - systemctl reload ssh
+  - fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - install -d -o deploy -g deploy -m 700 /opt/docvault
+  - install -d -o deploy -g deploy -m 755 /home/deploy/docvault
+  - touch /var/log/docvault-backup.log && chown deploy /var/log/docvault-backup.log

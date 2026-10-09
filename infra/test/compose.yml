@@ -1,0 +1,197 @@
+# DocVault test server (docs/test-environment.md): the whole stack on one free Oracle Cloud ARM VM.
+# Production build with real (small, CPU) models. Secrets come from /opt/docvault/.env, written once by
+# init-server.sh on the server; nothing secret is in this file or the repository.
+#   docker compose -f infra/test/compose.yml --env-file /opt/docvault/.env up -d
+name: docvault-test
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DEPLOY_ENV: test
+  PUBLIC_BASE_URL: https://${API_HOST}
+  TRUST_PROXY: "1"
+  DATABASE_URL_APP: postgres://docvault_api:${DB_API_PASSWORD}@postgres:5432/docvault
+  DATABASE_URL_WORKER: postgres://docvault_worker_login:${DB_WORKER_PASSWORD}@postgres:5432/docvault
+  DATABASE_URL_MAINT: postgres://docvault_maint_login:${DB_MAINT_PASSWORD}@postgres:5432/docvault
+  DATABASE_URL_OWNER: postgres://docvault_owner:${DB_OWNER_PASSWORD}@postgres:5432/docvault
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_PUBLIC_ENDPOINT: https://${S3_HOST}
+  S3_REGION: us-east-1
+  S3_BUCKET: docvault
+  S3_ACCESS_KEY_ID: docvault
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET}
+  S3_FORCE_PATH_STYLE: "true"
+  OTP_PEPPER: ${OTP_PEPPER}
+  JWT_PRIVATE_KEYS: ${JWT_PRIVATE_KEYS}
+  JWT_ACTIVE_KID: ${JWT_ACTIVE_KID}
+  GOTENBERG_URL: http://gotenberg:3000
+  # Small open models on CPU (as on the dev Mac): slow but free.
+  AI_PROVIDER: openai-compatible
+  AI_BASE_URL: http://llm:8080
+  AI_MODEL: qwen3-4b
+  AI_EXTRA_BODY: '{"chat_template_kwargs":{"enable_thinking":false}}'
+  AI_SUMMARY_TIMEOUT_MS: "240000"
+  AI_EXTRACT_TIMEOUT_MS: "600000"
+  AI_ANSWER_TIMEOUT_MS: "240000"
+  SUMMARISE_CONCURRENCY: "1"
+  EXTRACT_CONCURRENCY: "1"
+  EMBED_PROVIDER: openai-compatible
+  EMBED_BASE_URL: http://embed:8080
+  EMBED_MODEL: qwen3-embedding-0.6b
+  # Sign-in codes: Resend when a key is set, otherwise the Mailpit inbox at https://${MAIL_HOST}.
+  MAIL_TRANSPORT: ${MAIL_TRANSPORT:-smtp}
+  SMTP_URL: smtp://mailpit:1025
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  MAIL_FROM: ${MAIL_FROM:-DocVault test <no-reply@docvault.test>}
+  # The debug app's "simulate purchase" (DEPLOY_ENV=test only; refused in production).
+  BILLING_VERIFIER: fake
+
+services:
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      API_HOST: ${API_HOST}
+      S3_HOST: ${S3_HOST}
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_USER: ${MAIL_USER:-tester}
+      MAIL_PASSWORD_HASH: ${MAIL_PASSWORD_HASH}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [api]
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD}
+      POSTGRES_DB: docvault
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_API_PASSWORD: ${DB_API_PASSWORD}
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD}
+      DB_MAINT_PASSWORD: ${DB_MAINT_PASSWORD}
+    command: ["postgres", "-c", "shared_buffers=1GB", "-c", "max_connections=100"]
+    shm_size: 1g
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d docvault"]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 30
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.48
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=0", "-master.volumeSizeLimitMB=1024"]
+    volumes:
+      - s3data:/data
+      - /opt/docvault/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 5s
+      retries: 40
+
+  storage-init:
+    image: chrislusf/seaweedfs:4.48
+    depends_on: { seaweedfs: { condition: service_healthy } }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 | grep -qw docvault || echo 's3.bucket.create -name docvault' | weed shell -master=seaweedfs:9333
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.31
+    restart: unless-stopped
+
+  gotenberg:
+    image: gotenberg/gotenberg:8.37.0-libreoffice
+    restart: unless-stopped
+    command: ["gotenberg", "--api-timeout=150s", "--libreoffice-restart-after=50", "--webhook-disable"]
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command: ["-m", "/models/Qwen3-4B-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-np", "1", "--cache-ram", "0", "-t", "3", "--jinja", "--alias", "qwen3-4b"]
+    mem_limit: 5g
+    volumes: ["/opt/docvault/models:/models:ro"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      retries: 40
+
+  embed:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command: ["-m", "/models/Qwen3-Embedding-0.6B-Q8_0.gguf", "--embedding", "--pooling", "last", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-np", "4", "-b", "2048", "-ub", "2048", "--cache-ram", "0", "-t", "1", "--alias", "qwen3-embedding-0.6b"]
+    mem_limit: 3g
+    volumes: ["/opt/docvault/models:/models:ro"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      retries: 40
+
+  migrate:
+    build: { context: ../.., dockerfile: apps/api/Dockerfile }
+    image: docvault-api:test
+    environment: { <<: *app-env, ROLE: migrate }
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    image: docvault-api:test
+    restart: unless-stopped
+    environment: { <<: *app-env, ROLE: api, PORT: "3000" }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      seaweedfs: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      retries: 30
+
+  worker:
+    image: docvault-api:test
+    restart: unless-stopped
+    environment: { <<: *app-env, ROLE: worker, METRICS_PORT: "9465" }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  pyworker:
+    build: { context: ../../apps/worker }
+    image: docvault-pyworker:test
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL_WORKER: postgres://docvault_worker_login:${DB_WORKER_PASSWORD}@postgres:5432/docvault
+      GOTENBERG_URL: http://gotenberg:3000
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: us-east-1
+      S3_BUCKET: docvault
+      S3_ACCESS_KEY_ID: docvault
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET}
+      WORKER_CONCURRENCY: "2"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  s3data:
+  caddy-data:

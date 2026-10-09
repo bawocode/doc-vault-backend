@@ -9,6 +9,11 @@ const url = z.string().url();
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    /**
+     * Which deployment this is. `test` is the shared test server (production build, real models) where
+     * the debug app's simulated purchase must work, so only the fake purchase verifier is allowed there.
+     */
+    DEPLOY_ENV: z.enum(['local', 'test', 'staging', 'production']).default('local'),
     ROLE: z.enum(['api', 'worker', 'migrate']).default('api'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
@@ -208,7 +213,7 @@ export const envSchema = z
         message: 'required when BILLING_VERIFIER=google',
       });
     }
-    if (env.NODE_ENV === 'production' && env.BILLING_VERIFIER === 'fake') {
+    if (env.NODE_ENV === 'production' && env.BILLING_VERIFIER === 'fake' && env.DEPLOY_ENV !== 'test') {
       ctx.addIssue({
         code: 'custom',
         path: ['BILLING_VERIFIER'],

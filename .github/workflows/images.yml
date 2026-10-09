@@ -1,0 +1,31 @@
+name: images
+# The deployable images build (x86 here; the test server builds the same Dockerfiles on ARM).
+on:
+  pull_request:
+    paths: ['apps/**', 'packages/contracts/**', 'pnpm-lock.yaml', 'infra/test/**', '.github/workflows/images.yml']
+  push:
+    branches: [main]
+permissions: { contents: read }
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: API / Node worker image
+        run: docker build -f apps/api/Dockerfile -t docvault-api:ci .
+      - name: The image starts and finds its migrations and runtime dependencies
+        run: |
+          docker run --rm docvault-api:ci node -e "
+            const fs=require('fs');
+            if(!fs.existsSync('/app/migrations')) throw new Error('migrations missing');
+            require.resolve('@docvault/contracts/openapi-validator', {paths:['/app']});"
+      - name: Python worker image
+        run: docker build -t docvault-pyworker:ci apps/worker
+      - name: Test compose file is valid
+        run: |
+          printf 'API_HOST=a\nS3_HOST=b\nMAIL_HOST=c\nDB_SUPERUSER_PASSWORD=x\nDB_OWNER_PASSWORD=x\nDB_API_PASSWORD=x\nDB_WORKER_PASSWORD=x\nDB_MAINT_PASSWORD=x\nS3_SECRET=x\nOTP_PEPPER=x\nJWT_ACTIVE_KID=x\nJWT_PRIVATE_KEYS=x\nMAIL_PASSWORD_HASH=x\n' > /tmp/ci.env
+          docker compose -f infra/test/compose.yml --env-file /tmp/ci.env config -q

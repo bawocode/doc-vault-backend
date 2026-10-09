@@ -1,0 +1,48 @@
+name: deploy-test
+# Deploys main to the free test server (docs/test-environment.md) after the api workflow passes, or by
+# hand (Actions → deploy-test → Run workflow). The server builds the images itself; nothing is pushed to
+# a registry. Skips quietly until the TEST_* secrets exist.
+on:
+  workflow_run:
+    workflows: [api]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: deploy-test, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    environment: test
+    env:
+      TEST_HOST: ${{ secrets.TEST_HOST }}
+    steps:
+      - name: Not set up yet
+        if: env.TEST_HOST == ''
+        run: echo "::notice::TEST_HOST is not set; see docs/test-environment.md. Skipping." 
+
+      - uses: actions/checkout@v7
+        if: env.TEST_HOST != ''
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: SSH key
+        if: env.TEST_HOST != ''
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.TEST_SSH_KEY }}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "${{ secrets.TEST_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Copy the code to the server
+        if: env.TEST_HOST != ''
+        run: |
+          rsync -az --delete -e "ssh -i ~/.ssh/deploy" \
+            --exclude .git --exclude node_modules --exclude .venv --exclude '**/dist' \
+            --exclude 'infra/terraform' --exclude '.env*' \
+            ./ "deploy@$TEST_HOST:/home/deploy/docvault/"
+
+      - name: Build, migrate, restart, wait until healthy
+        if: env.TEST_HOST != ''
+        run: ssh -i ~/.ssh/deploy "deploy@$TEST_HOST" 'bash /home/deploy/docvault/infra/test/deploy.sh'

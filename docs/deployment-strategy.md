@@ -1,5 +1,7 @@
 # DocVault — Deployment Strategy
 
+> **Superseded in part by `docs/plans/deployment-plan.md` (Stage 12, 2026-10-09):** model hosting, sizing for 10k → 1M users, costs and the step-by-step path to production.
+
 Status: **Phase 2, for approval.** This is a recommendation, not a verified setup. **Nothing is provisioned, and nothing that costs money will be created without your explicit approval.** The hosting choice (OQ-19) is confirmed at Stage 12, though staging can come earlier if you want dogfooding after the MVP line.
 
 ## 1. Deployable units

@@ -24,6 +24,23 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Stage 12 (part 1): plan, and a free test environment (2026-10-09, branches `stage-12-release`)
+
+- **Plan:** `docs/plans/deployment-plan.md`. Your decisions: AWS London; own L4 GPUs + Bedrock fallback; Android and iOS together; staging up to ≈$350/month once you create the AWS account.
+- **Free test environment** (your decisions: Oracle Cloud Always Free; CI builds on the server). Setup steps are in `docs/test-environment.md`.
+  - Terraform (`infra/terraform/test-oci`) creates the ARM VM (4 OCPU / 24 GB / 200 GB), network and cloud-init.
+  - `infra/test/compose.yml` runs the whole stack, including the small Qwen models, behind Caddy HTTPS on sslip.io. `init-server.sh` generates every secret on the server; `deploy.sh` builds, migrates and waits until healthy.
+  - CI: `deploy-test` (after `api` passes on main, or by hand) and `images`; mobile `test-apk`.
+- **Fix found on the way:** `@docvault/contracts` and its `ajv` validator were dev-only dependencies, but the worker uses them at runtime, so a production image's worker would have crashed at start. They are runtime dependencies now.
+- **`DEPLOY_ENV`** (local | test | staging | production): the test server keeps production settings and allows only the fake purchase verifier.
+
+**Verification.**
+- `terraform validate` and `fmt` OK.
+- Compose config and Caddyfile valid.
+- The image's build steps run on the host: a production install with dist and migrations, `ROLE=migrate` applied, and the worker started.
+- API unit 133, lint, format and typecheck OK.
+- Not run: `docker build` (build containers on this Mac have no IPv4 route; the `images` workflow and the server will build them); `terraform apply` (needs your Oracle account); the CI workflows (they run on GitHub after a push).
+
 ## Ads, Premium and crash reports (2026-10-09, branches `feature-ads-premium`)
 
 Your decisions: a one-time Premium purchase (about $5) removes ads; banners on list screens only; personalised ads with Google's consent form; purchases verified by the server. Setup steps for your accounts are in `docs/monetization-setup.md`.

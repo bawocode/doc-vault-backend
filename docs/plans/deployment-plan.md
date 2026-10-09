@@ -248,6 +248,29 @@ Each step lists its owner. **You** marks the steps that need your accounts, mone
 4. **Launch scope:** Android first (recommended), or wait for iOS.
 5. **Domain name**, and who signs the legal documents.
 
+### Decisions (2026-10-09, yours)
+
+- **Cloud:** AWS, eu-west-2 (London).
+- **Models:** self-hosted Qwen3 on L4 GPUs in your account, with Claude Haiku 4.5 on Amazon Bedrock as a budget-capped fallback for interactive requests.
+- **Launch:** **Android and iOS together.**
+- **Budget:** staging up to ≈$350/month may be created once you've set up the AWS account. Production needs a separate go-ahead.
+
+#### What launching iOS at the same time adds
+
+| Work | Owner | Notes |
+|---|---|---|
+| Apple Developer Program ($99/year), App Store Connect app, APNs key uploaded to Firebase | **You** | |
+| **Sign in with Apple** | me | App Store guideline 4.8: required when Google sign-in is offered. The backend part exists since Stage 9 but waits for the Apple account. |
+| AdMob + UMP consent, and App Tracking Transparency prompt for personalised ads | me | iOS SDKs in the Xcode project |
+| StoreKit 2 "Remove ads" + **server verification of App Store transactions** (App Store Server API; `purchases.platform` gains `app_store`) | me | an App Store in-app product with the same price tier |
+| Crashlytics (iOS), with the same "Send crash reports" setting | me | |
+| iOS device features (folder import, reminders, background uploads) that are no-ops today | me | scoped with you; some are Android-only by design |
+| A macOS build runner (GitHub-hosted macOS runner or Codemagic) | me, **your approval for the cost** | this Intel Mac can't run the iOS simulator; CI builds, tests and uploads to TestFlight |
+| VoiceOver accessibility pass on a real iPhone | **You** (or a tester) | |
+| App Store privacy labels, review notes, screenshots | **You** + me | |
+
+**Timeline with iOS: ≈8–9 weeks to production**, instead of ≈6. The extra weeks run in parallel with staging, and App Store review time is on top.
+
 ## Sources (prices checked 2026-10-09)
 
 - AWS g6.xlarge (L4) on-demand: [doit.com](https://www.doit.com/compute/spot/us-east-1/g6.4xlarge)

@@ -149,3 +149,64 @@ export class IntelligenceQueryDto {
   @IsBoolean()
   includeDismissed?: boolean;
 }
+
+export class ContactDto {
+  @ApiProperty({ enum: ['email', 'phone', 'address'] }) kind!: string;
+  @ApiProperty({ example: 'lettings@brightway.example' }) value!: string;
+  @ApiProperty({ format: 'uuid' }) documentId!: string;
+  @ApiProperty() documentTitle!: string;
+  @ApiProperty() page!: number;
+  @ApiProperty() charStart!: number;
+  @ApiProperty() charEnd!: number;
+  @ApiProperty({ description: 'The text around it' }) quote!: string;
+}
+
+export class ContactListDto {
+  @ApiProperty() entityName!: string;
+  @ApiProperty({ type: [ContactDto], description: 'Closest to the name first' }) items!: ContactDto[];
+}
+
+export class CompareRowDto {
+  @ApiProperty() type!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: FactDto, nullable: true }) before!: FactDto | null;
+  @ApiProperty({ type: FactDto, nullable: true }) after!: FactDto | null;
+  @ApiProperty() changed!: boolean;
+}
+
+export class DocumentRefDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+
+export class CompareDto {
+  @ApiProperty({ type: DocumentRefDto }) document!: DocumentRefDto;
+  @ApiProperty({
+    type: DocumentRefDto,
+    nullable: true,
+    description: 'Same type, same counterparty, older; null when there is none',
+  })
+  previous!: DocumentRefDto | null;
+  @ApiProperty({ type: [CompareRowDto] }) rows!: CompareRowDto[];
+}
+
+export const DRAFT_PURPOSES = ['renewal', 'notice', 'question'] as const;
+
+export class DraftEmailRequestDto {
+  @ApiProperty({
+    enum: DRAFT_PURPOSES,
+    description: 'renewal: ask to renew; notice: give notice to end; question: ask about the document',
+  })
+  @IsIn(DRAFT_PURPOSES)
+  purpose!: (typeof DRAFT_PURPOSES)[number];
+}
+
+export class DraftEmailDto {
+  @ApiProperty() subject!: string;
+  @ApiProperty() body!: string;
+  @ApiProperty({ nullable: true, type: String, description: "The counterparty's email, if one was found" })
+  to!: string | null;
+  @ApiProperty({ nullable: true, type: String }) recipientName!: string | null;
+  @ApiProperty({ description: 'Always true: shown as "AI draft · check before sending"' }) aiDraft!: boolean;
+}

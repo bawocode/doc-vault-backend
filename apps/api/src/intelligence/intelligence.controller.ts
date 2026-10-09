@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { LIMITS, RateLimit } from '../common/rate-limit.guard.js';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser } from '../auth/auth.guard.js';
 import {
+  CompareDto,
+  ContactListDto,
+  DraftEmailDto,
+  DraftEmailRequestDto,
   FactDto,
   FactSearchQueryDto,
   FactSearchResponseDto,
@@ -10,6 +14,7 @@ import {
   IntelligenceQueryDto,
   UpdateFactDto,
 } from './intelligence.dto.js';
+import { ActionsService } from './actions/actions.service.js';
 import { FactSearchService } from './query/fact-search.service.js';
 import { IntelligenceReadService } from './intelligence.read.service.js';
 
@@ -20,7 +25,38 @@ export class IntelligenceController {
   constructor(
     private readonly intel: IntelligenceReadService,
     private readonly facts: FactSearchService,
+    private readonly actions: ActionsService,
   ) {}
+
+  /** Find contact: emails, phones and addresses found across the documents this party appears in. */
+  @Get('entities/:id/contacts')
+  @ApiOkResponse({ type: ContactListDto })
+  contacts(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<ContactListDto> {
+    return this.actions.contacts(user.id, id);
+  }
+
+  /** Compare with previous: the older version (same type, same counterparty), fact by fact. */
+  @Get('documents/:id/compare')
+  @ApiOkResponse({ type: CompareDto })
+  compare(@CurrentUser() user: AuthUser, @Param('id', new ParseUUIDPipe()) id: string): Promise<CompareDto> {
+    return this.actions.compare(user.id, id);
+  }
+
+  /** An AI draft email from the document's facts. Returned to the phone; DocVault never sends it. */
+  @RateLimit(LIMITS.draft)
+  @Post('documents/:id/draft-email')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DraftEmailDto })
+  draftEmail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: DraftEmailRequestDto,
+  ): Promise<DraftEmailDto> {
+    return this.actions.draftEmail(user.id, id, body.purpose);
+  }
 
   /**
    * "Find anything": answers and matches from extracted facts, each with its passage. Fast (rules);

@@ -3,6 +3,7 @@ import type { AnswerInput } from '../answers/answer.prompt.js';
 import { fakeAnswer, fakeTokens } from './fake-answer.js';
 import { fakeExtract } from './fake-extract.js';
 import { parseQuery } from '../intelligence/query/parse-query.js';
+import { type DraftFacts, fakeDraft } from '../intelligence/actions/draft.prompt.js';
 import {
   AiError,
   type CallOpts,
@@ -70,6 +71,16 @@ export class FakeChatModel implements ChatModel {
         text,
         model: 'fake-planner-1',
         usage: { inputTokens: 50, outputTokens: Math.ceil(text.length / 4) },
+        latencyMs: Date.now() - started,
+        costMicros: 0,
+      };
+    }
+    if (req.task === 'draft') {
+      const text = JSON.stringify(fakeDraft(req.input as DraftFacts));
+      return {
+        text,
+        model: 'fake-drafter-1',
+        usage: { inputTokens: 120, outputTokens: Math.ceil(text.length / 4) },
         latencyMs: Date.now() - started,
         costMicros: 0,
       };

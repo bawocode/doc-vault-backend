@@ -58,4 +58,5 @@ export const LIMITS = {
   similar: { name: 'similar', max: 60, windowSeconds: 60 },
   devices: { name: 'devices', max: 60, windowSeconds: 60 },
   highlights: { name: 'highlights', max: 120, windowSeconds: 60 }, // colour and note edits
+  draft: { name: 'draft', max: 10, windowSeconds: 60 }, // a model call per draft
 } satisfies Record<string, RouteLimit>;

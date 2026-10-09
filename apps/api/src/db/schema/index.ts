@@ -8,3 +8,4 @@ export * from './passkeys.js';
 export * from './research.js';
 export * from './annotations.js';
 export * from './intelligence.js';
+export * from './billing.js';

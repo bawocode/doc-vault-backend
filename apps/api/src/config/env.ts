@@ -183,6 +183,12 @@ export const envSchema = z
     // --- mail (OQ-5: SMTP covers Mailpit locally and SES/Postmark SMTP; `resend` is the HTTP adapter)
     MAIL_TRANSPORT: z.enum(['smtp', 'resend']).default('smtp'),
     SMTP_URL: url.default('smtp://localhost:51025'),
+    /** Premium: who checks Play purchases (fake = development and tests only). */
+    BILLING_VERIFIER: z.enum(['fake', 'google']).default('fake'),
+    PLAY_PACKAGE_NAME: z.string().default('app.docvault'),
+    /** Service-account key file with Play Console "View financial data / Manage orders" access. */
+    PLAY_SERVICE_ACCOUNT_FILE: z.string().optional(),
+    PREMIUM_PRODUCT_ID: z.string().default('premium_lifetime'),
     MAIL_FROM: z.string().default('DocVault <no-reply@docvault.local>'),
     RESEND_API_KEY: z.string().optional(),
     RESEND_BASE_URL: url.default('https://api.resend.com'),
@@ -193,6 +199,20 @@ export const envSchema = z
         code: 'custom',
         path: ['FCM_SERVICE_ACCOUNT_FILE'],
         message: 'required when PUSH_PROVIDER=fcm',
+      });
+    }
+    if (env.BILLING_VERIFIER === 'google' && !env.PLAY_SERVICE_ACCOUNT_FILE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PLAY_SERVICE_ACCOUNT_FILE'],
+        message: 'required when BILLING_VERIFIER=google',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.BILLING_VERIFIER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BILLING_VERIFIER'],
+        message: 'the fake purchase verifier must not be used in production',
       });
     }
     if (env.MAIL_TRANSPORT === 'resend' && !env.RESEND_API_KEY) {

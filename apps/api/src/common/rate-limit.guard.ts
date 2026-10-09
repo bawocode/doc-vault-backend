@@ -59,4 +59,5 @@ export const LIMITS = {
   devices: { name: 'devices', max: 60, windowSeconds: 60 },
   highlights: { name: 'highlights', max: 120, windowSeconds: 60 }, // colour and note edits
   draft: { name: 'draft', max: 10, windowSeconds: 60 }, // a model call per draft
+  billing: { name: 'billing', max: 30, windowSeconds: 60 }, // purchase checks with the store
 } satisfies Record<string, RouteLimit>;

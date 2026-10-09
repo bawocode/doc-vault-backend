@@ -47,11 +47,15 @@ describe('migrations (database-design §8)', () => {
       '0022_reminders_security.sql',
       '0023_resync_next_event.sql',
       '0024_fact_kind_place.sql',
+      '0025_purchases.sql',
+      '0026_purchases_security.sql',
     ]);
     expect((await migrateUp(owner)).applied).toEqual([]); // idempotent
 
-    const down = await migrateDown(owner, 25);
+    const down = await migrateDown(owner, 27);
     expect(down.reverted).toEqual([
+      '0026_purchases_security.sql',
+      '0025_purchases.sql',
       '0024_fact_kind_place.sql',
       '0023_resync_next_event.sql',
       '0022_reminders_security.sql',
@@ -83,7 +87,7 @@ describe('migrations (database-design §8)', () => {
     );
     expect(rows[0].n).toBe(0);
 
-    expect((await migrateUp(owner)).applied).toHaveLength(25);
+    expect((await migrateUp(owner)).applied).toHaveLength(27);
     expect((await migrationStatus(owner)).every((m) => m.applied)).toBe(true);
   });
 

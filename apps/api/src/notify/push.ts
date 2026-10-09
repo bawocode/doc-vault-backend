@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
-import { importPKCS8, SignJWT } from 'jose';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
+import { GoogleAccessToken, type ServiceAccount } from '../infra/google-auth.js';
 
 export interface PushMessage {
   title: string;
@@ -32,13 +32,6 @@ export class LogPushSender implements PushSender {
   }
 }
 
-interface ServiceAccount {
-  project_id: string;
-  client_email: string;
-  private_key: string;
-  token_uri?: string;
-}
-
 /**
  * Firebase Cloud Messaging HTTP v1 (PUSH_PROVIDER=fcm). Free; reaches Android directly and iOS through
  * the APNs key uploaded to Firebase. Authenticates with a service-account key read from a local file
@@ -46,14 +39,20 @@ interface ServiceAccount {
  */
 export class FcmPushSender implements PushSender {
   private readonly account: ServiceAccount;
-  private token: { value: string; expiresAt: number } | null = null;
+  private readonly auth: GoogleAccessToken;
 
   constructor(
     accountJson: string,
     private readonly fetchImpl: typeof fetch = fetch,
-    private readonly now: () => number = Date.now,
+    now: () => number = Date.now,
   ) {
     this.account = JSON.parse(accountJson) as ServiceAccount;
+    this.auth = new GoogleAccessToken(
+      this.account,
+      'https://www.googleapis.com/auth/firebase.messaging',
+      fetchImpl,
+      now,
+    );
   }
 
   async send(token: string, platform: 'android' | 'ios', message: PushMessage): Promise<PushResult> {
@@ -85,28 +84,8 @@ export class FcmPushSender implements PushSender {
     throw new Error(`push provider returned ${res.status}`);
   }
 
-  private async accessToken(): Promise<string> {
-    if (this.token && this.token.expiresAt - 60_000 > this.now()) return this.token.value;
-    const tokenUri = this.account.token_uri ?? 'https://oauth2.googleapis.com/token';
-    const iat = Math.floor(this.now() / 1000);
-    const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/firebase.messaging' })
-      .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
-      .setIssuer(this.account.client_email)
-      .setSubject(this.account.client_email)
-      .setAudience(tokenUri)
-      .setIssuedAt(iat)
-      .setExpirationTime(iat + 3600)
-      .sign(await importPKCS8(this.account.private_key, 'RS256'));
-    const res = await this.fetchImpl(tokenUri, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) throw new Error(`push auth returned ${res.status}`);
-    const body = (await res.json()) as { access_token: string; expires_in: number };
-    this.token = { value: body.access_token, expiresAt: this.now() + body.expires_in * 1000 };
-    return this.token.value;
+  private accessToken(): Promise<string> {
+    return this.auth.get();
   }
 }
 

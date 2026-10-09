@@ -16,6 +16,13 @@ import request from 'supertest';
 import { CapturingMailer, createTestApp, createTestWorker, signIn, type SignedIn } from './support/app.js';
 import { startInfra, type TestInfra } from './support/containers.js';
 import { parseSse, seedReadDocument, type SseEvent, until } from './support/seed.js';
+import { vi } from 'vitest';
+import { ENV } from '../src/config/config.module.js';
+import type { Env } from '../src/config/env.js';
+import { DbService } from '../src/db/db.service.js';
+import { FakeReranker, type Reranker } from '../src/search/rerank.js';
+import { RetrievalService } from '../src/search/retrieval.service.js';
+import { VectorIndex } from '../src/search/vector-index.js';
 
 const LEASE = [
   'Rent\r\nThe rent is £1,250 per month, payable in advance by standing order. Late payments accrue interest at two percent per month.',
@@ -41,6 +48,7 @@ describe('Ask with verified citations (Stage 6)', () => {
   let lease: string;
   let policy: string;
   let manual: string;
+  let bobLease: string;
   const mailer = new CapturingMailer();
   const api = () => request(app.getHttpServer());
 
@@ -122,7 +130,7 @@ describe('Ask with verified citations (Stage 6)', () => {
     lease = await seedReadDocument(ctx, alice, 'lease.pdf', LEASE);
     policy = await seedReadDocument(ctx, alice, 'home-insurance.pdf', POLICY);
     manual = await seedReadDocument(ctx, alice, 'nova-manual.pdf', MANUAL);
-    await seedReadDocument(ctx, bob, 'bob-lease.pdf', [
+    bobLease = await seedReadDocument(ctx, bob, 'bob-lease.pdf', [
       'Rent\r\nBob pays rent of £900 per month to his landlord.',
     ]);
     for (const [who, n] of [
@@ -203,6 +211,77 @@ describe('Ask with verified citations (Stage 6)', () => {
     expect(saved.messages).toHaveLength(4);
     const retrieved = saved.messages[3]!.retrieved.map((r) => r.chunkId);
     for (const c of firstChunks) expect(retrieved).toContain(c);
+  });
+
+  it('follow-ups are searched as a standalone query (QUERY_REWRITE=heuristic)', async () => {
+    const retrieval = app.get(RetrievalService);
+    const spy = vi.spyOn(retrieval, 'retrieve');
+    try {
+      const id = await conversation(bob);
+      await ask(bob, id, 'How much is the rent on my flat?');
+      await ask(bob, id, 'and who do I pay it to?');
+      const queries = spy.mock.calls.map((c) => c[1].q);
+      expect(queries[0]).toBe('How much is the rent on my flat?');
+      expect(queries[1]).toBe('and who do I pay it to? rent flat');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a question an extracted fact answers gets that passage first, even when retrieval misses it', async () => {
+    await until(
+      () =>
+        api()
+          .get(`/v1/documents/${lease}/intelligence`)
+          .set(alice.auth)
+          .then((r) => r.body),
+      (b) => b.status === 'done' && b.facts.some((f: { type: string }) => f.type === 'rent'),
+      60_000,
+    );
+    const retrieval = app.get(RetrievalService);
+    const spy = vi
+      .spyOn(retrieval, 'retrieve')
+      .mockResolvedValueOnce({ chunks: [], degraded: false, reranked: false });
+    try {
+      const id = await conversation(bob);
+      const r = await ask(bob, id, 'How much is my rent?');
+      expect(end(r.events)).toMatchObject({ status: 'complete' });
+      expect(text(r.events)).toContain('900');
+      const saved = await detail(bob, id);
+      const first = saved.messages[1]!.retrieved[0]!;
+      expect(first.documentId).toBe(bobLease);
+      expect(first.cited).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('re-ranking reorders the fused candidates; a failing re-ranker leaves the fused order', async () => {
+    const db = app.get(DbService);
+    const vectors = app.get(VectorIndex);
+    const env = app.get<Env>(ENV);
+    const plain = await new RetrievalService(db, vectors, null, env).retrieve(
+      alice.userId,
+      { q: 'notice deposit' },
+      10,
+    );
+    expect(plain.reranked).toBe(false);
+    const ranked = await new RetrievalService(db, vectors, new FakeReranker(), env).retrieve(
+      alice.userId,
+      { q: 'notice deposit' },
+      10,
+    );
+    expect(ranked.reranked).toBe(true);
+    expect(ranked.chunks.map((c) => c.rerankRank)).toEqual(ranked.chunks.map((_, i) => i + 1));
+    expect(new Set(ranked.chunks.map((c) => c.chunkId))).toEqual(new Set(plain.chunks.map((c) => c.chunkId)));
+    const broken: Reranker = { name: 'down', rerank: () => Promise.reject(new Error('timeout')) };
+    const fallback = await new RetrievalService(db, vectors, broken, env).retrieve(
+      alice.userId,
+      { q: 'notice deposit' },
+      10,
+    );
+    expect(fallback.reranked).toBe(false);
+    expect(fallback.chunks.map((c) => c.chunkId)).toEqual(plain.chunks.map((c) => c.chunkId));
   });
 
   it('not found: no text, the not_found status and the documents that were checked', async () => {

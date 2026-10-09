@@ -111,6 +111,27 @@ export const envSchema = z
     // Passages given to the model (data-flows §8–10: top 10, plus earlier cited ones up to 14).
     ASK_TOP_K: z.coerce.number().int().min(1).max(20).default(10),
     ASK_MAX_PASSAGES: z.coerce.number().int().min(1).max(30).default(14),
+    /**
+     * Ask follow-ups: how the question becomes a standalone search query when there is history.
+     * heuristic = add the previous question's key terms to short/pronoun follow-ups; model = a short
+     * model call (falls back to heuristic on timeout or odd output); off = search the raw question.
+     */
+    QUERY_REWRITE: z.enum(['off', 'heuristic', 'model']).default('heuristic'),
+    AI_REWRITE_TIMEOUT_MS: z.coerce.number().int().positive().default(6_000),
+    /** Ask: put extracted facts that answer the question (and their passages) in front. */
+    ASK_USE_FACTS: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    /**
+     * Re-ranking after hybrid fusion (OQ-14: on only where the eval shows lift within the latency
+     * budget). openai-compatible = a /v1/rerank endpoint (llama.cpp --reranking, vLLM, TEI).
+     */
+    RERANK_PROVIDER: z.enum(['off', 'fake', 'openai-compatible']).default('off'),
+    RERANK_BASE_URL: url.optional(),
+    RERANK_MODEL: z.string().optional(),
+    RERANK_CANDIDATES: z.coerce.number().int().min(2).max(100).default(30),
+    RERANK_TIMEOUT_MS: z.coerce.number().int().positive().default(2_000),
     // Cost guard (ADR-0009): questions per user per UTC day; over it, 429 QUOTA_EXCEEDED.
     ASK_DAILY_LIMIT: z.coerce.number().int().min(1).default(200),
     // Research (RES-1): passages per sub-question, cap on the union, and reports per user per day.
@@ -218,6 +239,13 @@ export const envSchema = z
         code: 'custom',
         path: ['BILLING_VERIFIER'],
         message: 'the fake purchase verifier must not be used in production',
+      });
+    }
+    if (env.RERANK_PROVIDER === 'openai-compatible' && (!env.RERANK_BASE_URL || !env.RERANK_MODEL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RERANK_BASE_URL'],
+        message: 'RERANK_BASE_URL and RERANK_MODEL are required for openai-compatible',
       });
     }
     if (env.MAIL_TRANSPORT === 'resend' && !env.RESEND_API_KEY) {

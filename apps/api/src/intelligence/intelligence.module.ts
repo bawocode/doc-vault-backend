@@ -10,5 +10,6 @@ import { FactSearchService } from './query/fact-search.service.js';
   imports: [JobsModule, AiModule],
   controllers: [IntelligenceController],
   providers: [IntelligenceReadService, FactSearchService, ActionsService],
+  exports: [FactSearchService],
 })
 export class IntelligenceModule {}

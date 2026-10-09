@@ -24,6 +24,22 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Retrieval quality: follow-up rewriting, re-ranker, facts in Ask (2026-10-09, branch `feature-rag-quality`)
+
+You asked to close three gaps before pushing. Each is behind a setting and measured (`docs/evals/retrieval-qwen3-embedding-0.6b.md`, section "Re-ranking and follow-up rewriting"):
+
+1. **Follow-ups are searched as a standalone query** (`QUERY_REWRITE`, default `heuristic`). Short or pronoun follow-ups get the previous question's key terms; `model` asks the LLM, falling back to the heuristic.
+   - 15 new follow-up eval questions. Passage@3: **60 % raw → 93 % heuristic** (87 % with the Qwen3-4B rewrite, which sometimes invented context).
+   - The eval fails if the heuristic ever does worse than raw.
+2. **Re-ranker** (`RERANK_PROVIDER`, off by default; any `/v1/rerank` server). It rescores the top 30 fused candidates after the database transaction and keeps the fused order on failure.
+   - With bge-reranker-v2-m3: normal questions Passage@1 86 → 89 %, @3 94 → 97 % (but @10 100 → 97 %); follow-ups @3 93 → 100 %.
+   - 4–6 s on a laptop CPU, so it's off on CPU servers and on in production on the GPUs once staging confirms < 150 ms (OQ-14 updated). Dev Compose profile `rerank`.
+3. **Ask puts fact passages first** (`ASK_USE_FACTS`). Facts that answer the question (Find anything's rules, no model call) are mapped to their passages and placed first, within the conversation's scope, so citations work unchanged.
+   - Tested: the answer comes from the fact passage even when retrieval returns nothing.
+   - Not measured by the Ask eval, which doesn't run extraction.
+
+**Verification.** Unit 139; integration 27 files / 177 tests (new Ask tests: follow-up query, fact passages first, re-ranker order and fallback); retrieval eval as above (R-17 still passes: hybrid recall@10 100 %).
+
 ## Stage 12 (part 1): plan, and a free test environment (2026-10-09, branches `stage-12-release`)
 
 - **Plan:** `docs/plans/deployment-plan.md`. Your decisions: AWS London; own L4 GPUs + Bedrock fallback; Android and iOS together; staging up to ≈$350/month once you create the AWS account.

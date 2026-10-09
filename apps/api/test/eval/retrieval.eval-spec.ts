@@ -14,10 +14,19 @@ import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
 import {
   GOLDEN_DOCS,
+  GOLDEN_FOLLOWUPS,
   GOLDEN_NEGATIVES,
   GOLDEN_QUERIES,
   type GoldenQuery,
 } from '../../src/ai/eval/retrieval-golden.js';
+import { AiUsageService } from '../../src/ai/ai-usage.service.js';
+import { CHAT_MODEL } from '../../src/ai/ai.module.js';
+import type { ChatModel } from '../../src/ai/types.js';
+import { heuristicStandalone, QueryRewriter } from '../../src/answers/query-rewriter.js';
+import { ENV } from '../../src/config/config.module.js';
+import type { Env } from '../../src/config/env.js';
+import { DbService } from '../../src/db/db.service.js';
+import { FakeReranker, OpenAICompatibleReranker, type Reranker } from '../../src/search/rerank.js';
 import { EmbedService } from '../../src/embed/embed.service.js';
 import { LexicalIndex } from '../../src/search/lexical-index.js';
 import { RetrievalService } from '../../src/search/retrieval.service.js';
@@ -28,6 +37,20 @@ import { randomPdfLike, uploadFile } from '../support/upload.js';
 
 const OUT = fileURLToPath(new URL('../../../../docs/evals/', import.meta.url));
 const label = process.env.EVAL_LABEL ?? 'fake';
+// Re-ranker arm (OQ-14): EVAL_RERANK_BASE_URL + EVAL_RERANK_MODEL (a /v1/rerank server); the fake
+// re-ranker otherwise (plumbing only). Model rewrite arm: EVAL_AI_BASE_URL + EVAL_AI_MODEL.
+const rerankEnv = process.env.EVAL_RERANK_BASE_URL
+  ? { url: process.env.EVAL_RERANK_BASE_URL, model: process.env.EVAL_RERANK_MODEL ?? 'reranker' }
+  : null;
+const aiEnv = process.env.EVAL_AI_BASE_URL
+  ? {
+      AI_PROVIDER: 'openai-compatible' as const,
+      AI_BASE_URL: process.env.EVAL_AI_BASE_URL,
+      AI_MODEL: process.env.EVAL_AI_MODEL ?? 'qwen3-4b',
+      AI_EXTRA_BODY: { chat_template_kwargs: { enable_thinking: false } } as Record<string, unknown>,
+      AI_REWRITE_TIMEOUT_MS: 120_000,
+    }
+  : {};
 const embedEnv = process.env.EVAL_EMBED_BASE_URL
   ? {
       EMBED_PROVIDER: 'openai-compatible' as const,
@@ -55,7 +78,7 @@ describe(`retrieval eval (${label})`, () => {
 
   beforeAll(async () => {
     infra = await startInfra({ migrate: true });
-    const env = { ...infra.env, ...embedEnv, SEMANTIC_MAX_DISTANCE: 2 };
+    const env = { ...infra.env, ...embedEnv, ...aiEnv, SEMANTIC_MAX_DISTANCE: 2 };
     const mailer = new CapturingMailer();
     app = await createTestApp(env, mailer);
     worker = await createTestWorker(env);
@@ -242,5 +265,107 @@ describe(`retrieval eval (${label})`, () => {
       expect(gate.docRecall).toBeGreaterThanOrEqual(0.95);
       expect(gate.passageRecall).toBeGreaterThanOrEqual(0.95);
     }
+  });
+
+  it('re-ranking (OQ-14) and follow-up rewriting (QUERY_REWRITE): passage ranking with and without', async () => {
+    const vectors = app.get(VectorIndex);
+    const env = app.get<Env>(ENV);
+    const db = app.get(DbService);
+    const reranker: Reranker = rerankEnv
+      ? new OpenAICompatibleReranker(rerankEnv.url, rerankEnv.model)
+      : new FakeReranker();
+    const plain = new RetrievalService(db, vectors, null, env);
+    const ranked = new RetrievalService(db, vectors, reranker, { ...env, RERANK_TIMEOUT_MS: 120_000 });
+    const modelRewriter = aiEnv.AI_BASE_URL
+      ? new QueryRewriter(app.get<ChatModel>(CHAT_MODEL), app.get(AiUsageService), {
+          ...env,
+          QUERY_REWRITE: 'model',
+        })
+      : null;
+    const byId = new Map([...docIds.entries()].map(([g, d]) => [d, g]));
+    const chunkGolden = new Map([...chunkIds.entries()].map(([g, c]) => [c, g]));
+    const ASK_K = env.ASK_TOP_K;
+
+    type Row = { set: string; arm: string; passageRank: number; docRank: number; ms: number };
+    const rows: Row[] = [];
+    const run = async (
+      set: string,
+      arm: string,
+      svc: RetrievalService,
+      query: string,
+      doc: string,
+      passage: number,
+    ) => {
+      const t0 = performance.now();
+      const r = await svc.retrieve(user.userId, { q: query }, ASK_K);
+      const ms = performance.now() - t0;
+      const chunks = r.chunks.map((c) => chunkGolden.get(c.chunkId) ?? '');
+      const docs = [...new Set(r.chunks.map((c) => byId.get(c.documentId)!))];
+      rows.push({
+        set,
+        arm,
+        passageRank: chunks.indexOf(`${doc}:${passage}`),
+        docRank: docs.indexOf(doc),
+        ms,
+      });
+    };
+    for (const q of GOLDEN_QUERIES) {
+      await run('golden', 'hybrid', plain, q.q, q.doc, q.passage);
+      await run('golden', 'hybrid + re-rank', ranked, q.q, q.doc, q.passage);
+    }
+    const rewrites: string[] = [];
+    for (const f of GOLDEN_FOLLOWUPS) {
+      const history = [{ question: f.previous, answer: '' }];
+      const heuristic = heuristicStandalone(f.q, history);
+      await run('follow-ups', 'raw', plain, f.q, f.doc, f.passage);
+      await run('follow-ups', 'heuristic', plain, heuristic, f.doc, f.passage);
+      await run('follow-ups', 'heuristic + re-rank', ranked, heuristic, f.doc, f.passage);
+      let model = '';
+      if (modelRewriter) {
+        model = (await modelRewriter.standalone(user.userId, f.q, history)).query;
+        await run('follow-ups', 'model', plain, model, f.doc, f.passage);
+        await run('follow-ups', 'model + re-rank', ranked, model, f.doc, f.passage);
+      }
+      rewrites.push(
+        `- "${f.previous}" → "${f.q}": heuristic "${heuristic}"${model ? `; model "${model}"` : ''}`,
+      );
+    }
+
+    const pct = (x: number) => `${Math.round(x * 100)} %`;
+    const lines = [
+      '',
+      `## Re-ranking and follow-up rewriting (${rerankEnv ? rerankEnv.model : 'fake re-ranker: plumbing only'}${modelRewriter ? `; rewrite model ${aiEnv.AI_MODEL}` : ''})`,
+      '',
+      `Passages handed to the answer model: top ${ASK_K}. "Passage@3" = the golden passage is in the top 3.`,
+      '',
+      '| Set | Arm | Passage@1 | Passage@3 | Passage@' +
+        ASK_K +
+        ' | Passage MRR | Document@3 | Retrieval ms p50 / p95 |',
+      '|---|---|---|---|---|---|---|---|',
+    ];
+    const summary: Record<string, { p3: number; mrr: number }> = {};
+    for (const key of new Set(rows.map((r) => `${r.set}|${r.arm}`))) {
+      const rs = rows.filter((r) => `${r.set}|${r.arm}` === key);
+      const at = (k: number) => rs.filter((r) => r.passageRank >= 0 && r.passageRank < k).length / rs.length;
+      const mrr = rs.reduce((s, r) => s + (r.passageRank >= 0 ? 1 / (r.passageRank + 1) : 0), 0) / rs.length;
+      const d3 = rs.filter((r) => r.docRank >= 0 && r.docRank < 3).length / rs.length;
+      const ms = rs.map((r) => r.ms).sort((a, b) => a - b);
+      const [set, arm] = key.split('|');
+      summary[key] = { p3: at(3), mrr };
+      lines.push(
+        `| ${set} (${rs.length}) | ${arm} | ${pct(at(1))} | ${pct(at(3))} | ${pct(at(ASK_K))} | ${mrr.toFixed(2)} | ${pct(d3)} | ${ms[Math.floor(ms.length / 2)]!.toFixed(0)} / ${ms[Math.floor(ms.length * 0.95)]!.toFixed(0)} |`,
+      );
+    }
+    lines.push('', '### Rewrites', '', ...rewrites);
+    const report = `${OUT}retrieval-${label}.md`;
+    mkdirSync(OUT, { recursive: true });
+    const { readFileSync, existsSync } = await import('node:fs');
+    const before = existsSync(report)
+      ? readFileSync(report, 'utf8').split('\n## Re-ranking and follow-up rewriting')[0]!
+      : '';
+    writeFileSync(report, `${before.trimEnd()}\n${lines.join('\n')}\n`);
+    console.log(lines.join('\n'));
+    // The rewrite must never make follow-ups worse than searching them raw.
+    expect(summary['follow-ups|heuristic']!.mrr).toBeGreaterThanOrEqual(summary['follow-ups|raw']!.mrr);
   });
 });

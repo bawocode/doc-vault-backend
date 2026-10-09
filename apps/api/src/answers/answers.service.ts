@@ -21,6 +21,7 @@ import {
   type StoredPassage,
   type StoredSegment,
 } from '../db/schema/index.js';
+import { FactSearchService } from '../intelligence/query/fact-search.service.js';
 import { RetrievalService, type RetrievedChunk } from '../search/retrieval.service.js';
 import type { RetrievalFilters } from '../search/sql-filters.js';
 import { type AnswerPassage, type AnswerTurn, buildAnswerRequest } from './answer.prompt.js';
@@ -37,6 +38,7 @@ import type {
   AskSuggestionsDto,
 } from './answers.dto.js';
 import { CitationMarkerParser, type ParsedEvent } from './citation-parser.js';
+import { QueryRewriter } from './query-rewriter.js';
 
 /** Events of `POST /v1/conversations/{id}/messages` (packages/contracts/schemas/ask-stream.schema.json). */
 export type AskEvent =
@@ -102,6 +104,8 @@ export class AnswersService {
     private readonly usage: AiUsageService,
     @Inject(CHAT_MODEL) private readonly model: ChatModel,
     @Inject(ENV) private readonly env: Env,
+    private readonly rewriter: QueryRewriter,
+    private readonly facts: FactSearchService,
   ) {}
 
   // --- conversations ---------------------------------------------------------------------------
@@ -481,12 +485,26 @@ export class AnswersService {
     }
   }
 
-  /** Top-k hybrid passages in the conversation's scope, plus passages the previous answer cited. */
+  /**
+   * The passages an answer is written from, in order:
+   * 1. passages holding extracted facts that answer the question ("when does my insurance expire?");
+   * 2. top-k hybrid passages for the question, rewritten as a standalone query when it's a follow-up;
+   * 3. passages the previous answer cited.
+   */
   private async passages(p: Extract<Prepared, { kind: 'answer' }>): Promise<Passage[]> {
-    const q: RetrievalFilters = { q: p.question } as RetrievalFilters;
+    const { query, method } = await this.rewriter.standalone(p.userId, p.question, p.history);
+    if (method !== 'none' && query !== p.question)
+      this.log.debug(`follow-up searched as a standalone query (${method})`);
+    const q: RetrievalFilters = { q: query } as RetrievalFilters;
     if (p.scope.type === 'category') q.categoryIds = p.scope.ids;
     if (p.scope.type === 'document' || p.scope.type === 'documents') q.documentIds = p.scope.ids;
-    const { chunks: found } = await this.retrieval.retrieve(p.userId, q, this.env.ASK_TOP_K);
+    const { chunks: retrieved } = await this.retrieval.retrieve(p.userId, q, this.env.ASK_TOP_K);
+    const fromFacts = this.env.ASK_USE_FACTS ? await this.factPassages(p, query, retrieved) : [];
+    const pinned = new Set(fromFacts.map((c) => c.chunkId));
+    const found = [...fromFacts, ...retrieved.filter((c) => !pinned.has(c.chunkId))].slice(
+      0,
+      Math.max(this.env.ASK_TOP_K, fromFacts.length),
+    );
     const all = [...found];
     const seen = new Set(all.map((c) => c.chunkId));
     const extra = p.previousChunkIds.filter((id) => !seen.has(id));
@@ -532,6 +550,74 @@ export class AnswersService {
       text: c.text,
       chunk: c,
     }));
+  }
+
+  /**
+   * Passages that contain extracted facts answering the question (Find anything's rules, no model
+   * call), so the answer model sees the exact clause first and cites it like any other passage.
+   * Kept inside the conversation's scope; at most three.
+   */
+  private async factPassages(
+    p: Extract<Prepared, { kind: 'answer' }>,
+    query: string,
+    retrieved: RetrievedChunk[],
+  ): Promise<RetrievedChunk[]> {
+    let hits;
+    try {
+      const r = await this.facts.search(p.userId, query, new Date().toISOString().slice(0, 10), false);
+      if (!r.plan.confident) return [];
+      hits = r.items;
+    } catch (e) {
+      this.log.warn(`facts lookup skipped: ${(e as Error).message}`);
+      return [];
+    }
+    const inScope =
+      p.scope.type === 'document' || p.scope.type === 'documents'
+        ? new Set(p.scope.ids)
+        : p.scope.type === 'category'
+          ? new Set(retrieved.map((c) => c.documentId)) // documents already found inside the category
+          : null;
+    const picked = hits.filter((h) => !inScope || inScope.has(h.documentId)).slice(0, 3);
+    if (picked.length === 0) return [];
+    const rows = await this.db.withUserTx(p.userId, (tx) =>
+      tx
+        .select({
+          id: chunks.id,
+          documentId: chunks.documentId,
+          pageFrom: chunks.pageFrom,
+          startOffset: chunks.startOffset,
+          pageTo: chunks.pageTo,
+          endOffset: chunks.endOffset,
+          headingPath: chunks.headingPath,
+          text: chunks.text,
+        })
+        .from(chunks)
+        .innerJoin(documents, eq(documents.id, chunks.documentId))
+        .where(
+          and(
+            ne(documents.status, 'deleting'),
+            or(
+              ...picked.map(
+                (h) =>
+                  sql`(${chunks.documentId} = ${h.documentId}
+                    AND (${chunks.pageFrom} < ${h.fact.page} OR (${chunks.pageFrom} = ${h.fact.page} AND ${chunks.startOffset} <= ${h.fact.charStart}))
+                    AND (${chunks.pageTo} > ${h.fact.page} OR (${chunks.pageTo} = ${h.fact.page} AND ${chunks.endOffset} > ${h.fact.charStart})))`,
+              ),
+            ),
+          ),
+        ),
+    );
+    const order = (r: (typeof rows)[number]) => picked.findIndex((h) => h.documentId === r.documentId);
+    return rows
+      .sort((a, b) => order(a) - order(b))
+      .map((r) => ({
+        chunkId: r.id,
+        ...r,
+        headingPath: r.headingPath ?? [],
+        score: 0,
+        lexRank: null,
+        vecRank: null,
+      }));
   }
 
   private async titles(userId: string, ids: string[]): Promise<{ id: string; title: string }[]> {

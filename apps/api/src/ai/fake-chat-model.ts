@@ -4,6 +4,8 @@ import { fakeAnswer, fakeTokens } from './fake-answer.js';
 import { fakeExtract } from './fake-extract.js';
 import { parseQuery } from '../intelligence/query/parse-query.js';
 import { type DraftFacts, fakeDraft } from '../intelligence/actions/draft.prompt.js';
+import { heuristicStandalone } from '../answers/query-heuristics.js';
+import type { AnswerTurn } from '../answers/answer.prompt.js';
 import {
   AiError,
   type CallOpts,
@@ -71,6 +73,18 @@ export class FakeChatModel implements ChatModel {
         text,
         model: 'fake-planner-1',
         usage: { inputTokens: 50, outputTokens: Math.ceil(text.length / 4) },
+        latencyMs: Date.now() - started,
+        costMicros: 0,
+      };
+    }
+    if (req.task === 'rewrite') {
+      // The heuristic, phrased as a model reply (deterministic tests of the model path).
+      const { question, history } = req.input as { question: string; history: AnswerTurn[] };
+      const text = heuristicStandalone(question, history);
+      return {
+        text,
+        model: 'fake-rewriter-1',
+        usage: { inputTokens: 60, outputTokens: 12 },
         latencyMs: Date.now() - started,
         costMicros: 0,
       };

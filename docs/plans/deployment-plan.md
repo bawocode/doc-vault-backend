@@ -75,6 +75,13 @@ How the GPU tier scales:
 | 250k | GPU node group autoscaled on queue depth (KEDA) | |
 | 1M | ≈25–35 L4-equivalents (≈5–6 H100) on reserved + Spot capacity | |
 
+**Re-ranker (measured 2026-10-09, `docs/evals/retrieval-qwen3-embedding-0.6b.md`).** bge-reranker-v2-m3 on top of hybrid search:
+- Passage@3 rose from 94 % to 97 % on normal questions, and from 93 % to 100 % on follow-ups.
+- On a laptop CPU it costs 4–6 s per search, so it stays **off on CPU servers** (the free test server), and **on in production**, served next to the LLM on the GPUs (`RERANK_PROVIDER=openai-compatible`; vLLM or TEI serve `/v1/rerank`).
+- Confirm the latency on the staging GPU in the bake-off (target < 150 ms for 30 passages).
+
+**Follow-up rewriting:** `QUERY_REWRITE=heuristic`. It beat the small Qwen3-4B rewrite (93 % against 87 % Passage@3; the model sometimes invented context). Try `model` again only with a larger model, measured with the same eval.
+
 Interactive work (Ask, query plans, drafts) gets priority over background extraction through vLLM priority scheduling. Background extraction already runs at a lower queue priority, and backfills at the lowest.
 
 ## 4. Cloud and region

@@ -380,3 +380,57 @@ export const GOLDEN_NEGATIVES: string[] = [
   'mortgage offer from the building society',
   'birth certificate replacement application',
 ];
+
+/**
+ * Follow-up questions (Ask conversations): each leans on the previous question, so searching the
+ * follow-up alone is ambiguous. Measures the standalone-query rewrite (QUERY_REWRITE).
+ */
+export interface GoldenFollowUp {
+  previous: string;
+  q: string;
+  doc: string;
+  passage: number;
+}
+
+export const GOLDEN_FOLLOWUPS: GoldenFollowUp[] = [
+  { previous: 'How much is the rent on my flat?', q: 'and when does it end?', doc: 'lease', passage: 1 },
+  { previous: 'How much is the rent on my flat?', q: 'can I leave before then?', doc: 'lease', passage: 4 },
+  {
+    previous: 'When does my home insurance renew?',
+    q: 'how long do I have to tell them about damage?',
+    doc: 'insurance',
+    passage: 4,
+  },
+  {
+    previous: 'What is my salary at Meridian?',
+    q: 'how much notice do I have to give?',
+    doc: 'contract',
+    passage: 3,
+  },
+  { previous: 'How much is my gym membership?', q: 'how do I cancel it?', doc: 'gym', passage: 1 },
+  { previous: 'How much is my gym membership?', q: 'can I pause it?', doc: 'gym', passage: 2 },
+  { previous: 'How fast is my fibre broadband?', q: 'will the price go up?', doc: 'broadband', passage: 1 },
+  { previous: 'How fast is my fibre broadband?', q: 'what if I leave early?', doc: 'broadband', passage: 2 },
+  {
+    previous: 'What did the clinic say about my blood test?',
+    q: 'when do I go back?',
+    doc: 'medical',
+    passage: 2,
+  },
+  { previous: 'When was Biscuit vaccinated?', q: 'when is the next one due?', doc: 'vet', passage: 1 },
+  { previous: 'When was my boiler last serviced?', q: 'and the next one?', doc: 'boiler', passage: 2 },
+  {
+    previous: 'What does my washing machine guarantee cover?',
+    q: 'how do I claim on it?',
+    doc: 'warranty',
+    passage: 2,
+  },
+  {
+    previous: 'How much is my car finance payment?',
+    q: 'can I pay it off early?',
+    doc: 'car-loan',
+    passage: 2,
+  },
+  { previous: 'How much do I owe Rowan Supplies?', q: 'when is it due?', doc: 'invoice', passage: 2 },
+  { previous: 'When does the autumn term start?', q: 'and half term?', doc: 'school', passage: 0 },
+];

@@ -135,6 +135,23 @@ services:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
 
+  # Re-ranker (OQ-14): bge-reranker-v2-m3 (multilingual cross-encoder, Apache-2.0) on llama.cpp's
+  # /v1/rerank. `docker compose --profile rerank up -d rerank`, then RERANK_PROVIDER=openai-compatible,
+  # RERANK_BASE_URL=http://localhost:58082, RERANK_MODEL=bge-reranker-v2-m3.
+  rerank:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: ["rerank"]
+    command: ["-m", "/models/bge-reranker-v2-m3-Q8_0.gguf", "--reranking", "--host", "0.0.0.0", "--port", "8080", "-c", "8192", "-np", "4", "-b", "2048", "-ub", "2048", "--cache-ram", "0", "-t", "4", "--alias", "bge-reranker-v2-m3"]
+    mem_limit: 2g
+    ports: ["58082:8080"]
+    volumes:
+      - ${HOME}/.cache/docvault-models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
   alertmanager:
     image: prom/alertmanager:v0.28.1
     profiles: ["observability"]

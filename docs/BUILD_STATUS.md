@@ -24,6 +24,33 @@ Statuses: Not started · In progress · Blocked · Implemented, awaiting verific
 | **Stage 11 — Hardening** | **Verified locally: security review + fixes, chaos, observability, load baseline, Android accessibility audit, drag-to-tile; Claude Security scan not run (needs your go-ahead); load budgets to re-check on staging; CI not run** | Branches `stage-11-hardening`. See below. |
 | Stage 12 | Not started | See `implementation-plan.md` |
 
+## Document Intelligence P4: Actions, plus the evidence-wording check (2026-10-09, branches `feature-document-intelligence`)
+
+- **Evidence wording (before P4, on your go-ahead).**
+  - On a real letter the local model labelled "We sincerely apologize…" as a notice requirement, and "We wish to clarify…" as an obligation.
+  - Obligations and items to review now need their wording in the passage (catalogue `EVIDENCE_WORDING`, reviewable), otherwise they are dropped like an unfound quote.
+  - `EXTRACTOR_VERSION` 3, so already re-read documents are checked again.
+- **Backend:**
+  - `GET /v1/entities/:id/contacts`: emails and phone numbers found in code across the documents the party appears in (a phone needs "+" or a word like "Tel"), plus extracted addresses. Closest to the name first, each with its passage.
+  - `GET /v1/documents/:id/compare`: the previous version is the one with the same type, a shared party and an older effective date. Facts are paired by type, with changes marked. No model.
+  - `POST /v1/documents/:id/draft-email` (renewal | notice | question): the model drafts from extracted facts only (fenced as data), addressed to the counterparty, using an email found in the documents if there is one. It's returned as an AI draft and never sent. Rate-limited; `AI_DRAFT_TIMEOUT_MS`.
+- **App (Details actions):**
+  - Remind me; Add to calendar (opens an `.ics` in the calendar app, no permission; share sheet fallback).
+  - Find contact (Email / Call / Copy via the system); All documents (Search "with <name>").
+  - Draft notice/renewal email: editable, labelled "AI draft", opened in your mail app.
+  - Compare with the previous version: changes first; tap a value for its passage, or open the previous document at it.
+
+**Verification.**
+- Backend: unit 129; integration 26 files / 170 tests. New: contacts with passages and isolation; compare picks the older lease with rent 1,250 → 1,320 marked; the draft is addressed to the landlord's found email, nothing goes out through the mailer, bad purpose 400, other user 404. Contracts OK.
+- App: 225 tests (action registry, .ics escaping and dates, mailto encoding), iOS compiles.
+- Emulator:
+  - The Details items show their actions.
+  - "Add to calendar" now opens Google Calendar's import screen (`ICalLauncher`); it then asked for a Google account, because the emulator isn't signed in. Not signed in.
+  - Contacts, compare and draft weren't exercised on the phone: the dev library has no lease or contract with contact details. Covered by the integration tests only.
+- The quick tunnel expired and was recreated (new URL); earlier APKs no longer reach the server.
+
+**Not done.** The local model's draft quality isn't measured (CI uses the fake drafter). "Show all payments to this payee" is covered by "All documents" (Search "with <name>"), not a payments-only list.
+
 ## Document Intelligence P3: Important things / Details (2026-10-09, branches `feature-document-intelligence`)
 
 - **Backend:**

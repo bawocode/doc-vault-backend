@@ -6,4 +6,4 @@ private_key_path      = "~/.oci/oci_api_key.pem"
 region                = "uk-london-1"
 compartment_ocid      = "ocid1.tenancy.oc1..aaaa…" # root compartment = tenancy OCID
 admin_ssh_public_key  = "ssh-ed25519 AAAA… you@laptop"
-deploy_ssh_public_key = "ssh-ed25519 AAAA… docvault-ci"
+deploy_ssh_public_key = "ssh-ed25519 AAAA… docvault-deploy"

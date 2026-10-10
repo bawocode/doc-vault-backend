@@ -27,15 +27,17 @@ Decisions (2026-10-09): Oracle Cloud Always Free; CI builds the images on the se
 
 ## Set it up (about 30 minutes, once)
 
+The full walkthrough, including deploying from your Mac without GitHub, is in **`docs/deploy-guide.md`**. In short:
+
 Secrets stay with you: you create the keys; I never need to see them.
 
 1. **Oracle Cloud account.** Sign up at cloud.oracle.com; choose your home region carefully, because Always Free resources must live there (e.g. `uk-london-1`). A card is checked but not charged on the Always Free tier. Stay on the free tier: don't upgrade to Pay As You Go unless you mean to.
 2. **API key for Terraform.** In the console: Profile → API keys → Add API key → download the private key to `~/.oci/oci_api_key.pem` (`chmod 600`). Copy the shown config values (tenancy, user, fingerprint, region).
 3. **Two SSH keys:**
    - your own login: your existing `~/.ssh/id_ed25519.pub`;
-   - a CI deploy key, used only by GitHub:
+   - a deploy key (your Mac or GitHub uses it to deploy):
      ```bash
-     ssh-keygen -t ed25519 -C docvault-ci -f ~/.ssh/docvault-ci -N ""
+     ssh-keygen -t ed25519 -C docvault-deploy -f ~/.ssh/docvault-deploy -N ""
      ```
 4. **Terraform:**
    ```bash
@@ -47,7 +49,7 @@ Secrets stay with you: you create the keys; I never need to see them.
    If Oracle says *Out of host capacity* (free ARM servers are popular), set `availability_domain_index = 1` (or 2) and apply again, or retry later. Note the outputs `public_ip` and `api_url`.
 5. **GitHub secrets** (backend repository → Settings → Secrets and variables → Actions):
    - `TEST_HOST` = the public IP;
-   - `TEST_SSH_KEY` = the contents of `~/.ssh/docvault-ci` (the private half);
+   - `TEST_SSH_KEY` = the contents of `~/.ssh/docvault-deploy` (the private half);
    - `TEST_SSH_KNOWN_HOSTS` = the output of the command below (wait ~3 minutes after apply for cloud-init to finish):
      ```bash
      ssh-keyscan <public_ip>

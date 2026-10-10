@@ -37,6 +37,8 @@ runcmd:
   - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
   - netfilter-persistent save
   - systemctl enable --now docker fail2ban
+  # The docker group only exists once docker.io is installed (users are created before packages).
+  - usermod -aG docker deploy
   - systemctl reload ssh
   - fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
   - install -d -o deploy -g deploy -m 700 /opt/docvault
